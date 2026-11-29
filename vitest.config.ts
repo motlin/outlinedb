@@ -66,6 +66,17 @@ export default defineConfig(
 				conditions: sourceFirst(["node", "module", "development|production"]),
 			},
 		},
+		// Global setup files (the migrated template database, the Worker bundles) run in Vitest's own __vitest__ environment, which ssr.resolve does not reach.
+		environments:
+		{
+			__vitest__:
+			{
+				resolve:
+				{
+					conditions: sourceFirst(["node", "development|production"]),
+				},
+			},
+		},
 		test:
 		{
 			globals: true,

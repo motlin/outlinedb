@@ -7,127 +7,127 @@
 	],
 	"type": "module",
 	"main": "dist/index.js",
-	"types": "dist/index.d.ts",
+	"types": "src/index.ts",
 	"exports":
 	{
 		".":
 		{
 			"source": "./src/index.ts",
-			"types": "./dist/index.d.ts",
+			"types": "./src/index.ts",
 			"import": "./dist/index.js"
 		},
 		"./api":
 		{
 			"source": "./src/api/index.ts",
-			"types": "./dist/api/index.d.ts",
+			"types": "./src/api/index.ts",
 			"import": "./dist/api/index.js"
 		},
 		"./calendar-lookup":
 		{
 			"source": "./src/cache/calendar-lookup.ts",
-			"types": "./dist/cache/calendar-lookup.d.ts",
+			"types": "./src/cache/calendar-lookup.ts",
 			"import": "./dist/cache/calendar-lookup.js"
 		},
 		"./local-calendar":
 		{
 			"source": "./src/cache/local-calendar.ts",
-			"types": "./dist/cache/local-calendar.d.ts",
+			"types": "./src/cache/local-calendar.ts",
 			"import": "./dist/cache/local-calendar.js"
 		},
 		"./internal":
 		{
 			"source": "./src/internal/index.ts",
-			"types": "./dist/internal/index.d.ts",
+			"types": "./src/internal/index.ts",
 			"import": "./dist/internal/index.js"
 		},
 		"./node":
 		{
 			"source": "./src/node/index.ts",
-			"types": "./dist/node/index.d.ts",
+			"types": "./src/node/index.ts",
 			"import": "./dist/node/index.js"
 		},
 		"./db":
 		{
 			"source": "./src/db/index.ts",
-			"types": "./dist/db/index.d.ts",
+			"types": "./src/db/index.ts",
 			"import": "./dist/db/index.js"
 		},
 		"./schemas":
 		{
 			"source": "./src/schemas/index.ts",
-			"types": "./dist/schemas/index.d.ts",
+			"types": "./src/schemas/index.ts",
 			"import": "./dist/schemas/index.js"
 		},
 		"./types":
 		{
 			"source": "./src/types/index.ts",
-			"types": "./dist/types/index.d.ts",
+			"types": "./src/types/index.ts",
 			"import": "./dist/types/index.js"
 		},
 		"./temporal":
 		{
 			"source": "./src/temporal/index.ts",
-			"types": "./dist/temporal/index.d.ts",
+			"types": "./src/temporal/index.ts",
 			"import": "./dist/temporal/index.js"
 		},
 		"./html":
 		{
 			"source": "./src/html/index.ts",
-			"types": "./dist/html/index.d.ts",
+			"types": "./src/html/index.ts",
 			"import": "./dist/html/index.js"
 		},
 		"./workflowy":
 		{
 			"source": "./src/workflowy/index.ts",
-			"types": "./dist/workflowy/index.d.ts",
+			"types": "./src/workflowy/index.ts",
 			"import": "./dist/workflowy/index.js"
 		},
 		"./cache":
 		{
 			"source": "./src/cache/index.ts",
-			"types": "./dist/cache/index.d.ts",
+			"types": "./src/cache/index.ts",
 			"import": "./dist/cache/index.js"
 		},
 		"./changes":
 		{
 			"source": "./src/changes/index.ts",
-			"types": "./dist/changes/index.d.ts",
+			"types": "./src/changes/index.ts",
 			"import": "./dist/changes/index.js"
 		},
 		"./utils":
 		{
 			"source": "./src/utils/index.ts",
-			"types": "./dist/utils/index.d.ts",
+			"types": "./src/utils/index.ts",
 			"import": "./dist/utils/index.js"
 		},
 		"./search":
 		{
 			"source": "./src/search/index.ts",
-			"types": "./dist/search/index.d.ts",
+			"types": "./src/search/index.ts",
 			"import": "./dist/search/index.js"
 		},
 		"./search-query":
 		{
 			"source": "./src/search/query-ast.ts",
-			"types": "./dist/search/query-ast.d.ts",
+			"types": "./src/search/query-ast.ts",
 			"import": "./dist/search/query-ast.js"
 		},
 		"./tags":
 		{
 			"source": "./src/tags/index.ts",
-			"types": "./dist/tags/index.d.ts",
+			"types": "./src/tags/index.ts",
 			"import": "./dist/tags/index.js"
 		},
 		"./db-migrations-bundle":
 		{
 			"source": "./src/db/migrations-bundle.generated.ts",
-			"types": "./dist/db/migrations-bundle.generated.d.ts",
+			"types": "./src/db/migrations-bundle.generated.ts",
 			"import": "./dist/db/migrations-bundle.generated.js"
 		}
 	},
 	"scripts":
 	{
-		"build": "tsc && shx rm -rf dist/db/migrations && shx cp -r src/db/migrations dist/db/",
+		"build": "tsc",
 		"dev": "tsc --watch",
 		"typecheck": "tsc --noEmit"
 	},
@@ -141,7 +141,6 @@
 	},
 	"devDependencies":
 	{
-		"shx": "^0.4.0",
 		"typescript": "^7.0.2"
 	},
 	"engines":

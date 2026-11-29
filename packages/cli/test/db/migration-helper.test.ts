@@ -101,7 +101,7 @@ describe("migration-helper", () =>
 			entries: unknown[];
 		} = JSON.parse(
 			fs.readFileSync(
-				path.join(import.meta.dirname, "../../../shared/dist/db/migrations/meta/_journal.json"),
+				path.join(import.meta.dirname, "../../../shared/src/db/migrations/meta/_journal.json"),
 				"utf8",
 			),
 		);

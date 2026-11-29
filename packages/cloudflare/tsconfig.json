@@ -16,5 +16,11 @@
 			"@outlinedb/web/server-app": ["../web/src/server/app.ts"]
 		}
 	},
-	"include": ["src/**/*", "test/**/*", "smoke/**/*", "worker-configuration.d.ts"]
+	"include": [
+		"src/**/*",
+		"test/**/*",
+		"smoke/**/*",
+		"worker-configuration.d.ts",
+		"../shared/src/dates/chrono-node-v1.d.ts"
+	]
 }

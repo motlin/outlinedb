@@ -34,7 +34,7 @@ export function createDatabase(dbPath?: string | Buffer)
 
 	if (process.env.OUTLINEDB_SKIP_MIGRATIONS !== "true")
 	{
-		const migrationsFolder = join(import.meta.dirname, "../../../shared/dist/db/migrations");
+		const migrationsFolder = join(import.meta.dirname, "../../../shared/src/db/migrations");
 		migrate(
 			db,
 			{
