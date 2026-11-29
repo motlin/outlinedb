@@ -30,6 +30,6 @@ jobs:
       - run: node scripts/cloudflare-usage-alert.mjs $DATE
         env:
           DATE: ${{ inputs.date }}
-          # An API token with Account Analytics: Read, set by Craig.
-          CLOUDFLARE_ANALYTICS_API_TOKEN: ${{ secrets.CLOUDFLARE_ANALYTICS_API_TOKEN }}
+          # The deploy token, which also carries Account Analytics: Read.
+          CLOUDFLARE_ANALYTICS_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
