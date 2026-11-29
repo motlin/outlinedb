@@ -155,9 +155,20 @@ describe("useHashLocationZoom", () =>
 		);
 	});
 
-	it("pushes the canonical URL exactly once when effects re-run under StrictMode", () =>
+	it.each([
+		{
+			url: `/#/${ALICE}?flag&present=1`,
+			grew: 1,
+			hash: "#/aaaaaaaaaaaa?flag&present=1",
+		},
+		{
+			url: "/#/aaaaaaaaaaaa?flag",
+			grew: 0,
+			hash: "#/aaaaaaaaaaaa?flag",
+		},
+	])("keeps every fragment and pushes the canonical URL at most once under StrictMode: $url", ({url, grew, hash}) =>
 	{
-		globalThis.history.replaceState(null, "", `/#/${ALICE}`);
+		globalThis.history.replaceState(null, "", url);
 		const before = globalThis.history.length;
 		const queryClient = new QueryClient();
 		queryClient.setQueryData(nodeKeys.children(null), [treeRow(ALICE), treeRow(BOB)]);
@@ -190,8 +201,8 @@ describe("useHashLocationZoom", () =>
 			},
 		).toStrictEqual(
 			{
-				grew: 1,
-				hash: "#/aaaaaaaaaaaa",
+				grew,
+				hash,
 			},
 		);
 	});

@@ -6,7 +6,6 @@ import type {NodeEnvelope} from "../../node-types.js";
 import {locationUrl, parseLocationHash} from "../location.js";
 import {resolveZoomTarget, zoomToCachedLocation} from "../navigation.js";
 import {RESOLVED_ID_STALE_TIME, cachedResolvedId, nodeKeys} from "../node-cache.js";
-import {PANES_FRAGMENT} from "../pane-url.js";
 import {readJson} from "../read-json.js";
 import {useOutlineStore} from "../stores/outline.js";
 import {setZoomViewLoader, zoomWhenViewReady} from "../zoom-gate.js";
@@ -34,8 +33,8 @@ export async function fetchResolvedId(locationId: string): Promise<string | null
 
 /**
  * Zooms the outline to the node named by the `#/<id>?q=` hash and, like upstream, pushes the canonical URL when it
- * differs (`#/<full uuid>` becomes `#/<12hex>`; an unknown id becomes `/` and drops `?q=`). A `panes=v2.` param
- * survives canonicalization. A virtual `#/v_<child12>_<mirror12>[_<path>]` names a row inside a mirror: the zoom keeps
+ * differs (`#/<full uuid>` becomes `#/<12hex>`; an unknown id becomes `/` and drops `?q=`). Every other param, a
+ * `panes=v2.` one or a bare `?flag`, survives canonicalization as upstream's `nW.parse` keeps it. A virtual `#/v_<child12>_<mirror12>[_<path>]` names a row inside a mirror: the zoom keeps
  * that instance and the URL stays as pasted.
  *
  * An id any cached node carries resolves without a request, and the zoom lands before paint: browser Back/Forward
@@ -52,7 +51,8 @@ export function useHashLocationZoom(): void
 	const zoom = useOutlineStore((state) => state.zoom);
 	const setUrlSearchQuery = useOutlineStore((state) => state.setUrlSearchQuery);
 	const {id, query, fragments} = parseLocationHash(location.hash);
-	const panes = fragments[PANES_FRAGMENT];
+	// A stable string, so the effect re-runs only when a param changes, not on every parse.
+	const fragmentsKey = new URLSearchParams(fragments).toString();
 	const resolved = useQuery(
 		{
 			queryKey: nodeKeys.resolvedId(id ?? ""),
@@ -168,13 +168,7 @@ export function useHashLocationZoom(): void
 			{
 				id: instance === null ? fullId : id,
 				query,
-				fragments:
-					panes === undefined
-						? {}
-						:
-							{
-								[PANES_FRAGMENT]: panes,
-							},
+				fragments: Object.fromEntries(new URLSearchParams(fragmentsKey)),
 			},
 		);
 		// Also compared with the live URL, not just the render's: a re-run effect (StrictMode) or a second render before
@@ -183,7 +177,19 @@ export function useHashLocationZoom(): void
 		{
 			void navigate(canonical);
 		}
-	}, [currentUrl, id, mirrorPending, mirrorRootId, navigate, panes, query, target, unknown, virtualPath, zoom]);
+	}, [
+		currentUrl,
+		fragmentsKey,
+		id,
+		mirrorPending,
+		mirrorRootId,
+		navigate,
+		query,
+		target,
+		unknown,
+		virtualPath,
+		zoom,
+	]);
 
 	useLayoutEffect(() =>
 	{
