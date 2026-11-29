@@ -35,6 +35,21 @@ export async function hideLoadingScreen(doc: Document = document, ms = 150): Pro
 
 let hidden = false;
 
+/**
+ * Shows the boot screen again, as the welcome step does when it opens the outline in place, so the outline's first
+ * render hides it as it would on a fresh load.
+ */
+export function showLoadingScreen(doc: Document = document): void
+{
+	const screen = doc.querySelector<HTMLElement>("#loadingScreen");
+	if (screen === null)
+	{
+		return;
+	}
+	screen.style.display = "";
+	hidden = false;
+}
+
 /** Hides the boot screen once; later calls (cold zooms) leave it alone. */
 export function hideLoadingScreenOnce(): void
 {

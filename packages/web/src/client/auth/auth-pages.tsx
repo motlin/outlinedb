@@ -3,10 +3,10 @@ import {useEffect, useState} from "react";
 import type {ReactNode, SubmitEvent} from "react";
 import {BrowserRouter, Link, Route, Routes, useNavigate, useSearchParams} from "react-router-dom";
 import {Turnstile} from "../components/turnstile.js";
-import {hideLoadingScreenOnce} from "../loading-screen.js";
+import {hideLoadingScreenOnce, showLoadingScreen} from "../loading-screen.js";
 import {authClient, captchaHeaders} from "./auth-client.js";
 import {useAuthConfig} from "./auth-config.js";
-import {safeNext, withImportOpen} from "./login-redirect.js";
+import {leaveAuth, safeNext, withImportOpen} from "./login-redirect.js";
 import "./auth.css";
 
 /** A Better Auth client error: its JSON body (`code` and `message`, or our Worker's `{error}`) plus the status. */
@@ -334,11 +334,21 @@ function VerifyEmailPage()
 /**
  * The signup wizard step after the email is verified: signup always seeds the tutorial, and this offers to replace it
  * with the user's workflowy.com outline. Skip goes on to the tutorial; yes opens the import dialog at its Connect step.
+ * Both open the outline in place behind the boot loading screen rather than reloading the app.
  */
 function WelcomePage()
 {
 	const [params] = useSearchParams();
 	const next = safeNext(params.get("next"));
+	const [opening, setOpening] = useState<"import" | "tutorial" | null>(null);
+	const open = (choice: "import" | "tutorial") =>
+	{
+		setOpening(choice);
+		showLoadingScreen();
+		leaveAuth(choice === "import" ? withImportOpen(next) : next);
+	};
+	const label = (choice: "import" | "tutorial", idle: string) =>
+		opening === choice ? "Opening your outline..." : idle;
 	return (
 		<AuthCard title="Bring your Workflowy outline?">
 			<p className="auth-text">
@@ -348,23 +358,25 @@ function WelcomePage()
 			<div className="auth-form">
 				<button
 					className="auth-submit"
+					disabled={opening !== null}
 					onClick={() =>
 					{
-						globalThis.location.assign(withImportOpen(next));
+						open("import");
 					}}
 					type="button"
 				>
-					Yes, connect workflowy.com
+					{label("import", "Yes, connect workflowy.com")}
 				</button>
 				<button
 					className="auth-link-button"
+					disabled={opening !== null}
 					onClick={() =>
 					{
-						globalThis.location.assign(next);
+						open("tutorial");
 					}}
 					type="button"
 				>
-					Skip, show me the tutorial
+					{label("tutorial", "Skip, show me the tutorial")}
 				</button>
 			</div>
 		</AuthCard>

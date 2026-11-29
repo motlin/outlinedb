@@ -9,6 +9,34 @@ export function isAuthPath(pathname: string): boolean
 	return AUTH_PATHS.has(pathname);
 }
 
+/**
+ * The window event `leaveAuth` fires once it has moved the URL off an auth screen. A custom event, not `popstate`, so
+ * the auth screens' own router does not re-render to an empty route while the outline takes over.
+ */
+export const LEAVE_AUTH_EVENT = "outlinedb:leave-auth";
+
+/**
+ * Leave the auth screens for `path` (a safe next) without reloading: the outline is already in this bundle, so the app
+ * swaps it in when it hears the event, instead of fetching the page and its script and booting again.
+ */
+export function leaveAuth(path: string): void
+{
+	globalThis.history.pushState(null, "", path);
+	globalThis.dispatchEvent(new Event(LEAVE_AUTH_EVENT));
+}
+
+/** Calls `onChange` when `leaveAuth` runs or the user goes back or forward; returns the unsubscribe. */
+export function subscribeToAuthExits(onChange: () => void): () => void
+{
+	globalThis.addEventListener(LEAVE_AUTH_EVENT, onChange);
+	globalThis.addEventListener("popstate", onChange);
+	return () =>
+	{
+		globalThis.removeEventListener(LEAVE_AUTH_EVENT, onChange);
+		globalThis.removeEventListener("popstate", onChange);
+	};
+}
+
 /** `/login`, remembering the whole current location (the outline's zoom lives in the hash) as `next`. */
 export function loginUrl(location: Pick<Location, "pathname" | "search" | "hash">): string
 {

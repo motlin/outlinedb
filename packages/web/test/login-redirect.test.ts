@@ -3,10 +3,12 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import
 {
 	isAuthPath,
+	leaveAuth,
 	loginUrl,
 	openImportFromUrl,
 	redirectToLogin,
 	safeNext,
+	subscribeToAuthExits,
 	withImportOpen,
 } from "../src/client/auth/login-redirect.js";
 import {readJson} from "../src/client/read-json.js";
@@ -87,6 +89,26 @@ describe("opening the import dialog from the URL", () =>
 		);
 
 		expect([link, opened, replaced]).toStrictEqual(["/?q=x&import=open#/abc", 1, ["/?q=x#/abc"]]);
+	});
+});
+
+describe("leaving the auth screens in place", () =>
+{
+	it("pushes the next path and tells subscribers, which hear back navigation too, until they unsubscribe", () =>
+	{
+		globalThis.history.replaceState(null, "", "/welcome?next=%2F");
+		const heard: string[] = [];
+		const unsubscribe = subscribeToAuthExits(() =>
+		{
+			heard.push(`${globalThis.location.pathname}${globalThis.location.search}${globalThis.location.hash}`);
+		});
+		leaveAuth("/?import=open#/abc");
+		globalThis.dispatchEvent(new PopStateEvent("popstate"));
+		unsubscribe();
+		leaveAuth("/#/def");
+		globalThis.history.replaceState(null, "", "/");
+
+		expect(heard).toStrictEqual(["/?import=open#/abc", "/?import=open#/abc"]);
 	});
 });
 

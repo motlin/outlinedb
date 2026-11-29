@@ -3,7 +3,7 @@ import {readFileSync} from "node:fs";
 import {join} from "node:path";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
-const {hideLoadingScreen} = await import("../src/client/loading-screen.js");
+const {hideLoadingScreen, showLoadingScreen} = await import("../src/client/loading-screen.js");
 
 const html = readFileSync(join(import.meta.dirname, "../src/client/index.html"), "utf8");
 
@@ -48,7 +48,7 @@ describe("boot loading screen", () =>
 		);
 	});
 
-	it("fades out over 150ms, then removes itself and clears the body background", async () =>
+	it("fades out over 150ms, then removes itself and clears the body background, and can be shown again", async () =>
 	{
 		const doc = parsed();
 		doc.body.style.background = "red";
@@ -60,9 +60,12 @@ describe("boot loading screen", () =>
 		await vi.advanceTimersByTimeAsync(250);
 		await done;
 		seen.push([screen.style.opacity, screen.style.transition, screen.style.display]);
+		showLoadingScreen(doc);
+		seen.push([screen.style.opacity, screen.style.transition, screen.style.display]);
 		expect(seen).toStrictEqual([
 			["0", "opacity 150ms", ""],
 			["", "", "none"],
+			["", "", ""],
 		]);
 		expect(doc.body.style.background).toBe("");
 	});

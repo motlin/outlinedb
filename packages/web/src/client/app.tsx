@@ -1,5 +1,5 @@
 import {MutationCache, QueryCache, QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {memo, useEffect, useState} from "react";
+import {memo, useEffect, useState, useSyncExternalStore} from "react";
 import {useNode} from "./hooks/use-nodes.js";
 import {dashboardClasses, dashboardsOn} from "./dashboard.js";
 import {setFeatureWriter} from "./features.js";
@@ -92,7 +92,7 @@ import {useRowHoverController} from "./hooks/use-row-hover.js";
 import {installSaveTracking} from "./hooks/use-saving.js";
 import {queryClientDefaults, redirectOnAuthError} from "./query-retry.js";
 import {AuthApp} from "./auth/auth-pages.js";
-import {isAuthPath, openImportFromUrl} from "./auth/login-redirect.js";
+import {isAuthPath, openImportFromUrl, subscribeToAuthExits} from "./auth/login-redirect.js";
 import "./reset.css";
 import "./wf-tailwind.css";
 import "./styles.css";
@@ -524,10 +524,17 @@ function WindowBlurredClass()
 	return null;
 }
 
+function currentPathname(): string
+{
+	return globalThis.location.pathname;
+}
+
 export function App()
 {
+	// The welcome step leaves the auth screens in place (`leaveAuth`), so the choice follows the URL as it changes.
+	const pathname = useSyncExternalStore(subscribeToAuthExits, currentPathname);
 	// The sign-in screens stand alone: none of the outline's account syncs run before anyone is signed in.
-	if (isAuthPath(globalThis.location.pathname))
+	if (isAuthPath(pathname))
 	{
 		return (
 			<ErrorBoundary>

@@ -8,18 +8,21 @@ declare global
 	var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
 
-const {hideLoadingScreenOnce} = vi.hoisted(() => (
+const {hideLoadingScreenOnce, showLoadingScreen} = vi.hoisted(() => (
 {
 	hideLoadingScreenOnce: vi.fn<() => void>(),
+	showLoadingScreen: vi.fn<() => void>(),
 }));
 vi.mock("../src/client/loading-screen.js", () => (
 {
 	hideLoadingScreenOnce,
+	showLoadingScreen,
 }));
 
 const {act, createElement} = await import("react");
 const {createRoot} = await import("react-dom/client");
 const {AuthApp} = await import("../src/client/auth/auth-pages.js");
+const {LEAVE_AUTH_EVENT} = await import("../src/client/auth/login-redirect.js");
 
 interface Call
 {
@@ -70,6 +73,7 @@ beforeEach(() =>
 {
 	calls.length = 0;
 	assigned.length = 0;
+	showLoadingScreen.mockClear();
 	replaced.length = 0;
 	replies = {};
 	config =
@@ -345,23 +349,61 @@ describe("signup", () =>
 
 describe("welcome", () =>
 {
-	it("offers the workflowy.com import after verifying: yes opens the import dialog, skip goes on to the tutorial", async () =>
+	async function choose(label: string)
 	{
-		const click = async (label: string) =>
-		{
-			await act(async () =>
-			{
-				[...document.querySelectorAll("button")].find((button) => button.textContent === label)?.click();
-				await Promise.resolve();
-			});
-		};
 		await open("/welcome?next=%2F%23%2Fabc");
 		const title = document.querySelector("h1")?.textContent;
+		const left: string[] = [];
+		const onLeave = () =>
+		{
+			left.push(`${globalThis.location.pathname}${globalThis.location.search}${globalThis.location.hash}`);
+		};
+		globalThis.addEventListener(LEAVE_AUTH_EVENT, onLeave);
+		await act(async () =>
+		{
+			[...document.querySelectorAll("button")].find((button) => button.textContent === label)?.click();
+			await Promise.resolve();
+		});
+		globalThis.removeEventListener(LEAVE_AUTH_EVENT, onLeave);
+		return {
+			title,
+			buttons: [...document.querySelectorAll("button")].map((button) => [button.textContent, button.disabled]),
+			left,
+			assigned: [...assigned],
+			loadingScreenShown: showLoadingScreen.mock.calls.length,
+		};
+	}
 
-		await click("Yes, connect workflowy.com");
-		await click("Skip, show me the tutorial");
+	it("skip opens the tutorial outline in place, behind the loading screen, without reloading the app", async () =>
+	{
+		await expect(choose("Skip, show me the tutorial")).resolves.toStrictEqual(
+			{
+				title: "Bring your Workflowy outline?",
+				buttons: [
+					["Yes, connect workflowy.com", true],
+					["Opening your outline...", true],
+				],
+				left: ["/#/abc"],
+				assigned: [],
+				loadingScreenShown: 1,
+			},
+		);
+	});
 
-		expect([title, assigned]).toStrictEqual(["Bring your Workflowy outline?", ["/?import=open#/abc", "/#/abc"]]);
+	it("yes opens the outline in place with the import dialog's ?import=open", async () =>
+	{
+		await expect(choose("Yes, connect workflowy.com")).resolves.toStrictEqual(
+			{
+				title: "Bring your Workflowy outline?",
+				buttons: [
+					["Opening your outline...", true],
+					["Skip, show me the tutorial", true],
+				],
+				left: ["/?import=open#/abc"],
+				assigned: [],
+				loadingScreenShown: 1,
+			},
+		);
 	});
 });
 
