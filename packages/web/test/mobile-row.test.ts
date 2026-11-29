@@ -134,7 +134,7 @@ describe("phone row geometry", () =>
 		const host = mount(row(true));
 		const nameElement = host.querySelector<HTMLElement>(".name");
 		const bullet = host.querySelector<HTMLElement>(".bullet");
-		const arrow = host.querySelector<HTMLElement>("button.expand");
+		const arrow = host.querySelector<HTMLElement>("a.expand");
 		expect(
 			{
 				nameStyle: nameElement?.getAttribute("style"),

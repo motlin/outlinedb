@@ -500,7 +500,6 @@ describe("expand arrow", () =>
 		const props = element.props as
 		{
 			onClick: Click;
-			onMouseDown?: (event: {preventDefault: () => void}) => void;
 		};
 		return {
 			element,
@@ -564,21 +563,6 @@ describe("expand arrow", () =>
 			);
 			click(props, 9000);
 			expect(calls).toStrictEqual([["toggle", "searched"]]);
-		});
-
-		it("keeps mousedown from moving focus to the button", () =>
-		{
-			const {props} = setup();
-			let prevented = false;
-			props.onMouseDown?.(
-				{
-					preventDefault()
-					{
-						prevented = true;
-					},
-				},
-			);
-			expect(prevented).toBe(true);
 		});
 
 		it("draws the arrow in quinary while the controls are always visible, transparent otherwise", () =>

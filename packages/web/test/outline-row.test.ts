@@ -279,9 +279,9 @@ describe("OutlineRow bullet markup", () =>
 });
 
 const EXPAND_CLASS =
-	"expand absolute top-0 w-[20px] h-[var(--line-height)] pt-[var(--wf-content-padding-top)] flex items-center justify-center cursor-pointer print:hidden [body.moving_&amp;]:hidden left-[calc(var(--name-left-overhang)_-_22px)]";
+	"expand absolute top-0 w-[20px] h-[var(--line-height)] pt-[var(--wf-content-padding-top)] flex items-center justify-center cursor-pointer print:hidden [body.moving_&amp;]:hidden left-[calc(var(--name-left-overhang)_-_22px)] hover:text-icon-secondary";
 const EXPAND_ATTRS = `data-handbook="expand.toggle" class="${EXPAND_CLASS}" style="color:var(--wf-text-quinary)"`;
-const EXPAND_LEAF = `<button type="button" tabindex="-1" aria-hidden="true" ${EXPAND_ATTRS}></button>`;
+const EXPAND_LEAF = `<a ${EXPAND_ATTRS}></a>`;
 const EXPAND_SVG =
 	'<div><svg width="20" height="20" viewBox="0 0 20 20" class="block transition-transform duration-200 ease-base [.open&gt;_.name_&amp;]:rotate-90 [.open.halfExpanded&gt;_.name_&amp;]:rotate-45"><path d="M13.75 9.56879C14.0833 9.76124 14.0833 10.2424 13.75 10.4348L8.5 13.4659C8.16667 13.6584 7.75 13.4178 7.75 13.0329L7.75 6.97072C7.75 6.58582 8.16667 6.34525 8.5 6.5377L13.75 9.56879Z" stroke="none" fill="currentColor"></path></svg></div>';
 const NAME_BUTTONS = '<div class="wf-menu nameButtons" style="margin-left:0"></div>';
@@ -380,8 +380,8 @@ describe("OutlineRow focused name", () =>
 
 function expandMarkup(html: string): string
 {
-	const start = html.indexOf('<button type="button"');
-	return html.slice(start, html.indexOf("</button>", start) + "</button>".length);
+	const start = html.indexOf(`<a ${EXPAND_ATTRS}`);
+	return html.slice(start, html.indexOf("</a>", start) + "</a>".length);
 }
 
 describe("expand arrow", () =>
@@ -396,17 +396,15 @@ describe("expand arrow", () =>
 			},
 		).toStrictEqual(
 			{
-				markup: `<button type="button" aria-expanded="true" aria-label="Collapse" ${EXPAND_ATTRS}>${EXPAND_SVG}</button>`,
+				markup: `<a ${EXPAND_ATTRS}>${EXPAND_SVG}</a>`,
 				afterNameButtons: true,
 			},
 		);
 	});
 
-	it("renders a collapsed parent's arrow as expandable", () =>
+	it("renders a collapsed parent's arrow with the same markup, rotated only by the row's open class", () =>
 	{
-		expect(expandMarkup(render(makeNode({}), true))).toBe(
-			`<button type="button" aria-expanded="false" aria-label="Expand" ${EXPAND_ATTRS}>${EXPAND_SVG}</button>`,
-		);
+		expect(expandMarkup(render(makeNode({}), true))).toBe(`<a ${EXPAND_ATTRS}>${EXPAND_SVG}</a>`);
 	});
 
 	it("toggles a parent on click and ignores clicks on a leaf", () =>
@@ -441,31 +439,6 @@ describe("expand arrow", () =>
 		expect(toggleExpand.mock.calls).toStrictEqual([]);
 		click(true);
 		expect(toggleExpand.mock.calls).toStrictEqual([["alice"]]);
-	});
-
-	it("keeps focus off the parent arrow on mouse down", () =>
-	{
-		const preventDefault = vi.fn<() => void>();
-		(
-			expandArrow(
-				{
-					nodeId: "alice",
-					hasChildren: true,
-					isExpanded: false,
-					onToggle: () =>
-					{
-					},
-				},
-			).props as
-			{
-				onMouseDown: (e: {preventDefault: () => void}) => void;
-			}
-		).onMouseDown(
-			{
-				preventDefault,
-			},
-		);
-		expect(preventDefault.mock.calls).toStrictEqual([[]]);
 	});
 
 	it("expands the whole subtree on a second arrow click within 250ms, else toggles again", () =>
@@ -587,23 +560,36 @@ describe("expand arrow CSS", () =>
 {
 	const css = normalizeCss(styles);
 
-	it("drops the local expand rules and offset tokens", () =>
+	it("drops the local expand rules and offset tokens, leaving the arrow's box to its Tailwind utilities", () =>
 	{
 		expect(
-			[".expand:hover", ".expand.expanded", ".expand-svg", ".leaf .expand", "--expand-collapse-left"].filter(
-				(text) => styles.includes(text),
-			),
-		).toStrictEqual([]);
+			{
+				localRules: [
+					".expand:hover",
+					".expand.expanded",
+					".expand-svg",
+					".leaf .expand",
+					"--expand-collapse-left",
+				].filter((text) => styles.includes(text)),
+				// Only the print query keeps a bare `.expand` rule; a top-level one follows another rule's "}".
+				plainExpand: /\}\.expand\{/u.test(css),
+				expandSvg: /\}\.expand svg\{/u.test(css),
+			},
+		).toStrictEqual(
+			{
+				localRules: [],
+				plainExpand: false,
+				expandSvg: false,
+			},
+		);
 	});
 
 	it("contains upstream's expand rules", () =>
 	{
 		const rules = [
-			".expand{position:absolute;top:0;left:calc(var(--name-left-overhang) - 22px);width:20px;height:var(--line-height);padding:var(--wf-content-padding-top) 0 0;display:flex;align-items:center;justify-content:center;cursor:pointer;border:none;background:none;font:inherit;line-height:inherit}",
 			".name:not(.name--root):hover>.expand{opacity:1 !important}",
 			".name:hover>.expand{color:var(--wf-text-quaternary)!important}",
 			".header1:not(.root)>.name>.expand,.header2:not(.root)>.name>.expand,.header3:not(.root)>.name>.expand,.paragraph:not(.root)>.name>.expand{color:var(--wf-text-quinary)}",
-			".expand svg{display:block;transition:transform 0.2s ease}",
 			".open>.name>.expand svg{transform:rotate(90deg)}",
 			".open.halfExpanded>.name>.expand svg{transform:rotate(45deg)}",
 			"body.moving .expand{display:none}",

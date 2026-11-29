@@ -22,16 +22,17 @@ interface ExpandArrowProps
 }
 
 const EXPAND_CLASS =
-	"expand absolute top-0 w-[20px] h-[var(--line-height)] pt-[var(--wf-content-padding-top)] flex items-center justify-center cursor-pointer print:hidden [body.moving_&]:hidden left-[calc(var(--name-left-overhang)_-_22px)]";
+	"expand absolute top-0 w-[20px] h-[var(--line-height)] pt-[var(--wf-content-padding-top)] flex items-center justify-center cursor-pointer print:hidden [body.moving_&]:hidden left-[calc(var(--name-left-overhang)_-_22px)] hover:text-icon-secondary";
 
 /** Upstream's phone arrow: `w-[30px]`, right-aligned below 600px and half opaque. */
 const MOBILE_EXPAND_CLASS =
 	"expand absolute top-0 w-[30px] h-[var(--line-height)] pt-[var(--wf-content-padding-top)] flex items-center justify-center cursor-pointer print:hidden [body.moving_&]:hidden max-[600px]:-right-xl max-[600px]:left-[unset] max-[600px]:opacity-50 min-[600px]:-left-2xl";
 
 /**
- * Upstream's expand toggle (`a.expand`, kept a button for a11y). A parent shows
- * the triangle, rotated by the `.open` row; a leaf renders it empty and inert. Hook-free and called as a plain
- * function, so a row mounts no fiber for it.
+ * Upstream's expand toggle, `a.expand` with no href, tabindex or ARIA, exactly as upstream renders it: it never
+ * takes focus, and the keyboard expands rows with ⌘↓ / ⌘↑ / ⌃Space instead. A parent shows the triangle, rotated by
+ * the `.open` row; a leaf renders it empty and inert. Hook-free and called as a plain function, so a row mounts no
+ * fiber for it.
  */
 export function expandArrow({
 	nodeId,
@@ -89,20 +90,11 @@ export function expandArrow({
 	};
 	if (!hasChildren)
 	{
-		return <button type="button" tabIndex={-1} aria-hidden="true" {...shared} />;
+		// oxlint-disable-next-line jsx-a11y/anchor-has-content -- upstream renders a leaf's arrow as an empty anchor
+		return <a {...shared} />;
 	}
 	return (
-		<button
-			type="button"
-			aria-expanded={isExpanded}
-			aria-label={isExpanded ? "Collapse" : "Expand"}
-			// Upstream's anchor is never focusable; keep a click from moving focus to the button.
-			onMouseDown={(event) =>
-			{
-				event.preventDefault();
-			}}
-			{...shared}
-		>
+		<a {...shared}>
 			<div
 				style={
 					mobile
@@ -126,6 +118,6 @@ export function expandArrow({
 					/>
 				</svg>
 			</div>
-		</button>
+		</a>
 	);
 }

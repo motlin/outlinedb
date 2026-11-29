@@ -312,7 +312,7 @@ describe("outline expand subtree", () =>
 			const arrow = container
 				.querySelector('[data-node-id="alice"]')
 				?.closest(".name")
-				?.querySelector('button[aria-expanded="false"]');
+				?.querySelector("a.expand");
 			if (!(arrow instanceof HTMLElement))
 			{
 				throw new TypeError("alice's expand arrow did not render");
@@ -381,10 +381,7 @@ describe("outline expand subtree", () =>
 				return arrivals;
 			})();
 			const pane = container.querySelector(`[data-pane-id="${paneId}"]`);
-			const arrow = pane
-				?.querySelector('[data-node-id="alice"]')
-				?.closest(".name")
-				?.querySelector('button[aria-expanded="false"]');
+			const arrow = pane?.querySelector('[data-node-id="alice"]')?.closest(".name")?.querySelector("a.expand");
 			if (!(pane instanceof HTMLElement) || !(arrow instanceof HTMLElement))
 			{
 				throw new TypeError("the pane's alice expand arrow did not render");

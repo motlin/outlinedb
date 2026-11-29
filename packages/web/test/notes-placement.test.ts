@@ -168,7 +168,7 @@ describe("note placement", () =>
 		expect(
 			{
 				placed: html.includes(
-					'</button></div><div class="notes"><div class="notranslate content text-tertiary whitespace-pre-wrap overflow-hidden" contentEditable="true"><span class="innerContentContainer">Bob</span></div></div><div class="drop-line">',
+					'</a></div><div class="notes"><div class="notranslate content text-tertiary whitespace-pre-wrap overflow-hidden" contentEditable="true"><span class="innerContentContainer">Bob</span></div></div><div class="drop-line">',
 				),
 				projectClass: projectClass(html),
 			},

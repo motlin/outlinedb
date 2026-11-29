@@ -657,21 +657,17 @@ describe("styles guard", () =>
 			expect(cssBlock(styles, ".itemMenu")["box-sizing"]).toBeUndefined();
 		});
 
-		it("lets the text span shrink to its text and resets the expand button font and bullet underline", () =>
+		it("lets the text span shrink to its text and drops the bullet underline", () =>
 		{
 			expect(
 				{
 					flex: cssBlock(styles, ".innerContentContainer").flex,
-					expandFont: cssBlock(styles, ".expand").font,
-					expandLineHeight: cssBlock(styles, ".expand")["line-height"],
 					bulletDecoration: cssBlock(styles, ".bullet")["text-decoration"],
 					bulletFocus: hasSelector(styles, /\.bullet:focus/u),
 				},
 			).toStrictEqual(
 				{
 					flex: undefined,
-					expandFont: "inherit",
-					expandLineHeight: "inherit",
 					bulletDecoration: "none",
 					bulletFocus: false,
 				},

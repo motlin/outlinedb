@@ -1561,26 +1561,6 @@ body:not(.moving) .mainTreeRoot > .notes
 	pointer-events: none;
 }
 
-/* Expand toggle (wf-base). Button reset added locally; content-box (the default)
-   gives the measured 20x24 plus 4px top padding. */
-.expand
-{
-	position: absolute;
-	top: 0;
-	left: calc(var(--name-left-overhang) - 22px);
-	width: 20px;
-	height: var(--line-height);
-	padding: var(--wf-content-padding-top) 0 0;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	cursor: pointer;
-	border: none;
-	background: none;
-	font: inherit;
-	line-height: inherit;
-}
-
 .name:not(.name--root):hover > .expand
 {
 	opacity: 1 !important;
@@ -1603,12 +1583,6 @@ body:not(.moving) .mainTreeRoot > .notes
 .paragraph:not(.root) > .name > .expand
 {
 	color: var(--wf-text-quinary);
-}
-
-.expand svg
-{
-	display: block;
-	transition: transform 0.2s ease;
 }
 
 .open > .name > .expand svg
