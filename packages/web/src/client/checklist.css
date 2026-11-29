@@ -263,6 +263,13 @@
 	cursor: pointer;
 }
 
+.checklist-submit:focus,
+.checklist-submit:hover,
+.checklist-submit:active
+{
+	background-color: var(--ink);
+}
+
 .checklist-submit:disabled
 {
 	opacity: 0.5;

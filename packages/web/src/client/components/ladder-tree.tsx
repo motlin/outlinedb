@@ -56,7 +56,7 @@ export function LadderTree({
 				{error ? (
 					<p role="alert">
 						Could not load task details.{" "}
-						<button type="button" onClick={() => void refetch()}>
+						<button className="ladder-action-button" type="button" onClick={() => void refetch()}>
 							Retry
 						</button>
 					</p>
@@ -84,7 +84,7 @@ function LadderTreeChildren({parentId, ancestors}: {parentId: string; ancestors:
 		return (
 			<p role="alert">
 				Could not load subtasks.{" "}
-				<button type="button" onClick={() => void refetch()}>
+				<button className="ladder-action-button" type="button" onClick={() => void refetch()}>
 					Retry
 				</button>
 			</p>

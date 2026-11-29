@@ -53,15 +53,22 @@ async function mount(plainText: string): Promise<void>
 
 function state():
 {
+	tagName: string | undefined;
+	type: string | null | undefined;
+	className: string | undefined;
 	icon: string | null | undefined;
 	label: string;
 	title: string | null | undefined;
 }
 {
+	const button = host?.querySelector("button");
 	return {
+		tagName: button?.tagName,
+		type: button?.getAttribute("type"),
+		className: button?.className,
 		icon: host?.querySelector("svg")?.getAttribute("data-icon"),
 		label: host?.querySelector("span")?.textContent ?? "",
-		title: host?.querySelector("button")?.getAttribute("title"),
+		title: button?.getAttribute("title"),
 	};
 }
 
@@ -111,18 +118,27 @@ describe("CopyCodeButton", () =>
 			{
 				before:
 				{
+					tagName: "BUTTON",
+					type: "button",
+					className: "shape-square iconButton md p-1 m-1 bg-transparent",
 					icon: "copy",
 					label: "",
 					title: "Copy code",
 				},
 				during:
 				{
+					tagName: "BUTTON",
+					type: "button",
+					className: "shape-square iconButton md p-1 m-1 bg-transparent",
 					icon: "check",
 					label: "Copied!",
 					title: "Copy code",
 				},
 				after:
 				{
+					tagName: "BUTTON",
+					type: "button",
+					className: "shape-square iconButton md p-1 m-1 bg-transparent",
 					icon: "copy",
 					label: "",
 					title: "Copy code",

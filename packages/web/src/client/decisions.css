@@ -173,6 +173,13 @@
 		color 120ms;
 }
 
+.decisions-theme button:focus,
+.decisions-theme button:hover,
+.decisions-theme button:active
+{
+	background-color: transparent;
+}
+
 .decisions-theme button:hover
 {
 	color: var(--foreground);
@@ -757,6 +764,13 @@ img.decisions-link-icon
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
+.decisions-nav-button:focus,
+.decisions-nav-button:hover,
+.decisions-nav-button:active
+{
+	background-color: var(--background);
+}
+
 .decisions-nav-button:hover:not(:disabled)
 {
 	background: var(--accent);
@@ -770,11 +784,25 @@ img.decisions-link-icon
 	border-color: transparent;
 }
 
+.decisions-note-next:focus,
+.decisions-note-next:hover,
+.decisions-note-next:active
+{
+	background-color: var(--secondary);
+}
+
 .decisions-submit
 {
 	color: var(--primary-foreground);
 	background: var(--primary);
 	border: 1px solid var(--primary);
+}
+
+.decisions-submit:focus,
+.decisions-submit:hover,
+.decisions-submit:active
+{
+	background-color: var(--primary);
 }
 
 .decisions-submit:hover:not(:disabled)

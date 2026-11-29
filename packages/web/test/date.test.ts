@@ -193,49 +193,6 @@ describe("date picker css", () =>
 
 	describe("date picker calendar button styles", () =>
 	{
-		it("gives the calendar's buttons upstream's bare `button` base at element specificity, so no browser border shows", () =>
-		{
-			expect(
-				{
-					base: cssBlock(styles, ":where([data-keyboard-focus-scope]) button"),
-					hover: cssBlock(
-						styles,
-						":where([data-keyboard-focus-scope]) button:focus, :where([data-keyboard-focus-scope]) button:hover, :where([data-keyboard-focus-scope]) button:active",
-					),
-				},
-			).toStrictEqual(
-				{
-					base:
-					{
-						display: "inline-block",
-						position: "relative",
-						"-webkit-appearance": "none",
-						appearance: "none",
-						border: "none",
-						outline: "none",
-						"box-sizing": "border-box",
-						"border-radius": "var(--wf-radius-pill)",
-						padding: "var(--wf-space-s) var(--wf-space-l)",
-						"font-weight": "var(--wf-font-weight-regular)",
-						"line-height": "var(--wf-line-height-s)",
-						"font-family": "inherit",
-						"font-size": "var(--wf-font-size-s)",
-						background: "var(--wf-background-tertiary)",
-						"text-align": "center",
-						"text-decoration": "none",
-						color: "var(--wf-text-primary)",
-						cursor: "pointer",
-						"-webkit-tap-highlight-color": "transparent",
-					},
-					hover:
-					{
-						"text-decoration": "none",
-						"background-color": "color-mix(in srgb, var(--wf-background-quaternary) 85%, black)",
-					},
-				},
-			);
-		});
-
 		it("lets `h-s` size the 6px found-date dot over FA's 1em", () =>
 		{
 			expect(

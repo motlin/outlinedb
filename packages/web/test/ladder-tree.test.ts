@@ -154,7 +154,7 @@ describe("ladder task tree", () =>
 			},
 		);
 		expect([...render().matchAll(/<p[^>]*>(.*?)<\/p>/gu)].map((match) => match[1])).toStrictEqual([
-			'Could not load subtasks. <button type="button">Retry</button>',
+			'Could not load subtasks. <button class="ladder-action-button" type="button">Retry</button>',
 		]);
 	});
 });

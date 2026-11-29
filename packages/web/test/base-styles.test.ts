@@ -172,9 +172,9 @@ describe("upstream base styles", () =>
 		);
 	});
 
-	it("ports upstream .button", () =>
+	it("ports upstream's bare `button, .button` base", () =>
 	{
-		expect(cssBlock(styles, ".button")).toStrictEqual(
+		expect(cssBlock(styles, "button, .button")).toStrictEqual(
 			{
 				display: "inline-block",
 				position: "relative",
@@ -197,7 +197,9 @@ describe("upstream base styles", () =>
 				"-webkit-tap-highlight-color": "transparent",
 			},
 		);
-		expect(cssBlock(styles, ".button:focus, .button:hover, .button:active")).toStrictEqual(
+		expect(
+			cssBlock(styles, "button:focus, button:hover, button:active, .button:focus, .button:hover, .button:active"),
+		).toStrictEqual(
 			{
 				"text-decoration": "none",
 				"background-color": "color-mix(in srgb, var(--wf-background-quaternary) 85%, black)",
@@ -205,10 +207,19 @@ describe("upstream base styles", () =>
 		);
 	});
 
-	it("does not add a bare button rule", () =>
+	it("drops the scoped copies of the bare button base", () =>
 	{
-		// A selector that starts with `button` would restyle every local <button>; descendants like `.x button` are fine.
-		expect(/(^|[{},;])\s*button\s*[,{:]/u.test(stripComments(styles))).toBe(false);
+		// Upstream's one global rule replaces the `.button`-only, date-picker-scoped and dialog-scoped copies.
+		const scopedCopies = new Set([
+			".button",
+			":where([data-keyboard-focus-scope]) button",
+			":where(.wf-dialog) button",
+		]);
+		expect(
+			cssPreludes(stripComments(styles))
+				.map((prelude) => prelude.replaceAll(/\s+/gu, " ").trim())
+				.filter((selector) => scopedCopies.has(selector)),
+		).toStrictEqual([]);
 	});
 
 	it("ports upstream scrollbar styling", () =>

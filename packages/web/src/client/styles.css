@@ -571,7 +571,9 @@ body
 	width: 1.25em;
 }
 
-/* Upstream styles `button, .button`; only .button here so local <button>s keep their styles. */
+/* Upstream's global `button, .button` base (js_wf-base.css), at element specificity so every button's utilities
+   and local classes still win. */
+button,
 .button
 {
 	display: inline-block;
@@ -595,75 +597,12 @@ body
 	-webkit-tap-highlight-color: transparent;
 }
 
+button:focus,
+button:hover,
+button:active,
 .button:focus,
 .button:hover,
 .button:active
-{
-	text-decoration: none;
-	background-color: color-mix(in srgb, var(--wf-background-quaternary) 85%, black);
-}
-
-/* Upstream's bare `button` base for the date picker's calendar (header, day, month and year buttons), at
-   element specificity so the markup's utilities still win. Without it they keep the browser's outset border. */
-:where([data-keyboard-focus-scope]) button
-{
-	display: inline-block;
-	position: relative;
-	-webkit-appearance: none;
-	appearance: none;
-	border: none;
-	outline: none;
-	box-sizing: border-box;
-	border-radius: var(--wf-radius-pill);
-	padding: var(--wf-space-s) var(--wf-space-l);
-	font-weight: var(--wf-font-weight-regular);
-	line-height: var(--wf-line-height-s);
-	font-family: inherit;
-	font-size: var(--wf-font-size-s);
-	background: var(--wf-background-tertiary);
-	text-align: center;
-	text-decoration: none;
-	color: var(--wf-text-primary);
-	cursor: pointer;
-	-webkit-tap-highlight-color: transparent;
-}
-
-:where([data-keyboard-focus-scope]) button:focus,
-:where([data-keyboard-focus-scope]) button:hover,
-:where([data-keyboard-focus-scope]) button:active
-{
-	text-decoration: none;
-	background-color: color-mix(in srgb, var(--wf-background-quaternary) 85%, black);
-}
-
-/* Upstream's bare `button` base, `.primary` and `.large` inside its dialogs (export). Zero specificity, so the markup's
-   utilities still win. */
-:where(.wf-dialog) button
-{
-	display: inline-block;
-	position: relative;
-	-webkit-appearance: none;
-	appearance: none;
-	border: none;
-	outline: none;
-	box-sizing: border-box;
-	border-radius: var(--wf-radius-pill);
-	padding: var(--wf-space-s) var(--wf-space-l);
-	font-weight: var(--wf-font-weight-regular);
-	line-height: var(--wf-line-height-s);
-	font-family: inherit;
-	font-size: var(--wf-font-size-s);
-	background: var(--wf-background-tertiary);
-	text-align: center;
-	text-decoration: none;
-	color: var(--wf-text-primary);
-	cursor: pointer;
-	-webkit-tap-highlight-color: transparent;
-}
-
-:where(.wf-dialog) button:focus,
-:where(.wf-dialog) button:hover,
-:where(.wf-dialog) button:active
 {
 	text-decoration: none;
 	background-color: color-mix(in srgb, var(--wf-background-quaternary) 85%, black);
@@ -2646,6 +2585,13 @@ html
 		color 0.15s ease;
 }
 
+.related-nodes-panel-close:focus,
+.related-nodes-panel-close:hover,
+.related-nodes-panel-close:active
+{
+	background-color: transparent;
+}
+
 .related-nodes-panel-close:hover
 {
 	background-color: var(--color-bg-hover);
@@ -2704,6 +2650,14 @@ html
 	font-family: inherit;
 	text-align: left;
 	transition: background-color 0.1s ease;
+	border-radius: 0;
+}
+
+.related-nodes-panel-item:focus,
+.related-nodes-panel-item:hover,
+.related-nodes-panel-item:active
+{
+	background-color: transparent;
 }
 
 .related-nodes-panel-item:hover
@@ -3069,6 +3023,13 @@ body.moving *
 	color: #fff;
 }
 
+.error-notification-retry:focus,
+.error-notification-retry:hover,
+.error-notification-retry:active
+{
+	background-color: var(--color-accent);
+}
+
 .error-notification-retry:hover
 {
 	background-color: var(--color-accent-hover);
@@ -3079,6 +3040,13 @@ body.moving *
 	background-color: transparent;
 	border: 1px solid var(--color-border-light);
 	color: var(--color-text-secondary);
+}
+
+.error-notification-dismiss:focus,
+.error-notification-dismiss:hover,
+.error-notification-dismiss:active
+{
+	background-color: transparent;
 }
 
 .error-notification-dismiss:hover
@@ -3289,6 +3257,13 @@ body.moving .itemMenu
 	font-weight: 600;
 	text-decoration: underline;
 	cursor: pointer;
+}
+
+.import-notice-action:focus,
+.import-notice-action:hover,
+.import-notice-action:active
+{
+	background-color: transparent;
 }
 
 /* A native <progress>, restyled: a slim pill in the app's tint. */
@@ -3591,6 +3566,13 @@ body.moving .itemMenu
 		color 0.15s ease;
 }
 
+.presentation-close-button:focus,
+.presentation-close-button:hover,
+.presentation-close-button:active
+{
+	background-color: transparent;
+}
+
 .presentation-close-button:hover
 {
 	background-color: var(--color-bg-hover);
@@ -3728,6 +3710,13 @@ body.moving .itemMenu
 		color 0.15s ease;
 }
 
+.presentation-nav-button:focus,
+.presentation-nav-button:hover,
+.presentation-nav-button:active
+{
+	background-color: var(--color-bg);
+}
+
 .presentation-nav-button:hover:not(.disabled)
 {
 	background-color: var(--color-bg-hover);
@@ -3823,6 +3812,13 @@ body.moving .itemMenu
 	background: #f6f8fa;
 	font-size: 14px;
 	cursor: pointer;
+}
+
+.changes-controls button:focus,
+.changes-controls button:hover,
+.changes-controls button:active
+{
+	background-color: #f6f8fa;
 }
 
 .changes-controls button:hover

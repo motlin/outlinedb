@@ -780,7 +780,12 @@ export function LadderView()
 								dragging={dragging}
 							/>
 						))}
-						<button type="button" disabled={saving || needsReload} onClick={() => void addTier()}>
+						<button
+							className="ladder-action-button"
+							type="button"
+							disabled={saving || needsReload}
+							onClick={() => void addTier()}
+						>
 							Add bottom tier
 						</button>
 					</div>
