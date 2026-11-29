@@ -5,6 +5,7 @@ import
 	adjacentVisibleNode,
 	planVerticalCross,
 	backspaceDeleteTarget,
+	editedDeletePlan,
 	editingAfterMoveOut,
 	editingAfterRemoval,
 	firstLastNavigable,
@@ -463,6 +464,41 @@ describe("caret navigation", () =>
 		it("stops editing when no other node is visible", () =>
 		{
 			expect(editingAfterRemoval(["a"], "a")).toBeNull();
+		});
+	});
+
+	describe("editedDeletePlan", () =>
+	{
+		it("zooms out to the parent when the edited zoom root is deleted (upstream hz on .root), else edits beside it", () =>
+		{
+			const parentOf = (id: string): string | null =>
+				(
+				{
+					z: "p",
+					top: null,
+				})[id] ?? null;
+			expect([
+				editedDeletePlan(navigableIds("z", ["a", "b"]), "z", "z", parentOf),
+				editedDeletePlan(navigableIds("top", ["a"]), "top", "top", parentOf),
+				editedDeletePlan(navigableIds("z", ["a", "b"]), "b", "z", parentOf),
+			]).toStrictEqual([
+				{
+					kind: "zoom-out",
+					parentId: "p",
+				},
+				{
+					kind: "zoom-out",
+					parentId: null,
+				},
+				{
+					kind: "edit",
+					next:
+					{
+						nodeId: "a",
+						caretOffset: Number.MAX_SAFE_INTEGER,
+					},
+				},
+			]);
 		});
 	});
 

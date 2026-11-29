@@ -28,7 +28,7 @@ import {currentSearchFilter} from "./use-tree-search.js";
 import {focusableSiblingIds} from "../render-window.js";
 import {focusCenterNext} from "../quiet-focus.js";
 import type {SearchFilter} from "../search-filter.js";
-import {editingAfterRemoval, firstLastNavigable, planCompleteFocus} from "../caret-navigation.js";
+import {editedDeletePlan, firstLastNavigable, planCompleteFocus} from "../caret-navigation.js";
 import type {CompleteFocus} from "../caret-navigation.js";
 import {selectCompletedVisibility} from "../completed-visibility.js";
 import
@@ -39,6 +39,7 @@ import
 	nextPotentiallyVisibleSibling,
 	planBlockMove,
 	planDuplicate,
+	planEditedDuplicate,
 	planFocusParent,
 	planFocusSibling,
 	planIndent,
@@ -483,20 +484,6 @@ export function useCommandRegistry(): CommandRegistry
 			return;
 		}
 		moveEditedNode(plan);
-	};
-
-	/** Continue editing beside the edited node, which is about to leave the view. */
-	const editBesideRemovedNode = (nodeId: string): void =>
-	{
-		const next = editingAfterRemoval(currentNavigableIds(queryClient), nodeId);
-		if (next === null)
-		{
-			stopEditing();
-		}
-		else
-		{
-			resumeEditing(next.nodeId, next.caretOffset);
-		}
 	};
 
 	/**
@@ -1848,25 +1835,35 @@ export function useCommandRegistry(): CommandRegistry
 				// Copy the unsaved text too
 				const editor = editorElement(node.id);
 				const name = editor === null ? node.name : serializeEditorHtml(editor.innerHTML);
+				const caret = editor === null ? 0 : caretTextOffset(editor);
+				const {create, resumeOnCopy} = planEditedDuplicate(
+					queryClient,
+					{
+						...node,
+						name,
+					},
+					activePaneView().zoomedNodeId,
+				);
 				flushEditing();
 				void runInUndoBatch(captureOutlineView, () =>
 				{
 					commitEdit();
 					createNodeMutation.mutate(
-						planDuplicate(
-							queryClient,
-							{
-								...node,
-								name,
-							},
-						),
+						create,
 						{
 							onSuccess(createdNode)
 							{
-								resumeEditing(createdNode.id, Number.MAX_SAFE_INTEGER);
+								if (resumeOnCopy)
+								{
+									resumeEditing(createdNode.id, Number.MAX_SAFE_INTEGER);
+								}
 							},
 						},
 					);
+					if (!resumeOnCopy)
+					{
+						resumeEditing(node.id, caret);
+					}
 				});
 			},
 		},
@@ -1890,9 +1887,30 @@ export function useCommandRegistry(): CommandRegistry
 				if (nodeId !== undefined)
 				{
 					flushEditing();
+					const plan = editedDeletePlan(
+						currentNavigableIds(queryClient),
+						nodeId,
+						activePaneView().zoomedNodeId,
+						(id) => readNode(queryClient, id)?.parent_id ?? null,
+					);
 					void runInUndoBatch(captureOutlineView, () =>
 					{
-						editBesideRemovedNode(nodeId);
+						if (plan.kind === "zoom-out")
+						{
+							// Upstream zooms to the parent with its first child focused (`T5`); deleting first keeps the
+							// gone row out of that pick.
+							deleteNodeMutation.mutate(nodeId);
+							void zoomTo(plan.parentId, "first_child");
+							return;
+						}
+						if (plan.next === null)
+						{
+							stopEditing();
+						}
+						else
+						{
+							resumeEditing(plan.next.nodeId, plan.next.caretOffset);
+						}
 						deleteNodeMutation.mutate(nodeId);
 					});
 				}

@@ -587,6 +587,26 @@ export function planDuplicate(
 	};
 }
 
+/**
+ * Duplicating the edited row: the copy's create payload, and whether editing moves to the copy. The zoom root's copy
+ * lands beside it, off the page, so the caret stays in the title, as upstream's `zz` leaves focus alone.
+ */
+export function planEditedDuplicate(
+	queryClient: QueryClient,
+	node: PlanNode & Pick<NodeResponse, "name" | "note">,
+	zoomedNodeId: string | null,
+):
+{
+	create: CreateNodePayload;
+	resumeOnCopy: boolean;
+}
+{
+	return {
+		create: planDuplicate(queryClient, node),
+		resumeOnCopy: node.id !== zoomedNodeId,
+	};
+}
+
 /** Tab plan: the move payload, plus the new parent to expand when it is collapsed (or null). */
 export type IndentPlan = MoveNodePayload &
 {

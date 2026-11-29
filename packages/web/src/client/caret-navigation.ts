@@ -232,6 +232,43 @@ export function editingAfterRemoval(
 			};
 }
 
+/** What the view does when the edited row is deleted (⇧⌘⌫): zoom out when it is the zoom root, else edit beside it. */
+export type EditedDeletePlan =
+	|
+	  {
+			kind: "zoom-out";
+			parentId: string | null;
+	  }
+	|
+	  {
+			kind: "edit";
+			next: ReturnType<typeof editingAfterRemoval>;
+	  };
+
+/**
+ * Deleting the edited row: upstream's `hz` zooms out to the parent when the row is the zoom root (`.root`), Home when
+ * it is top-level; otherwise editing continues beside it as `editingAfterRemoval` says.
+ */
+export function editedDeletePlan(
+	visibleIds: readonly string[],
+	nodeId: string,
+	zoomedNodeId: string | null,
+	parentOf: (id: string) => string | null,
+): EditedDeletePlan
+{
+	if (nodeId === zoomedNodeId)
+	{
+		return {
+			kind: "zoom-out",
+			parentId: parentOf(nodeId),
+		};
+	}
+	return {
+		kind: "edit",
+		next: editingAfterRemoval(visibleIds, nodeId),
+	};
+}
+
 /**
  * Where editing continues after the edited row moves elsewhere (Move To): like a removal, except that a row right
  * under the zoom title hands the caret to the next row (start) instead of the title, as upstream does.

@@ -30,6 +30,7 @@ import
 	planAddSibling,
 	planBlockMove,
 	planDuplicate,
+	planEditedDuplicate,
 	planIndent,
 	indentChildrenToLoad,
 	isPotentiallyVisible,
@@ -372,6 +373,40 @@ describe("tree ops", () =>
 					index: 1,
 				},
 			);
+		});
+
+		it("resumes on the copy, except that the zoom root keeps its caret, as upstream zz never moves focus", () =>
+		{
+			const qc = seed(
+				{
+					p: siblings,
+				},
+			);
+			const src = node(
+				{
+					id: "a",
+					parent_id: "p",
+					priority: 100,
+					name: "Hi",
+				},
+			);
+			const create =
+			{
+				parent_id: "p",
+				name: "Hi",
+				note: undefined,
+				index: 1,
+			};
+			expect([planEditedDuplicate(qc, src, null), planEditedDuplicate(qc, src, "a")]).toStrictEqual([
+				{
+					create,
+					resumeOnCopy: true,
+				},
+				{
+					create,
+					resumeOnCopy: false,
+				},
+			]);
 		});
 	});
 
