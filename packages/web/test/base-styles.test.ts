@@ -245,6 +245,11 @@ describe("upstream base styles", () =>
 			{
 				"background-color": "color-mix(in srgb, currentColor 30%, transparent)",
 			},
+		); // Upstream wf-base's rule outranks Tailwind's .overflow-y-scroll, so a board column only gets a gutter once it overflows.
+		expect(cssBlock(styles, ".vertical-scrollable-container")).toStrictEqual(
+			{
+				"overflow-y": "auto",
+			},
 		);
 	});
 

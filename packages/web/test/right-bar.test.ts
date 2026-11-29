@@ -592,12 +592,8 @@ describe("page scroll container", () =>
 		);
 	});
 
-	it("always shows the page scrollbar, so a body-portaled flyout that grows the document, like the slash menu, cannot toggle the scrollbar and re-wrap row text", () =>
+	it("leaves html overflow at its default like upstream, so a short page has no scrollbar gutter", () =>
 	{
-		expect(cssBlock(styles, "html")).toStrictEqual(
-			{
-				"overflow-y": "scroll",
-			},
-		);
+		expect(() => cssBlock(styles, "html")).toThrow("No CSS rule with selector html");
 	});
 });

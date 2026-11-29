@@ -902,6 +902,11 @@ describe("side pane layout CSS", () =>
 		);
 	});
 
+	it("has upstream's print:overflow-visible utility, which the html lock carries while panes are open", () =>
+	{
+		expect(styles).toContain("@media print\n{\n\t.print\\:overflow-visible\n\t{\n\t\toverflow: visible;\n\t}\n}");
+	});
+
 	it("no longer borders the panes, pads their scrollers or styles the old resize handle", () =>
 	{
 		expect(

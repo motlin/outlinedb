@@ -2,6 +2,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {paneFocusTarget, requestPaneFocus} from "../src/client/pane-focus.js";
 import {bindPaneSeparator, handleSeparatorKey} from "../src/client/pane-resize.js";
+import {lockDocumentForPanes} from "../src/client/pane-document-lock.js";
 import {act, createElement} from "react";
 import {createRoot} from "react-dom/client";
 import type {Root} from "react-dom/client";
@@ -941,5 +942,40 @@ describe("pane search box", () =>
 				},
 			);
 		});
+	});
+});
+
+describe("lockDocumentForPanes", () =>
+{
+	it("adds upstream's overflow-hidden lock to html and scrolls the window home, then removes the lock", () =>
+	{
+		const scrolls: unknown[] = [];
+		const scrollTo = vi.spyOn(window, "scrollTo").mockImplementation((options?: unknown) =>
+		{
+			scrolls.push(options);
+		});
+		const unlock = lockDocumentForPanes();
+		const locked = document.documentElement.className;
+		unlock();
+		scrollTo.mockRestore();
+		expect(
+			{
+				locked,
+				unlocked: document.documentElement.className,
+				scrolls,
+			},
+		).toStrictEqual(
+			{
+				locked: "overflow-hidden print:overflow-visible",
+				unlocked: "",
+				scrolls: [
+					{
+						top: 0,
+						left: 0,
+						behavior: "instant",
+					},
+				],
+			},
+		);
 	});
 });

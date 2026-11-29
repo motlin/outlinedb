@@ -704,6 +704,12 @@ input[type="time"]::-webkit-calendar-picker-indicator
 	background-color: color-mix(in srgb, currentColor 30%, transparent);
 }
 
+/* Upstream wf-base: outranks Tailwind's .overflow-y-scroll, so a board column shows a gutter only once it overflows */
+.vertical-scrollable-container
+{
+	overflow-y: auto;
+}
+
 /* App container */
 .app
 {
@@ -2490,15 +2496,6 @@ code
 {
 	display: flow-root;
 	min-height: 100vh;
-}
-
-/* Flyouts portal to the body and can grow the document (the slash menu before it filters down). An
-   always-on page scrollbar keeps the page width fixed, so a flyout never re-wraps the rows under it.
-   scrollbar-gutter: stable would not do: Chrome ignores it where the platform scrollbar is overlay, as on
-   macOS, even with this file's classic ::-webkit-scrollbar styling. */
-html
-{
-	overflow-y: scroll;
 }
 
 @media print
@@ -4365,6 +4362,15 @@ body.moving .itemMenu
 {
 	position: static;
 	flex-shrink: 0;
+}
+
+/* Upstream Tailwind utility the cloned layer lacks: the html lock while panes are open (pane-document-lock.ts). */
+@media print
+{
+	.print\:overflow-visible
+	{
+		overflow: visible;
+	}
 }
 
 /* Date surfaces: the pieces of upstream's css_reset and wf-base the date popup and the autocomplete flyout lean on

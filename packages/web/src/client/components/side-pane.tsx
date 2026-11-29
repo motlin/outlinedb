@@ -1,5 +1,5 @@
 import type {CSSProperties, ReactNode} from "react";
-import {useEffect, useMemo, useRef, useState} from "react";
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {createPortal} from "react-dom";
 import {useQueryClient} from "@tanstack/react-query";
 import type {QueryClient} from "@tanstack/react-query";
@@ -27,6 +27,7 @@ import {OutlineTree} from "./outline-tree.js";
 import {PANE_HEADER_ACTIVE_BORDER, PaneContext, paneActivation, scrollPaneToTop} from "./pane-context.js";
 import {PaneSearchBox} from "./pane-search-box.js";
 import {NewPaneIcon} from "./new-pane-icon.js";
+import {lockDocumentForPanes} from "../pane-document-lock.js";
 
 /** Upstream's workspace utilities: the pane scrollers inside never scroll sideways, whatever their own classes say. */
 const WORKSPACE_SCROLLER_CLASSES = [
@@ -157,6 +158,7 @@ export function PaneWorkspace({children}: {children: ReactNode})
 	const queryClient = useQueryClient();
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const [reorder, setReorder] = useState<ReorderView | null>(null);
+	useLayoutEffect(() => (panesOpen ? lockDocumentForPanes() : undefined), [panesOpen]);
 	// Upstream measures the scroll container into `workspaceWidth`; the store rescales the panes when it changes.
 	useEffect(() =>
 	{
