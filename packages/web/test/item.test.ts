@@ -16,6 +16,7 @@ import
 	commandTargets,
 	contentMouseDownAction,
 	deleteCaretTarget,
+	deleteConfirmation,
 	dragRangeAt,
 	editorSelectAllTakesOver,
 	editorShiftArrowTakesOver,
@@ -941,6 +942,21 @@ describe("item selection", () =>
 					},
 				},
 			);
+		});
+	});
+
+	describe("deleteConfirmation", () =>
+	{
+		it("asks, in upstream's deleteProjectsWithWarning words, only when more than 100 nodes go, roots included", () =>
+		{
+			expect([deleteConfirmation(100), deleteConfirmation(101)]).toStrictEqual([
+				null,
+				{
+					title: "You are about to delete 101 nodes.",
+					question: "That's a lot of stuff, we just wanted to make sure you intended to do it.",
+					confirmLabel: "Delete Nodes",
+				},
+			]);
 		});
 	});
 

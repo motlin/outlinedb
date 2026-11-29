@@ -28,7 +28,8 @@ function dialogClass(padding: DialogPadding, instant: boolean): string
 export interface DialogShellProps
 {
 	open?: boolean;
-	onClose: () => void;
+	/** Omitted for upstream's `roadblock` dialogs: neither the scrim nor Escape closes them. */
+	onClose?: () => void;
 	padding?: DialogPadding;
 	/** Upstream `instant`: the box carries no transition classes (the scrim still fades). */
 	instant?: boolean;
@@ -107,7 +108,7 @@ export function DialogShell({
 			}
 			if (escape)
 			{
-				latestClose.current();
+				latestClose.current?.();
 			}
 		};
 		document.body.addEventListener("keydown", onKeyDown);

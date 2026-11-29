@@ -2487,7 +2487,7 @@ export function useMirrorNodes()
 }
 
 /** The whole cached subtree of `rootId` (Home's tree for null), independent of what the client has loaded. */
-async function fetchSubtreeItems(rootId: string | null): Promise<SubtreeItem[]>
+export async function fetchSubtreeItems(rootId: string | null): Promise<SubtreeItem[]>
 {
 	const response = await fetch(`/api/v1/nodes/${encodeURIComponent(rootId ?? HOME_TARGET)}/subtree-ids`);
 	if (!response.ok)

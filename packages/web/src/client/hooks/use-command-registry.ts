@@ -118,7 +118,7 @@ import {applyOps, captureOutlineView, runInUndoBatch, settleUndoNow} from "../un
 import {undoHistory} from "../undo-history.js";
 import {queueUndo} from "../undo-view-state.js";
 import {holdUndoReplay, previewUndoOps} from "../undo-cache.js";
-import {deleteSelectedItems} from "./use-selection-keymap.js";
+import {confirmLargeDelete, deleteSelectedItems} from "./use-selection-keymap.js";
 import {starCurrentItemCommand} from "../star-commands.js";
 import {useStarActions} from "./use-starred.js";
 import {useShowCompletedToggle} from "./use-show-completed-toggle.js";
@@ -1867,9 +1867,13 @@ export function useCommandRegistry(): CommandRegistry
 					return;
 				}
 				const [nodeId] = ctx.items;
-				if (nodeId !== undefined)
+				if (nodeId === undefined)
 				{
-					flushEditing();
+					return;
+				}
+				flushEditing();
+				confirmLargeDelete(queryClient, [nodeId], () =>
+				{
 					const plan = editedDeletePlan(
 						currentNavigableIds(queryClient),
 						nodeId,
@@ -1896,7 +1900,7 @@ export function useCommandRegistry(): CommandRegistry
 						}
 						deleteNodeMutation.mutate(nodeId);
 					});
-				}
+				});
 			},
 		},
 		toggle_h1: layoutCommand("toggle_h1"),

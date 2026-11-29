@@ -15,7 +15,7 @@ export const useAlertStore = create<AlertState>(() => (
 	alert: null,
 }));
 
-/** A confirm dialog (upstream `WF.GuiDialogs.confirm`): a titled message with a confirm button; Escape or the X cancels. */
+/** A confirm dialog (upstream `WF.AppDialogs.confirm`): a titled question with Cancel (esc) and a confirm button (return). */
 export interface ConfirmState
 {
 	confirm:

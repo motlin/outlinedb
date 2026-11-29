@@ -2,7 +2,7 @@
 import {renderToStaticMarkup} from "react-dom/server";
 import {createElement} from "react";
 import {describe, expect, it, vi} from "vite-plus/test";
-import {AlertDialogView} from "../src/client/components/alert-dialog.js";
+import {AlertDialogView, ConfirmDialogView} from "../src/client/components/alert-dialog.js";
 import {listenForSelectionPaste} from "../src/client/item-selection.js";
 import
 {
@@ -59,6 +59,35 @@ describe("paste alert selection", () =>
 				'<div class="text-base leading-base ">Pasting more than 10000 items at a time is not supported.</div>',
 			);
 			expect(html).toContain("position:absolute;top:30px;right:30px");
+		});
+	});
+
+	describe("ConfirmDialogView", () =>
+	{
+		it("renders upstream's AppDialogs.confirm markup: no close button, Cancel (esc) then the confirm button (return)", () =>
+		{
+			const html = renderToStaticMarkup(
+				createElement(
+					ConfirmDialogView,
+					{
+						title: "You are about to delete 101 nodes.",
+						message: "That's a lot of stuff, we just wanted to make sure you intended to do it.",
+						confirmLabel: "Delete Nodes",
+						onAnswer: () =>
+						{
+						},
+					},
+				),
+			);
+			expect(html.slice(html.indexOf('<div class="dialog-content">'))).toBe(
+				'<div class="dialog-content">' +
+					'<h1 class="title text-l leading-xs font-bold whitespace-nowrap overflow-hidden text-ellipsis mr-3xl">You are about to delete 101 nodes.</h1>' +
+					'<div class="text-s leading-s paragraph">That&#x27;s a lot of stuff, we just wanted to make sure you intended to do it.</div>' +
+					'<div class="flex mt-l justify-end gap-ml mobile:flex-col-reverse mobile:gap-l">' +
+					'<button tabindex="0" class=" hover:no-underline button large secondary"><span class="">Cancel</span><span class="ml-ml text-xs">\u00A0esc</span></button>' +
+					'<button tabindex="0" class=" hover:no-underline button large primary"><span class="">Delete Nodes</span><span class="ml-ml text-xs">\u00A0\u23CE</span></button>' +
+					"</div></div></div></div>",
+			);
 		});
 	});
 

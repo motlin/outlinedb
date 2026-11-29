@@ -14,8 +14,11 @@ export function AlertDialogView({title, message, onClose}: {title: string; messa
 	);
 }
 
-/** Upstream's confirm: the alert's layout plus one primary button that confirms. */
-function ConfirmDialogView({
+/**
+ * Upstream `WF.AppDialogs.confirm` (`BE4`, shown as a roadblock with no close button): title, paragraph, then Cancel
+ * (esc) and the primary confirm button (return). Neither the scrim nor the X closes it.
+ */
+export function ConfirmDialogView({
 	title,
 	message,
 	confirmLabel,
@@ -28,31 +31,35 @@ function ConfirmDialogView({
 })
 {
 	return (
-		<DialogShell
-			onClose={() =>
-			{
-				onAnswer(false);
-			}}
-		>
-			<DialogTitle>{title}</DialogTitle>
-			<div className="text-base leading-base ">{message}</div>
-			<div className="flex justify-end">
-				<Button
-					variant="primary"
-					onClick={() =>
-					{
-						onAnswer(true);
-					}}
-				>
-					{confirmLabel}
-				</Button>
+		<DialogShell>
+			<div className="dialog-content">
+				<DialogTitle>{title}</DialogTitle>
+				<div className="text-s leading-s paragraph">{message}</div>
+				<div className="flex mt-l justify-end gap-ml mobile:flex-col-reverse mobile:gap-l">
+					<Button
+						variant="secondary"
+						large
+						shortcut="esc"
+						onClick={() =>
+						{
+							onAnswer(false);
+						}}
+					>
+						Cancel
+					</Button>
+					<Button
+						variant="primary"
+						large
+						shortcut="return"
+						onClick={() =>
+						{
+							onAnswer(true);
+						}}
+					>
+						{confirmLabel}
+					</Button>
+				</div>
 			</div>
-			<DialogCloseButton
-				onClose={() =>
-				{
-					onAnswer(false);
-				}}
-			/>
 		</DialogShell>
 	);
 }

@@ -2,6 +2,7 @@ import type {QueryClient} from "@tanstack/react-query";
 import
 {
 	caretAfterArrowClear,
+	deleteConfirmation,
 	emptySelection,
 	expand,
 	isEntry,
@@ -11,6 +12,7 @@ import
 	sortedIds,
 } from "../item-selection.js";
 import type {CaretTarget, FlatRow, SelectionKeyAction, SelectionState, TreeView} from "../item-selection.js";
+import {confirmAction} from "../alert.js";
 import {goToNode} from "../navigation.js";
 import {readChildren, readNode} from "../node-cache.js";
 import {activePaneView, activeZoomedId, paneView, useOutlineStore} from "../stores/outline.js";
@@ -18,13 +20,11 @@ import {rowContent} from "../caret-dom.js";
 import type {NavigateFn} from "../stores/outline.js";
 import {nextPotentiallyVisibleSibling} from "../tree-ops.js";
 import {captureOutlineView, runInUndoBatch} from "../undo-batch.js";
+import {fetchSubtreeItems} from "./use-nodes.js";
 import {collectVisibleNodeIds} from "./use-visible-nodes.js";
 
 /** Stands in for Home as the selection's zoom root; it is never a row, so it is never selected. */
 export const HOME_ROOT = "home";
-
-/** Upstream confirms deleting a selection that holds more than this many items, descendants included. */
-const DELETE_CONFIRM_THRESHOLD = 20;
 
 /** The outline as the selection model sees it, read from the store and cache at call time. */
 export interface SelectionView
@@ -118,18 +118,62 @@ export function isTextTarget(target: EventTarget | null): boolean
 }
 
 /** How many items deleting `ids` removes, descendants included; an unloaded subtree counts as too many to skip the confirm. */
-function deletedItemCount(queryClient: QueryClient, ids: readonly string[]): number
+/** How many nodes deleting `id` removes (it plus everything inside it), or null while part of it is not loaded. */
+function cachedSubtreeCount(queryClient: QueryClient, id: string): number | null
 {
-	const count = (id: string): number =>
+	const children = readChildren(queryClient, id);
+	if (children === undefined)
 	{
-		const children = readChildren(queryClient, id);
-		if (children === undefined)
+		return readNode(queryClient, id)?.hasChildren === false ? 1 : null;
+	}
+	let count = 1;
+	for (const child of children)
+	{
+		const childCount = cachedSubtreeCount(queryClient, child.id);
+		if (childCount === null)
 		{
-			return readNode(queryClient, id)?.hasChildren === false ? 1 : Number.POSITIVE_INFINITY;
+			return null;
 		}
-		return children.reduce((sum, child) => sum + count(child.id), 1);
-	};
-	return ids.reduce((sum, id) => sum + count(id), 0);
+		count += childCount;
+	}
+	return count;
+}
+
+async function deletedItemCount(queryClient: QueryClient, ids: readonly string[]): Promise<number>
+{
+	const counts = await Promise.all(
+		ids.map(async (id) => cachedSubtreeCount(queryClient, id) ?? (await fetchSubtreeItems(id)).length + 1),
+	);
+	return counts.reduce((sum, count) => sum + count, 0);
+}
+
+/**
+ * Upstream `deleteProjectsWithWarning`: run `proceed` at once when deleting `ids` removes at most 100 nodes, otherwise
+ * only after the user confirms upstream's dialog. Counting an unloaded subtree asks the server for it first.
+ */
+export function confirmLargeDelete(queryClient: QueryClient, ids: readonly string[], proceed: () => void): void
+{
+	const cached = ids.map((id) => cachedSubtreeCount(queryClient, id));
+	if (cached.every((count) => count !== null))
+	{
+		const confirmation = deleteConfirmation(cached.reduce((sum, count) => sum + count, 0));
+		if (confirmation === null)
+		{
+			proceed();
+			return;
+		}
+	}
+	void (async () =>
+	{
+		const confirmation = deleteConfirmation(await deletedItemCount(queryClient, ids));
+		if (
+			confirmation === null ||
+			(await confirmAction(confirmation.question, confirmation.title, confirmation.confirmLabel))
+		)
+		{
+			proceed();
+		}
+	})();
 }
 
 function resumeAt(target: CaretTarget | null): void
@@ -144,8 +188,8 @@ function resumeAt(target: CaretTarget | null): void
 }
 
 /**
- * Delete the selected items (`ordered`, in display order) as one undo step, confirming first when that removes more
- * than upstream's threshold of items (a cut passes `confirm: false`, as upstream's cut never asks). Editing resumes beside them, or, when the selected zoom root itself goes, the
+ * Delete the selected items (`ordered`, in display order) as one undo step, through `confirmLargeDelete` first (a cut
+ * passes `confirm: false`, as upstream's cut never asks). Editing resumes beside them, or, when the selected zoom root itself goes, the
  * view zooms out to its parent as upstream's `np` does.
  */
 export function deleteSelectedItems(
@@ -161,12 +205,20 @@ export function deleteSelectedItems(
 	} = {},
 ): void
 {
-	if (
-		confirm &&
-		deletedItemCount(queryClient, ordered) > DELETE_CONFIRM_THRESHOLD &&
-		!globalThis.confirm(`Delete ${ordered.length} selected items and everything inside them?`)
-	)
+	if (confirm)
 	{
+		confirmLargeDelete(queryClient, ordered, () =>
+		{
+			deleteSelectedItems(
+				queryClient,
+				ordered,
+				deleteNode,
+				navigate,
+				{
+					confirm: false,
+				},
+			);
+		});
 		return;
 	}
 	const plan = selectionDeletePlan(

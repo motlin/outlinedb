@@ -540,6 +540,30 @@ export function selectionDeletePlan(
 	};
 }
 
+/** Upstream `deleteProjectsWithWarning`'s default `a`: a delete of more nodes than this asks first. */
+const DELETE_CONFIRM_THRESHOLD = 100;
+
+/**
+ * Upstream `deleteProjectsWithWarning`'s confirm for a delete of `count` nodes (each deleted root plus everything inside
+ * it, as `countItemsInSubtree` counts): `WF.AppDialogs.confirm`'s words when the count passes 100, else null.
+ */
+export function deleteConfirmation(count: number):
+{
+	title: string;
+	question: string;
+	confirmLabel: string;
+} | null
+{
+	return count > DELETE_CONFIRM_THRESHOLD
+		?
+			{
+				title: `You are about to delete ${count} nodes.`,
+				question: "That's a lot of stuff, we just wanted to make sure you intended to do it.",
+				confirmLabel: "Delete Nodes",
+			}
+		: null;
+}
+
 /** The keys an item selection owns while focus is off the editors (upstream's hotkeys enabled while it has entries). */
 export type SelectionKeyAction =
 	| "EXPAND_UP"
