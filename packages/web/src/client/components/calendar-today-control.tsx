@@ -5,7 +5,7 @@ import {createPortal} from "react-dom";
 import {markCalendarTooltipSeen, useCalendarTooltipSeen} from "../hooks/use-preferences.js";
 import {Button} from "./button.js";
 import {FaIcon} from "./fa-icons.js";
-import {tooltipPosition} from "./tooltip.js";
+import {TippyRoot, measureTooltip, useTippyId} from "./tooltip.js";
 
 /** Upstream's tippy `offset: [-40, 10]`: 40px left of centered, 10px below the trigger. */
 const SKIDDING = -40;
@@ -45,10 +45,11 @@ function CalendarOnboarding({onToday}: {onToday: () => void})
 	const queryClient = useQueryClient();
 	const triggerRef = useRef<HTMLDivElement>(null);
 	const boxRef = useRef<HTMLDivElement>(null);
+	const tippyId = useTippyId();
 	const [position, setPosition] = useState<
 	{
-		top: number;
-		left: number;
+		x: number;
+		y: number;
 	} | null>(null);
 	// Tippy's `showOnCreate`: the tooltip opens on the client (portals have no server rendering).
 	const mounted = useSyncExternalStore(subscribeNever, onClient, onServer);
@@ -59,15 +60,11 @@ function CalendarOnboarding({onToday}: {onToday: () => void})
 		{
 			return;
 		}
-		const {top, left} = tooltipPosition(
-			triggerRef.current.getBoundingClientRect(),
-			boxRef.current.offsetWidth,
-			window.innerWidth,
-		);
+		const {x, y} = measureTooltip(triggerRef.current, boxRef.current, SKIDDING);
 		setPosition(
 			{
-				top,
-				left: left + SKIDDING,
+				x,
+				y,
 			},
 		);
 	}, [mounted]);
@@ -90,18 +87,13 @@ function CalendarOnboarding({onToday}: {onToday: () => void})
 			</div>
 			{mounted &&
 				createPortal(
-					<div
-						data-tippy-root=""
+					<TippyRoot
+						id={tippyId}
 						ref={boxRef}
-						style={
-						{
-							position: "fixed",
-							top: position?.top ?? 0,
-							left: position?.left ?? 0,
-							zIndex: 9999,
-							transform: "translateX(-50%)",
-							visibility: position === null ? "hidden" : "visible",
-						}}
+						x={position?.x ?? 0}
+						y={position?.y ?? 0}
+						visibility={position === null ? "hidden" : "visible"}
+						interactive
 					>
 						<div
 							className="tippy-box wf-helper tooltip text-xs shadow-md"
@@ -147,7 +139,7 @@ function CalendarOnboarding({onToday}: {onToday: () => void})
 								</div>
 							</div>
 						</div>
-					</div>,
+					</TippyRoot>,
 					document.body,
 				)}
 		</>

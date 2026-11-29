@@ -63,6 +63,7 @@ export function IconButton({
 			content: tooltip,
 			shortcut,
 			disabled: disabled || tooltip === undefined,
+			describedBy: rest["aria-describedby"],
 		},
 	);
 	const triggerRef = triggerProps.ref;

@@ -3,13 +3,40 @@ import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {TooltipBox, createTooltipController, tooltipPosition} from "../src/client/components/tooltip.js";
+import
+{
+	TippyRoot,
+	TooltipBox,
+	ariaDescribedBy,
+	createTooltipController,
+	tooltipEscaped,
+	tooltipPosition,
+} from "../src/client/components/tooltip.js";
 import {cssBlock, hasSelector} from "./helpers/css-block.js";
 
 const styles = readFileSync(fileURLToPath(new URL("../src/client/styles.css", import.meta.url)), "utf8");
 
 describe("TooltipBox", () =>
 {
+	it("marks an escaped box with data-escaped and offsets the arrow", () =>
+	{
+		expect(
+			renderToStaticMarkup(
+				createElement(
+					TooltipBox,
+					{
+						content: "Home",
+						state: "visible",
+						arrowX: 25.5,
+						escaped: true,
+					},
+				),
+			),
+		).toBe(
+			'<div class="tippy-box wf-helper tooltip text-xs shadow-md undefined" data-state="visible" tabindex="-1" data-animation="fade" role="tooltip" style="max-width:350px;transition-duration:300ms" data-placement="bottom" data-escaped=""><div class="tippy-content" data-state="visible" style="transition-duration:300ms"><div>Home</div></div><div class="tippy-arrow" style="position:absolute;left:0;transform:translate3d(25.5px, 0px, 0px)"></div></div>',
+		);
+	});
+
 	it("renders upstream's tippy box with content and shortcut as one text node", () =>
 	{
 		expect(
@@ -152,7 +179,7 @@ describe("createTooltipController (IconButton hover)", () =>
 
 describe("tooltipPosition", () =>
 {
-	it("centers the box 10px below the trigger", () =>
+	it("centers the box 10px below the trigger, arrow at the trigger centre", () =>
 	{
 		expect(
 			tooltipPosition(
@@ -167,12 +194,13 @@ describe("tooltipPosition", () =>
 		).toStrictEqual(
 			{
 				top: 52,
-				left: 989,
+				x: 959,
+				arrowX: 30,
 			},
 		);
 	});
 
-	it("clamps to the left viewport edge", () =>
+	it("clamps 5px inside the left edge (tippy preventOverflow padding)", () =>
 	{
 		expect(
 			tooltipPosition(
@@ -187,28 +215,167 @@ describe("tooltipPosition", () =>
 		).toStrictEqual(
 			{
 				top: 52,
-				left: 58,
+				x: 5,
+				arrowX: 13,
 			},
 		);
 	});
 
-	it("clamps to the right viewport edge", () =>
+	it("clamps 5px inside the clientWidth right edge, like upstream's New pane tooltip", () =>
 	{
 		expect(
 			tooltipPosition(
 				{
-					left: 1250,
-					width: 20,
+					left: 1461,
+					width: 36,
 					bottom: 42,
 				},
-				100,
-				1272,
+				98,
+				1505,
 			),
 		).toStrictEqual(
 			{
 				top: 52,
-				left: 1214,
+				x: 1402,
+				arrowX: 77,
 			},
+		);
+	});
+
+	it("centres the arrow against the box's integer clientWidth, as popper's arrow modifier does", () =>
+	{
+		expect(
+			tooltipPosition(
+				{
+					left: 1461,
+					width: 36,
+					bottom: 42,
+				},
+				97.6,
+				1505,
+				{
+					devicePixelRatio: 2,
+					boxClientWidth: 98,
+				},
+			),
+		).toStrictEqual(
+			{
+				top: 52,
+				x: 1402.5,
+				arrowX: 77,
+			},
+		);
+	});
+
+	it("applies skidding before the clamp, keeps the arrow 3px inside the box and rounds to device pixels", () =>
+	{
+		const trigger =
+		{
+			left: 100.3,
+			width: 36,
+			bottom: 42,
+		};
+		expect([
+			tooltipPosition(
+				trigger,
+				60,
+				1272,
+				{
+					skidding: -10,
+					devicePixelRatio: 2,
+				},
+			),
+			tooltipPosition(
+				trigger,
+				60,
+				1272,
+				{
+					skidding: -40,
+					devicePixelRatio: 2,
+				},
+			),
+		]).toStrictEqual([
+			{
+				top: 52,
+				x: 78.5,
+				arrowX: 40,
+			},
+			{
+				top: 52,
+				x: 48.5,
+				arrowX: 57,
+			},
+		]);
+	});
+});
+
+describe("tooltipEscaped (popper hide modifier)", () =>
+{
+	it("is true when the box lies fully outside the trigger's clipping rect, as below the breadcrumbs", () =>
+	{
+		expect([
+			tooltipEscaped(
+				{
+					top: 52,
+					left: 68.5,
+					width: 50.9,
+					height: 20.6,
+				},
+				{
+					top: 6,
+					left: 76,
+					right: 1024,
+					bottom: 42,
+				},
+			),
+			tooltipEscaped(
+				{
+					top: 52,
+					left: 1402,
+					width: 98,
+					height: 20.6,
+				},
+				{
+					top: 0,
+					left: 0,
+					right: 1505,
+					bottom: 743,
+				},
+			),
+		]).toStrictEqual([true, false]);
+	});
+});
+
+describe("ariaDescribedBy (tippy aria content)", () =>
+{
+	it("appends the tippy id while visible and removes only it on hide", () =>
+	{
+		expect([
+			ariaDescribedBy(undefined, "tippy-4", true),
+			ariaDescribedBy("hint", "tippy-4", true),
+			ariaDescribedBy("hint", "tippy-4", false),
+			ariaDescribedBy(undefined, "tippy-4", false),
+		]).toStrictEqual(["tippy-4", "hint tippy-4", "hint", undefined]);
+	});
+});
+
+describe("TippyRoot", () =>
+{
+	it("renders upstream's popper-positioned root with its tippy id", () =>
+	{
+		expect(
+			renderToStaticMarkup(
+				createElement(
+					TippyRoot,
+					{
+						id: "tippy-4",
+						x: 1402.5,
+						y: 52,
+					},
+				),
+			),
+		).toBe(
+			'<div data-tippy-root="" id="tippy-4" style="pointer-events:none;z-index:9999;visibility:visible;position:absolute;inset:0px auto auto 0px;margin:0;transform:translate3d(1402.5px, 52px, 0px)"></div>',
 		);
 	});
 });
