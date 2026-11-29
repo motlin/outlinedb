@@ -47,22 +47,41 @@ function paneState(id: string, zoomedId: string | null): PaneState
 		expandedIds: new Set(),
 	};
 }
+/** A pane width the user has not resized by hand. */
+function auto(width: number):
+{
+	width: number;
+	manual: boolean;
+}
+{
+	return {
+		width,
+		manual: false,
+	};
+}
+
 const BOB = paneState(B, "bob");
 const storeState:
 {
 	panes: PaneState[];
 	activePaneId: string;
-	paneWidths: Record<string, number>;
+	paneWidths: Record<
+		string,
+		{
+			width: number;
+			manual: boolean;
+		}
+	>;
 } & Record<string, unknown> =
 {
 	panes: [BOB],
 	activePaneId: B,
 	paneWidths:
 	{
-		main: 400,
-		[B]: 540,
-		[C]: 600,
-		[D]: 700,
+		main: auto(400),
+		[B]: auto(540),
+		[C]: auto(600),
+		[D]: auto(700),
 	},
 	workspaceWidth: null,
 	paneResizing: false,
@@ -131,7 +150,7 @@ vi.mock("../src/client/stores/outline.js", () => (
 		},
 	),
 	workspaceWidths: (state: typeof storeState) =>
-		["main", ...state.panes.map((pane) => pane.id)].map((id) => state.paneWidths[id] ?? 380),
+		["main", ...state.panes.map((pane) => pane.id)].map((id) => (state.paneWidths[id] ?? auto(400)).width),
 	workspaceAvailableWidth: () => 1416,
 }));
 
@@ -332,7 +351,7 @@ describe("SidePanes", () =>
 					[D, 700, `${base} print:hidden ${last}`],
 				].map(
 					([id, width, classes]) =>
-						`<div id="pane-${id}" data-pane-id="${id}" data-pane-type="item-tree" data-pane-active="${id === B ? "true" : "false"}" class="${classes}" style="width:${width}px;min-width:350px">`,
+						`<div id="pane-${id}" data-pane-id="${id}" data-pane-type="item-tree" data-pane-active="${id === B ? "true" : "false"}" class="${classes}" style="width:${width}px;min-width:400px">`,
 				),
 			},
 		);
@@ -347,9 +366,9 @@ describe("SidePanes", () =>
 		const separator = (n: number, controls: string, min: number, now: number, text: string) =>
 			`<div aria-controls="${controls}" aria-label="Resize pane ${n}" aria-orientation="vertical" aria-valuemin="${min}" aria-valuenow="${now}" aria-valuetext="${text}" class="${classes}" data-pane-drag-ignore="true" role="separator" style="z-index:200" tabindex="0">`;
 		expect(separators).toStrictEqual([
-			separator(2, `pane-${B} pane-${C}`, 350, 540, "540 and 600 pixels"),
-			separator(3, `pane-${C} pane-${D}`, 350, 600, "600 and 700 pixels"),
-			separator(4, `pane-${D}`, 350, 700, "700 pixels"),
+			separator(2, `pane-${B} pane-${C}`, 400, 540, "540 and 600 pixels"),
+			separator(3, `pane-${C} pane-${D}`, 400, 600, "600 and 700 pixels"),
+			separator(4, `pane-${D}`, 400, 700, "700 pixels"),
 		]);
 	});
 
@@ -510,7 +529,7 @@ describe("SidePanes", () =>
 	{
 		const widthOf = (width: number) =>
 		{
-			storeState.paneWidths[B] = width;
+			storeState.paneWidths[B] = auto(width);
 			menuToday.length = 0;
 			try
 			{
@@ -522,12 +541,12 @@ describe("SidePanes", () =>
 			}
 			finally
 			{
-				storeState.paneWidths[B] = 540;
+				storeState.paneWidths[B] = auto(540);
 			}
 		};
 		expect(
 			{
-				narrow: widthOf(350),
+				narrow: widthOf(400),
 				edge: widthOf(529),
 				wide: widthOf(530),
 			},
@@ -557,7 +576,7 @@ describe("SidePanes", () =>
 		const seenAs = (value: boolean | null) =>
 		{
 			tooltipSeen.value = value;
-			storeState.paneWidths[B] = 350;
+			storeState.paneWidths[B] = auto(400);
 			menuToday.length = 0;
 			try
 			{
@@ -567,7 +586,7 @@ describe("SidePanes", () =>
 			finally
 			{
 				tooltipSeen.value = true;
-				storeState.paneWidths[B] = 540;
+				storeState.paneWidths[B] = auto(540);
 			}
 		};
 		expect(
@@ -832,7 +851,7 @@ describe("MainPane", () =>
 			},
 		).toStrictEqual(
 			{
-				head: '<div id="pane-main" data-pane-id="main" data-pane-type="item-tree" data-pane-active="false" class="main-pane group/pane relative box-border flex-none h-full max-h-full min-h-0 bg-primary flex flex-col print:hidden [&amp;_.header]:pl-[var(--pane-workspace-left-control-width)] [&amp;_.header]:min-w-[280px]" style="width:400px;min-width:350px"><div class="flex flex-1 min-h-0 flex-col" data-full-width-boundary="true" data-split-pane="true">',
+				head: '<div id="pane-main" data-pane-id="main" data-pane-type="item-tree" data-pane-active="false" class="main-pane group/pane relative box-border flex-none h-full max-h-full min-h-0 bg-primary flex flex-col print:hidden [&amp;_.header]:pl-[var(--pane-workspace-left-control-width)] [&amp;_.header]:min-w-[280px]" style="width:400px;min-width:400px"><div class="flex flex-1 min-h-0 flex-col" data-full-width-boundary="true" data-split-pane="true">',
 				separatorLabel: "Resize pane 1",
 				separatorControls: `pane-main pane-${B}`,
 			},

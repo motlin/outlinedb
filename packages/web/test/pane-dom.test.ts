@@ -345,7 +345,7 @@ describe("pane resize", () =>
 				pointerEvent(
 					"pointermove",
 					{
-						clientX: 390,
+						clientX: 410,
 					},
 				),
 			);
@@ -372,7 +372,7 @@ describe("pane resize", () =>
 			).toStrictEqual(
 				{
 					afterFirst: [450, 1066],
-					afterBack: [390, 1066],
+					afterBack: [410, 1066],
 					restored: [350, 1066],
 					escapePrevented: true,
 					resizing: [true, false],
@@ -649,7 +649,7 @@ describe("pane resize", () =>
 					left: [706, 716],
 					shiftLeft: [656, 760],
 					shiftRight: [706, 760],
-					home: [350, 1066],
+					home: [400, 1016],
 					handled: [
 						[true, true, 1, 1],
 						[true, true, 1, 1],

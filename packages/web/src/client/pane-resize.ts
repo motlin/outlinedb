@@ -14,7 +14,7 @@ export interface SeparatorDeps
 	scroller: HTMLElement;
 	/** Every pane's width in workspace order, main first. */
 	getWidths: () => number[];
-	/** Upstream `Nn2.available()`. */
+	/** Upstream `ch2.available()`. */
 	available: () => number;
 	/** Store every pane's width in workspace order, main first. */
 	setWidths: (widths: number[]) => void;
@@ -104,7 +104,7 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 		else if (
 			current.direction < 0 &&
 			fromLeft < EDGE_ZONE &&
-			(deps.getWidths()[paneIndex] ?? 0) > minimumPaneWidth(deps.getWidths(), paneIndex, deps.available())
+			(deps.getWidths()[paneIndex] ?? 0) > minimumPaneWidth(deps.getWidths().length, deps.available())
 		)
 		{
 			scroller.scrollLeft -= EDGE_SPEED * Math.min(1, 1 - fromLeft / EDGE_ZONE);
@@ -249,7 +249,7 @@ export function handleSeparatorKey(event: SeparatorKeyEvent, paneIndex: number, 
 	const step = event.shiftKey ? KEY_STEP_SHIFT : KEY_STEP;
 	const delta =
 		event.key === "Home"
-			? minimumPaneWidth(widths, paneIndex, available) - resize.width
+			? minimumPaneWidth(widths.length, available) - resize.width
 			: event.key === "ArrowLeft"
 				? -step
 				: step;

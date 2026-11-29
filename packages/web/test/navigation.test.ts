@@ -835,9 +835,21 @@ describe("movePane", () =>
 				mainPaneUrlId: A,
 				paneWidths:
 				{
-					main: 400,
-					[B]: 500,
-					[C]: 600,
+					main:
+					{
+						width: 400,
+						manual: false,
+					},
+					[B]:
+					{
+						width: 500,
+						manual: false,
+					},
+					[C]:
+					{
+						width: 600,
+						manual: false,
+					},
 				},
 			},
 		);

@@ -26,6 +26,7 @@ import type {DropIndicator} from "../bullet-drag-state.js";
 import {locationUrl, shortId} from "../location.js";
 import {createPaneId, workspaceFragments} from "../pane-url.js";
 import {availablePaneWidth, beginDividerResize, paneWidth, resizedDivider, resolveWidths} from "../pane-widths.js";
+import type {PaneWidth} from "../pane-widths.js";
 import {caretTextOffset, editorElement, selectionTextRange} from "../caret-dom.js";
 import type {CommandContext} from "../keys/dispatch.js";
 import type {PaneFocusRequest} from "../pane-focus.js";
@@ -539,13 +540,13 @@ interface OutlineState
 	 */
 	activePaneId: string;
 	/**
-	 * Upstream's per-pane `width` in pixels, keyed by pane id (`main` for the main pane). Empty in the single-document
-	 * layout. A new pane gets an equal share of the workspace; the others keep their widths while they fill it.
+	 * Upstream's per-pane `width` in pixels and `manuallyResized`, keyed by pane id (`main` for the main pane). Empty in
+	 * the single-document layout. See `resolveWidths` for how opening, closing and resizing the workspace refit them.
 	 */
-	paneWidths: Record<string, number>;
-	/** Upstream's `Nn2.state.workspaceWidth`: the pane scroll container's measured width; null before it is measured. */
+	paneWidths: Record<string, PaneWidth>;
+	/** Upstream's `ch2.state.workspaceWidth`: the pane scroll container's measured width; null before it is measured. */
 	workspaceWidth: number | null;
-	/** Upstream's `Nn2.state.resize`: whether a divider drag is under way (widths are not resolved or persisted). */
+	/** Upstream's `ch2.state.resize`: whether a divider drag is under way (widths are not resolved or persisted). */
 	paneResizing: boolean;
 	/**
 	 * Upstream's `focus.request`: the latest request to put the caret on a pane's title after it opened, closed, moved or
@@ -756,10 +757,13 @@ interface OutlineActions
 		mainPaneId: string;
 		panes: RestoredPane[];
 		activePaneId: string | null;
-		/** Each pane's stored `pane-width:<id>`, main first; null where none, which gives the pane an equal share. */
+		/** Each pane's stored `pane-width:<id>`, main first; null where none, which makes the pane new to `resolveWidths`. */
 		widths?: readonly (number | null)[] | null;
 	}) => void;
-	/** Set every pane's width in workspace order, main first; ignored unless it names one width per pane. */
+	/**
+	 * Set every pane's width in workspace order, main first, keeping each one's manual flag; ignored unless it names one
+	 * width per pane.
+	 */
 	setPaneWidths: (widths: readonly number[]) => void;
 	/**
 	 * Upstream's workspace-width reaction: remember the measured width, and resolve the pane widths against it, refitting
@@ -897,10 +901,10 @@ function workspacePaneIds(state: Pick<OutlineState, "panes">): string[]
 /** Every pane's width in workspace order, main first; empty with no pane open. */
 export function workspaceWidths(state: Pick<OutlineState, "panes" | "paneWidths">): number[]
 {
-	return state.panes.length === 0 ? [] : workspacePaneIds(state).map((id) => paneWidth(state.paneWidths[id]));
+	return state.panes.length === 0 ? [] : workspacePaneIds(state).map((id) => paneWidth(state.paneWidths[id]?.width));
 }
 
-/** Upstream `Nn2.available`: the measured workspace width, else the window beside the left bar less the gutter. */
+/** Upstream `ch2.available`: the measured workspace width, else the window beside the left bar less the gutter. */
 export function workspaceAvailableWidth(state: Pick<OutlineStore, "leftBarOffset" | "workspaceWidth">): number
 {
 	return availablePaneWidth(state.workspaceWidth, globalThis.innerWidth, state.leftBarOffset());
@@ -932,21 +936,20 @@ export function workspaceRuntimeState(
 	};
 }
 
-function widthsById(ids: readonly string[], widths: readonly number[]): Record<string, number>
+function widthsById(ids: readonly string[], widths: readonly PaneWidth[]): Record<string, PaneWidth>
 {
-	return Object.fromEntries(ids.map((id, index) => [id, widths[index] ?? paneWidth(undefined)]));
+	return Object.fromEntries(ids.flatMap((id, index) => (widths[index] === undefined ? [] : [[id, widths[index]]])));
 }
 
 /**
- * Upstream `Nn2.resolve` over `panes`: a pane without a width in `previous` is new and gets an equal share of the
- * workspace; the others keep theirs unless they leave the workspace unfilled or `fitWorkspace` refits them. None with
- * no pane open; `previous` is returned untouched while a divider drag is under way.
+ * Upstream `ch2.resolve` over `panes`: a pane without a width in `previous` is new. None with no pane open; `previous`
+ * is returned untouched while a divider drag is under way.
  */
 function resolvedPaneWidths(
 	panes: ItemTreePane[],
-	previous: Record<string, number>,
+	previous: Record<string, PaneWidth>,
 	fitWorkspace = false,
-): Record<string, number>
+): Record<string, PaneWidth>
 {
 	const state = useOutlineStore.getState();
 	if (panes.length === 0)
@@ -963,7 +966,14 @@ function resolvedPaneWidths(
 		},
 	);
 	const newIndexes = ids.flatMap((id, index) => (previous[id] === undefined ? [index] : []));
-	const widths = ids.map((id) => previous[id] ?? 0);
+	const widths = ids.map(
+		(id) =>
+			previous[id] ??
+			{
+				width: 0,
+				manual: false,
+			},
+	);
 	return widthsById(ids, resolveWidths(widths, newIndexes, workspaceAvailableWidth(state), fitWorkspace));
 }
 
@@ -1305,7 +1315,7 @@ function requestActivePaneFocus(mainZoomedId: string | null): void
 function setWorkspace(
 	panes: ItemTreePane[],
 	mainPaneUrlId?: string,
-	previousWidths: Record<string, number> = useOutlineStore.getState().paneWidths,
+	previousWidths: Record<string, PaneWidth> = useOutlineStore.getState().paneWidths,
 ): void
 {
 	const state = useOutlineStore.getState();
@@ -2658,7 +2668,17 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 				ids.flatMap((id, index) =>
 				{
 					const width = widths[index];
-					return width === null || width === undefined ? [] : [[id, paneWidth(width)]];
+					return width === null || width === undefined
+						? []
+						: [
+								[
+									id,
+									{
+										width: paneWidth(width),
+										manual: false,
+									},
+								],
+							];
 				}),
 			);
 			set(
@@ -2689,7 +2709,14 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 		{
 			set(
 				{
-					paneWidths: widthsById(ids, widths),
+					paneWidths: widthsById(
+						ids,
+						widths.map((width, index) => (
+						{
+							width,
+							manual: state.paneWidths[ids[index] ?? ""]?.manual ?? false,
+						})),
+					),
 				},
 			);
 		}

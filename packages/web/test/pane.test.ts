@@ -7,8 +7,8 @@ import {REORDER_THRESHOLD, autoScrollSpeed, reorderDrop} from "../src/client/pan
 import
 {
 	resolveWidths,
-	DEFAULT_PANE_WIDTH,
 	MIN_PANE_WIDTH,
+	NEW_PANE_WIDTH,
 	PANE_GUTTER,
 	availablePaneWidth,
 	beginDividerResize,
@@ -34,6 +34,19 @@ import
 	withPanesFragment,
 } from "../src/client/pane-url.js";
 import type {PaneUrlAction, WorkspaceUrl} from "../src/client/pane-url.js";
+
+/** A pane width the user has not resized by hand. */
+function auto(width: number):
+{
+	width: number;
+	manual: boolean;
+}
+{
+	return {
+		width,
+		manual: false,
+	};
+}
 
 describe("pane click routing", () =>
 {
@@ -2225,7 +2238,7 @@ describe("pane store", () =>
 			expect(store.getState().paneWidths).toStrictEqual({});
 		});
 
-		it("gives a new pane an equal share, keeps the others while they fill the workspace, and refits on close", async () =>
+		it("splits the workspace equally among auto panes on open while 400 each fits, and refits on close", async () =>
 		{
 			const store = await loadStore();
 			const total = await available();
@@ -2236,7 +2249,6 @@ describe("pane store", () =>
 			store.getState().closePane(a);
 			const afterClose = store.getState().paneWidths;
 			store.getState().closeAllPanes();
-			const [closedMain = 0, closedTwo = 0] = resolveWidths([total / 2, total / 3], [], total, false);
 			expect(
 				{
 					afterOne,
@@ -2248,19 +2260,19 @@ describe("pane store", () =>
 				{
 					afterOne:
 					{
-						main: total / 2,
-						[a]: total / 2,
+						main: auto(total / 2),
+						[a]: auto(total / 2),
 					},
 					afterTwo:
 					{
-						main: total / 2,
-						[a]: total / 2,
-						[two]: total / 3,
+						main: auto(421.33333333333337),
+						[a]: auto(421.33333333333337),
+						[two]: auto(421.3333333333333),
 					},
 					afterClose:
 					{
-						main: closedMain,
-						[two]: closedTwo,
+						main: auto(total / 2),
+						[two]: auto(total / 2),
 					},
 					afterAll: {},
 				},
@@ -2275,8 +2287,8 @@ describe("pane store", () =>
 			store.getState().zoomPane(a, "bob");
 			expect(store.getState().paneWidths).toStrictEqual(
 				{
-					main: 500,
-					[a]: 700,
+					main: auto(500),
+					[a]: auto(700),
 				},
 			);
 		});
@@ -2298,15 +2310,15 @@ describe("pane store", () =>
 				{
 					set:
 					{
-						main: 400,
-						[a]: 500,
-						[two]: 600,
+						main: auto(400),
+						[a]: auto(500),
+						[two]: auto(600),
 					},
 					after:
 					{
-						main: 400,
-						[a]: 500,
-						[two]: 600,
+						main: auto(400),
+						[a]: auto(500),
+						[two]: auto(600),
 					},
 				},
 			);
@@ -2322,10 +2334,9 @@ describe("pane store", () =>
 			expect(workspaceWidths(store.getState())).toStrictEqual([400, 500, 600]);
 		});
 
-		it("restores stored pane widths, giving a pane with none an equal share", async () =>
+		it("restores stored pane widths, starting a pane with none at 600 when the stored ones fill the workspace", async () =>
 		{
 			const store = await loadStore();
-			const total = await available();
 			store.getState().restorePanes(
 				{
 					mainPaneId: main,
@@ -2342,14 +2353,14 @@ describe("pane store", () =>
 						},
 					],
 					activePaneId: null,
-					widths: [700, 500, null],
+					widths: [700, 600, null],
 				},
 			);
 			expect(store.getState().paneWidths).toStrictEqual(
 				{
-					main: 700,
-					[b]: 500,
-					[c]: total / 3,
+					main: auto(700),
+					[b]: auto(600),
+					[c]: auto(600),
 				},
 			);
 		});
@@ -2374,8 +2385,8 @@ describe("pane store", () =>
 			);
 			expect(store.getState().paneWidths).toStrictEqual(
 				{
-					main: total / 2,
-					[b]: total / 2,
+					main: auto(total / 2),
+					[b]: auto(total / 2),
 				},
 			);
 		});
@@ -2407,8 +2418,8 @@ describe("pane store", () =>
 			);
 			expect(store.getState().paneWidths).toStrictEqual(
 				{
-					main: 400,
-					[b]: 800,
+					main: auto(400),
+					[b]: auto(800),
 				},
 			);
 		});
@@ -2416,16 +2427,14 @@ describe("pane store", () =>
 		it("keeps the promoted pane's own width when the main pane closes", async () =>
 		{
 			const store = await loadStore();
-			const total = await available();
 			store.getState().openPane("alice");
 			const two = store.getState().openPane("bob");
-			store.getState().setPaneWidths([400, 500, 600]);
+			store.getState().setPaneWidths([400, 700, 800]);
 			store.getState().closeMainPane();
-			const [first = 0, second = 0] = resolveWidths([500, 600], [], total, false);
 			expect(store.getState().paneWidths).toStrictEqual(
 				{
-					main: first,
-					[two]: second,
+					main: auto(700),
+					[two]: auto(800),
 				},
 			);
 		});
@@ -2486,15 +2495,15 @@ describe("pane store", () =>
 				{
 					widths:
 					{
-						main: 500,
-						[a]: 700,
+						main: auto(500),
+						[a]: auto(700),
 					},
 					measured: 1200,
 				},
 			);
 		});
 
-		it("scales panes that filled the workspace to its new width, keeping their shares", async () =>
+		it("splits a new workspace width equally among auto panes that filled the old one", async () =>
 		{
 			const store = await loadStore();
 			const a = store.getState().openPane("alice");
@@ -2503,8 +2512,8 @@ describe("pane store", () =>
 			store.getState().setWorkspaceWidth(1800);
 			expect(store.getState().paneWidths).toStrictEqual(
 				{
-					main: 750,
-					[a]: 1050,
+					main: auto(900),
+					[a]: auto(900),
 				},
 			);
 		});
@@ -2518,8 +2527,8 @@ describe("pane store", () =>
 			store.getState().setWorkspaceWidth(1500);
 			expect(store.getState().paneWidths).toStrictEqual(
 				{
-					main: 800,
-					[a]: 800,
+					main: auto(800),
+					[a]: auto(800),
 				},
 			);
 		});
@@ -2533,8 +2542,8 @@ describe("pane store", () =>
 			store.getState().setWorkspaceWidth(2000);
 			expect(store.getState().paneWidths).toStrictEqual(
 				{
-					main: 1000,
-					[a]: 1000,
+					main: auto(1000),
+					[a]: auto(1000),
 				},
 			);
 		});
@@ -2566,8 +2575,8 @@ describe("pane store", () =>
 			store.getState().setWorkspaceWidth(1800);
 			expect(store.getState().paneWidths).toStrictEqual(
 				{
-					main: 500,
-					[a]: 700,
+					main: auto(500),
+					[a]: auto(700),
 				},
 			);
 		});
@@ -2577,9 +2586,9 @@ describe("pane store", () =>
 			const store = await loadStore();
 			store.getState().setWorkspaceWidth(1416);
 			store.getState().openPane("alice");
-			store.getState().setPaneWidths([716, 716]);
+			store.getState().setPaneWidths([700, 700]);
 			const three = store.getState().openPane("bob");
-			expect(store.getState().paneWidths[three]).toBe(472);
+			expect(store.getState().paneWidths[three]).toStrictEqual(auto(472));
 		});
 	});
 
@@ -2606,18 +2615,18 @@ describe("pane store", () =>
 				{
 					first:
 					{
-						main: 706,
-						[a]: 716,
+						main: auto(706),
+						[a]: auto(716),
 					},
 					second:
 					{
-						main: 656,
-						[a]: 760,
+						main: auto(656),
+						[a]: auto(760),
 					},
 					third:
 					{
-						main: 706,
-						[a]: 760,
+						main: auto(706),
+						[a]: auto(760),
 					},
 				},
 			);
@@ -2704,9 +2713,9 @@ describe("pane store", () =>
 					],
 					paneWidths:
 					{
-						main: 400,
-						[a]: 500,
-						[b]: 600,
+						main: auto(400),
+						[a]: auto(500),
+						[b]: auto(600),
 					},
 					activePaneId: b,
 					sameMain: true,
@@ -2765,8 +2774,8 @@ describe("pane store", () =>
 					],
 					paneWidths:
 					{
-						main: 600,
-						[mainId]: 400,
+						main: auto(600),
+						[mainId]: auto(400),
 					},
 					mainPaneUrlId: a,
 					activePaneId: "main",
@@ -2799,9 +2808,9 @@ describe("pane store", () =>
 					panes: [b, mainId],
 					paneWidths:
 					{
-						main: 500,
-						[b]: 600,
-						[mainId]: 400,
+						main: auto(500),
+						[b]: auto(600),
+						[mainId]: auto(400),
 					},
 					activePaneId: mainId,
 				},
@@ -3987,19 +3996,19 @@ describe("pane widths", () =>
 {
 	describe("pane width constants", () =>
 	{
-		it("uses upstream's 350px pane minimum, 8px gutter and 380px fallback width", () =>
+		it("uses upstream ch2's 400px pane minimum, 8px gutter and 600px new pane width", () =>
 		{
 			expect(
 				{
 					min: MIN_PANE_WIDTH,
 					gutter: PANE_GUTTER,
-					fallback: DEFAULT_PANE_WIDTH,
+					newPane: NEW_PANE_WIDTH,
 				},
 			).toStrictEqual(
 				{
-					min: 350,
+					min: 400,
 					gutter: 8,
-					fallback: 380,
+					newPane: 600,
 				},
 			);
 		});
@@ -4020,57 +4029,93 @@ describe("pane widths", () =>
 
 	describe("paneWidth", () =>
 	{
-		it("floors finite widths at the minimum and falls back to 380 for anything else, like upstream's normalize", () =>
+		it("floors finite widths at the minimum and falls back to the minimum for anything else, like upstream's normalize", () =>
 		{
 			expect([paneWidth(500), paneWidth(100), paneWidth(Number.NaN), paneWidth(undefined)]).toStrictEqual([
-				500, 350, 380, 380,
+				500, 400, 400, 400,
 			]);
 		});
 	});
 
 	describe("minimumPaneWidth", () =>
 	{
-		it("is 350 for every pane but the last, which must leave the workspace filled", () =>
+		it("is 400 with two or more panes, else the whole workspace, with no last-pane rule", () =>
 		{
 			expect([
-				minimumPaneWidth([716, 716], 0, 1416),
-				minimumPaneWidth([716, 716], 1, 1416),
-				minimumPaneWidth([638, 0], 1, 1360),
-				minimumPaneWidth([1500, 1500], 1, 1416),
-			]).toStrictEqual([350, 700, 722, 350]);
+				minimumPaneWidth(2, 1504),
+				minimumPaneWidth(3, 1504),
+				minimumPaneWidth(1, 1504),
+				minimumPaneWidth(1, 300),
+			]).toStrictEqual([400, 400, 1504, 400]);
 		});
 	});
 
 	describe("resolveWidths", () =>
 	{
-		it("gives a new pane an equal share of the workspace and keeps the others while they fill it", () =>
+		const manual = (width: number) => (
 		{
-			expect(resolveWidths([716, 716, 0], [2], 1416, false)).toStrictEqual([716, 716, 472]);
+			width,
+			manual: true,
 		});
 
-		it("leaves the widths alone when the panes already overfill and the workspace is not being refit", () =>
+		it("splits the workspace equally among the panes when a third pane fits, like upstream's 752, 752 to 501.3 x3", () =>
 		{
-			expect(resolveWidths([350, 1010], [], 1360, false)).toStrictEqual([350, 1010]);
+			expect(resolveWidths([auto(752), auto(752), auto(0)], [2], 1504, false)).toStrictEqual([
+				auto(501.33333333333337),
+				auto(501.33333333333337),
+				auto(501.3333333333333),
+			]);
 		});
 
-		it("scales panes up in proportion when they no longer fill the workspace, like closing a pane", () =>
+		it("gives a pane's width to the panes not resized by hand when it closes", () =>
 		{
-			expect(resolveWidths([716, 472], [], 1416, false)).toStrictEqual([853.4141414141413, 562.5858585858585]);
+			expect(resolveWidths([manual(400), auto(552)], [], 1504, false)).toStrictEqual([manual(400), auto(1104)]);
 		});
 
-		it("rescales panes that overfill when asked to fit the workspace", () =>
+		it("starts a new pane at 600 and leaves the others when they already overflow, so the row scrolls", () =>
 		{
-			expect(resolveWidths([800, 800], [], 1000, true)).toStrictEqual([500, 500]);
+			expect(resolveWidths([auto(1000), auto(1000), auto(0)], [2], 1504, false)).toStrictEqual([
+				auto(1000),
+				auto(1000),
+				auto(600),
+			]);
+		});
+
+		it("starts a new pane at 600 when the manual widths and 400 per resizable pane overflow", () =>
+		{
+			expect(resolveWidths([manual(1200), auto(300), auto(0)], [2], 1504, false)).toStrictEqual([
+				manual(1200),
+				auto(300),
+				auto(600),
+			]);
+		});
+
+		it("leaves the widths alone when the panes already fill and the workspace is not being refit", () =>
+		{
+			expect(resolveWidths([auto(400), auto(1010)], [], 1360, false)).toStrictEqual([auto(400), auto(1010)]);
+		});
+
+		it("splits the workspace equally when asked to fit it", () =>
+		{
+			expect(resolveWidths([auto(500), auto(700)], [], 1000, true)).toStrictEqual([auto(500), auto(500)]);
+		});
+
+		it("scales every pane in proportion when all were resized by hand", () =>
+		{
+			expect(resolveWidths([manual(600), manual(300)], [], 1200, false)).toStrictEqual([
+				manual(800),
+				manual(400),
+			]);
 		});
 
 		it("splits the workspace equally among all-new panes", () =>
 		{
-			expect(resolveWidths([0, 0, 0], [0, 1, 2], 1200, false)).toStrictEqual([400, 400, 400]);
+			expect(resolveWidths([auto(0), auto(0)], [0, 1], 1504, false)).toStrictEqual([auto(752), auto(752)]);
 		});
 
-		it("never takes a pane under the minimum", () =>
+		it("starts all-new panes at 600 when 400 each would not fit", () =>
 		{
-			expect(resolveWidths([0, 0, 0], [0, 1, 2], 600, false)).toStrictEqual([350, 350, 350]);
+			expect(resolveWidths([auto(0), auto(0)], [0, 1], 700, false)).toStrictEqual([auto(600), auto(600)]);
 		});
 
 		it("returns nothing for no panes", () =>
@@ -4165,34 +4210,34 @@ describe("pane widths", () =>
 						width: 706,
 						rightWidth: 760,
 					},
-					350 - 706,
+					400 - 706,
 					available,
 				),
-			).toStrictEqual([350, 1066]);
+			).toStrictEqual([400, 1016]);
 			expect(
 				resizedDivider(
-					[350, 1066],
+					[400, 1016],
 					{
 						index: 1,
-						width: 1066,
+						width: 1016,
 						rightWidth: null,
 					},
-					-10,
+					-700,
 					available,
 				),
-			).toStrictEqual([350, 1066]);
+			).toStrictEqual([400, 400]);
 			expect(
 				resizedDivider(
-					[350, 1066],
+					[400, 1016],
 					{
 						index: 1,
-						width: 1066,
+						width: 1016,
 						rightWidth: null,
 					},
 					50,
 					available,
 				),
-			).toStrictEqual([350, 1116]);
+			).toStrictEqual([400, 1066]);
 		});
 
 		it("ignores a non-finite delta", () =>

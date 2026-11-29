@@ -253,7 +253,9 @@ export function MainPane({children}: {children: ReactNode})
 {
 	const panesOpen = useOutlineStore((state) => state.panes.length > 0);
 	const isActive = useOutlineStore((state) => state.panes.length > 0 && state.activePaneId === MAIN_PANE_ID);
-	const width = useOutlineStore((state) => (state.panes.length > 0 ? state.paneWidths[MAIN_PANE_ID] : undefined));
+	const width = useOutlineStore((state) =>
+		state.panes.length > 0 ? state.paneWidths[MAIN_PANE_ID]?.width : undefined,
+	);
 	const setActivePane = useOutlineStore((state) => state.setActivePane);
 	const leftControlShown = useOutlineStore((state) => state.leftBarMode !== "alwaysOpen");
 	return panesOpen ? (
@@ -344,7 +346,7 @@ function PaneSeparator({index}: {index: number})
 			aria-controls={nextId === undefined ? `pane-${ids[index]}` : `pane-${ids[index]} pane-${nextId}`}
 			aria-label={`Resize pane ${index + 1}`}
 			aria-orientation="vertical"
-			aria-valuemin={Math.round(minimumPaneWidth(widths, index, available))}
+			aria-valuemin={Math.round(minimumPaneWidth(widths.length, available))}
 			aria-valuenow={Math.round(width)}
 			aria-valuetext={
 				nextWidth === undefined
@@ -433,7 +435,7 @@ interface SidePaneProps extends PaneActions
 function SidePane({pane, index, isLast, onUndo, onRedo}: SidePaneProps)
 {
 	const {id} = pane;
-	const width = useOutlineStore((state) => state.paneWidths[id]);
+	const width = useOutlineStore((state) => state.paneWidths[id]?.width);
 	const zoomPane = useOutlineStore((state) => state.zoomPane);
 	const closePane = useOutlineStore((state) => state.closePane);
 	const paneBack = useOutlineStore((state) => state.paneBack);
