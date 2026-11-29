@@ -4,6 +4,8 @@ import
 	DEFAULT_ORDER_KEY,
 	NodeReader,
 	NodeTreeReader,
+	TreeBudget,
+	TreeBudgetExceededError,
 	ancestorChain,
 	effectiveCompletedAt,
 	inIds,
@@ -519,13 +521,15 @@ interface ExportTreeItem
 /**
  * `ids` and everything below them as export items. A mirror takes its original's text and children, and a mirror
  * inside its own original's subtree stops there. Completed descendants are dropped unless `includeCompleted`;
- * the roots always stay.
+ * the roots always stay. Throws {@link TreeBudgetExceededError} as soon as the export passes the server's tree budget.
  */
 async function readExportTree(ctx: ServerContext, ids: string[], includeCompleted: boolean): Promise<ExportTreeItem[]>
 {
 	const reader = new NodeTreeReader(ctx.cacheService);
+	const budget = new TreeBudget();
 	const toItems = async (nodes: Node[], path: ReadonlySet<string>): Promise<ExportTreeItem[]> =>
 	{
+		budget.charge(nodes);
 		const metadata = loadInternalMetadataFields(
 			ctx,
 			nodes.map((node) => node.id),
@@ -588,13 +592,29 @@ export const nodesExportTree = defineOp(
 		async run(ctx, {ids, includeCompleted})
 		{
 			const resolved = ids.flatMap((id) => resolveNodeId(ctx, id) ?? []);
-			return ok(
-				toJson(
-					{
-						items: await readExportTree(ctx, resolved, includeCompleted ?? false),
-					},
-				),
-			);
+			try
+			{
+				return ok(
+					toJson(
+						{
+							items: await readExportTree(ctx, resolved, includeCompleted ?? false),
+						},
+					),
+				);
+			}
+			catch (error)
+			{
+				if (error instanceof TreeBudgetExceededError)
+				{
+					return fail(
+						413,
+						{
+							error: error.message,
+						},
+					);
+				}
+				throw error;
+			}
 		},
 	},
 );

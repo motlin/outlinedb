@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {NodeTreeReader} from "@outlinedb/shared/cache";
+import {NodeTreeReader, TreeBudget, TreeBudgetExceededError} from "@outlinedb/shared/cache";
 import {resolveNodeId, resolveParent} from "@outlinedb/shared/utils";
 import {defineOp, fail, ok, toJson} from "./define.js";
 import type {ServerContext} from "../context.js";
@@ -113,7 +113,8 @@ const NodeTreeSchema = z.json();
 
 /**
  * Nodes in the CLI's `NodeTreeReader` shape: the `ids` themselves, or else `parentId`'s children (Home's when it is
- * null or omitted), each with `depth` levels of descendants (0 = none).
+ * null or omitted), each with `depth` levels of descendants (0 = none). A read past the server's tree budget answers
+ * 413 with how to narrow it, before building the rest, so one oversized read cannot run the Durable Object out of memory.
  */
 export const nodesReadTree = defineOp(
 	{
@@ -132,26 +133,37 @@ export const nodesReadTree = defineOp(
 		async run(ctx, {ids, parentId, depth = 0})
 		{
 			const reader = new NodeTreeReader(ctx.cacheService);
-			const nodes = await (ids === undefined
-				? reader.readChildren(
-						parentId ?? null,
+			const options =
+			{
+				depth,
+				budget: new TreeBudget(),
+			};
+			try
+			{
+				const nodes = await (ids === undefined
+					? reader.readChildren(parentId ?? null, options)
+					: reader.readNodes(ids, options));
+				return ok(
+					toJson(
 						{
-							depth,
+							nodes,
 						},
-					)
-				: reader.readNodes(
-						ids,
+					),
+				);
+			}
+			catch (error)
+			{
+				if (error instanceof TreeBudgetExceededError)
+				{
+					return fail(
+						413,
 						{
-							depth,
+							error: error.message,
 						},
-					));
-			return ok(
-				toJson(
-					{
-						nodes,
-					},
-				),
-			);
+					);
+				}
+				throw error;
+			}
 		},
 	},
 );

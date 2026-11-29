@@ -165,7 +165,17 @@ export
 } from "./mirror-text.js";
 export {currentSiblingIndexes, NodeReader} from "./node-reader.js";
 export {PathBuilder} from "./path-builder.js";
-export {type LinkTarget, type NodeTree, NodeTreeReader, type ReadTreeOptions} from "./node-tree-reader.js";
+export
+{
+	type LinkTarget,
+	type NodeTree,
+	NodeTreeReader,
+	type ReadTreeOptions,
+	SERVER_TREE_BUDGET,
+	TreeBudget,
+	TreeBudgetExceededError,
+	type TreeBudgetLimits,
+} from "./node-tree-reader.js";
 export type
 {
 	NormalizedAiMetadataRow,

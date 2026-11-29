@@ -1378,6 +1378,85 @@ describe("nodes lookup op", () =>
 			]);
 		});
 
+		it("refuses a subtree past the read budget with a narrowing error, and still answers a small read after", async () =>
+		{
+			const note = "x".repeat(512 * 1024);
+			sqlite.transaction(() =>
+			{
+				ctx.cacheService.insertNode(
+					{
+						id: "big",
+						name: "Big",
+						note: null,
+						priority: 1,
+						createdAt: 1_600_000_000,
+						modifiedAt: 1_600_000_000,
+						completedAt: null,
+					},
+					"work",
+				);
+				for (let index = 0; index < 20; index++)
+				{
+					ctx.cacheService.insertNode(
+						{
+							id: `big-${index}`,
+							name: `Big ${index}`,
+							note,
+							priority: index,
+							createdAt: 1_600_000_000,
+							modifiedAt: 1_600_000_000,
+							completedAt: null,
+						},
+						"big",
+					);
+				}
+			})();
+
+			const oversized = await store.call(
+				"nodes.readTree",
+				{
+					parentId: "work",
+					depth: 2,
+				},
+			);
+			const small = await store.call(
+				"nodes.readTree",
+				{
+					ids: ["alpha"],
+				},
+			);
+
+			expect(
+				{
+					oversized,
+					small:
+						small.ok &&
+						small.value.nodes.map(
+							(node) =>
+								(
+									node as
+									{
+										id: string;
+									}
+								).id,
+						),
+				},
+			).toStrictEqual(
+				{
+					oversized:
+					{
+						ok: false,
+						status: 413,
+						body:
+						{
+							error: "Subtree too large: this read passed its limit of 10000 nodes or 8 MiB. Narrow it with a smaller depth or a deeper path.",
+						},
+					},
+					small: ["alpha"],
+				},
+			);
+		});
+
 		it("reads the named nodes without descendants by default", async () =>
 		{
 			const result = await store.call(

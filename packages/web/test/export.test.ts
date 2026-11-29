@@ -332,6 +332,36 @@ describe("export tree route", () =>
 					},
 				},
 			);
+
+			const note = "x".repeat(512 * 1024);
+			for (let index = 0; index < 20; index++)
+			{
+				insert(
+					apiNode(
+						`Big${index}`,
+						"D",
+						index,
+						{
+							note,
+						},
+					),
+				);
+			}
+			await expect(
+				post(
+					{
+						ids: ["A"],
+					},
+				),
+			).resolves.toStrictEqual(
+				{
+					status: 413,
+					body:
+					{
+						error: "Subtree too large: this read passed its limit of 10000 nodes or 8 MiB. Narrow it with a smaller depth or a deeper path.",
+					},
+				},
+			);
 		});
 
 		it("keeps a completed root and carries layout mode, numbered start and the raw note", async () =>

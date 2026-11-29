@@ -93,6 +93,68 @@ function assignMirrorContent(target: NodeTree, original: Node | undefined): void
 	target.completedAt = original?.completedAt ?? null;
 }
 
+/** The most nodes and estimated serialized bytes one tree read may build. */
+export interface TreeBudgetLimits
+{
+	maxNodes: number;
+	maxBytes: number;
+}
+
+/**
+ * The server's limit on one tree read. One read's whole answer is built in the Durable Object's 128 MB and sent back
+ * over RPC, which refuses 32 MiB: Personal at depth 40 came to 41 MB and Work at depth 40 ran the object out of memory,
+ * resetting it for every caller. Metadata at depth 10, a normal large read, is 2,278 nodes and about 1.4 MB of
+ * compact JSON, so these limits leave it four times the headroom.
+ */
+export const SERVER_TREE_BUDGET: TreeBudgetLimits =
+{
+	maxNodes: 10_000,
+	maxBytes: 8 * 1024 * 1024,
+};
+
+/** A node's compact JSON beyond its name and note: ids, dates, mirror and flag fields (measured at about 575). */
+const NODE_JSON_OVERHEAD_BYTES = 600;
+
+/** Thrown when a tree read passes its {@link TreeBudget}; the message tells the caller how to narrow the read. */
+export class TreeBudgetExceededError extends Error
+{
+	override readonly name = "TreeBudgetExceededError";
+}
+
+/** Counts the nodes and estimated bytes a tree read builds, and stops the read as soon as either passes its limit. */
+export class TreeBudget
+{
+	private nodes = 0;
+	private bytes = 0;
+
+	constructor(private readonly limits: TreeBudgetLimits = SERVER_TREE_BUDGET)
+	{
+	}
+
+	/** Charge these nodes, throwing {@link TreeBudgetExceededError} once the read is over budget. */
+	charge(
+		nodes: readonly
+		{
+			name: string | null;
+			note: string | null;
+		}[],
+	): void
+	{
+		this.nodes += nodes.length;
+		for (const node of nodes)
+		{
+			this.bytes += (node.name?.length ?? 0) + (node.note?.length ?? 0) + NODE_JSON_OVERHEAD_BYTES;
+		}
+		const {maxNodes, maxBytes} = this.limits;
+		if (this.nodes > maxNodes || this.bytes > maxBytes)
+		{
+			throw new TreeBudgetExceededError(
+				`Subtree too large: this read passed its limit of ${maxNodes} nodes or ${maxBytes / 1024 / 1024} MiB. Narrow it with a smaller depth or a deeper path.`,
+			);
+		}
+	}
+}
+
 /** Options controlling how deep a subtree is read and whether links are followed. */
 export interface ReadTreeOptions
 {
@@ -100,6 +162,8 @@ export interface ReadTreeOptions
 	depth: number;
 	/** Follow Workflowy links in node text, populating `linkTargets`. */
 	followLinks?: boolean;
+	/** Stops the read with {@link TreeBudgetExceededError} once it builds too much; unlimited when omitted. */
+	budget?: TreeBudget;
 }
 
 /**
@@ -161,7 +225,8 @@ export class NodeTreeReader
 
 	private async buildTrees(rootRows: NodeWithRelations[], options: ReadTreeOptions): Promise<NodeTree[]>
 	{
-		const {depth, followLinks = false} = options;
+		const {depth, followLinks = false, budget} = options;
+		budget?.charge(rootRows);
 		const roots = rootRows.map((row) => rawToTree(row));
 		if (roots.length === 0)
 		{
@@ -218,6 +283,7 @@ export class NodeTreeReader
 					continue;
 				}
 
+				budget?.charge(childRows);
 				const children = childRows.map((row) => rawToTree(row));
 				parentNode.children = children;
 				this.resolveMirrorContent(children);
@@ -239,7 +305,7 @@ export class NodeTreeReader
 			fetchIdToNode = nextFetchIdToNode;
 		}
 
-		await this.resolveLinkTargets(linkSites, depth, followLinks);
+		await this.resolveLinkTargets(linkSites, depth, followLinks, budget);
 
 		return roots;
 	}
@@ -314,6 +380,7 @@ export class NodeTreeReader
 		>,
 		maxDepth: number,
 		followLinks: boolean,
+		budget: TreeBudget | undefined,
 	): Promise<void>
 	{
 		if (linkSites.size === 0)
@@ -342,6 +409,7 @@ export class NodeTreeReader
 						uuid,
 						{
 							depth: remainingDepth,
+							budget,
 						},
 					);
 				}
