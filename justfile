@@ -104,11 +104,6 @@ cf-deploy:
     just cf-build
     cd packages/web && vp exec wrangler deploy -c dist/outlinedb/worker/wrangler.json
 
-# Run the plugin script tests, which vitest does not glob
-[group('test')]
-test-plugins:
-    node --test plugins/gtd/scripts/*.test.mts
-
 # No --cache on tsc: vp's cache tracking cannot see the native tsc 7 binary's reads or writes, so every run was a hit that never rebuilt
 # Type-check every project once: the root `tsc -b` builds the solution (every package and test project but cloudflare) incrementally, so `build` after it finds nothing to redo; cloudflare is noEmit and outside the solution
 [group('build')]
@@ -180,26 +175,6 @@ eval-structural: build manifest
 eval-deterministic: build
     CHAI_TRUNCATE_THRESHOLD=0 vp run eval:deterministic
 
-# Run Tier 1 leaf agent evals (requires ANTHROPIC_API_KEY)
-[group('test')]
-eval-leaf: build
-    CHAI_TRUNCATE_THRESHOLD=0 vp run eval:leaf
-
-# Run Tier 2 orchestrator evals with recursive subagents (requires ANTHROPIC_API_KEY)
-[group('test')]
-eval-orchestrator: build
-    CHAI_TRUNCATE_THRESHOLD=0 vp run eval:orchestrator
-
-# Run Tier 3 end-to-end evals (requires ANTHROPIC_API_KEY, expensive)
-[group('test')]
-eval-e2e: build
-    CHAI_TRUNCATE_THRESHOLD=0 vp run eval:e2e
-
-# Run all behavioral eval tests (expensive, not in precommit)
-[group('test')]
-eval-behavioral: build
-    CHAI_TRUNCATE_THRESHOLD=0 vp run eval:behavioral
-
 # Run pre-commit hooks on all files (same as CI's pre-commit job)
 [group('lint')]
 pre-commit: build-shared
@@ -220,7 +195,6 @@ verify quick="": build-shared
     branches=(
         "fallow check _pre-commit-without-fallow"
         "typecheck build manifest readme-check eval-structural"
-        "test-plugins"
         {{ if quick == "true" { "" } else { '"test"' } }}
     )
     pids=()

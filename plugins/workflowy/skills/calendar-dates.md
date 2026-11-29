@@ -59,7 +59,7 @@ formatWorkflowyDateTime(new Date());
 
 ## Calendar Structure
 
-Workflowy has a built-in `📆 Calendar` node at root level with a year > month > day hierarchy. See the `system-calendar` skill for the full structure:
+Workflowy has a built-in `📆 Calendar` node at root level with a year > month > day hierarchy. Its structure:
 
 ```text
 📆 Calendar

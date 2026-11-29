@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
+import {z} from "zod";
 import {PROJECT_ROOT, trackedFiles} from "./helpers/scan-roots.js";
 
 /**
@@ -53,35 +54,33 @@ describe("Structural Eval: No Personal Vocabulary", () =>
 		expect(scanTracked(EXERCISE_PROGRAMS)).toStrictEqual([]);
 	});
 
-	it("refine-journal-prep reads holiday emoji from the private journal vocabulary", () =>
+	it("OutlineDB ships only the workflowy plugin, since the personal GTD plugin lives in its own repo", () =>
 	{
-		const prep = readFileSync(join(PROJECT_ROOT, "plugins/gtd/commands/refine-journal-prep.md"), "utf8");
+		const marketplace = z
+			.object(
+				{
+					plugins: z.array(
+						z.object(
+							{
+								name: z.string(),
+							},
+						),
+					),
+				},
+			)
+			.parse(JSON.parse(readFileSync(join(PROJECT_ROOT, ".claude-plugin/marketplace.json"), "utf8")));
+		const trackedPlugins = [...new Set(trackedFiles("plugins").map((file) => file.split("/")[1]))];
 
-		expect(prep).toMatch(/holiday[^\n]*journal-vocabulary\.md|journal-vocabulary\.md[^\n]*holiday/iu);
-	});
-
-	it("refine-journal-prep looks up community events and places in the vocabulary emoji table, not only holidays", () =>
-	{
-		const prep = readFileSync(join(PROJECT_ROOT, "plugins/gtd/commands/refine-journal-prep.md"), "utf8");
-
-		expect(prep).toMatch(/religious or community event[^\n]*place[^\n]*journal-vocabulary\.md/iu);
-		expect(prep).toMatch(
-			/journal-vocab-emoji\.mts lookup[^\n]*no picker|no picker[^\n]*journal-vocab-emoji\.mts lookup/iu,
+		expect(
+			{
+				marketplace: marketplace.plugins.map((plugin) => plugin.name),
+				trackedPlugins,
+			},
+		).toStrictEqual(
+			{
+				marketplace: ["workflowy"],
+				trackedPlugins: ["workflowy"],
+			},
 		);
-	});
-
-	it("refine-journal-prep leads emoji options with the occasion rather than the means", () =>
-	{
-		const prep = readFileSync(join(PROJECT_ROOT, "plugins/gtd/commands/refine-journal-prep.md"), "utf8");
-
-		expect(prep).toMatch(/occasion over the means/iu);
-	});
-
-	it("refine-journal-apply offers to record a vocabulary-matched emoji pick in journal-vocabulary.md", () =>
-	{
-		const apply = readFileSync(join(PROJECT_ROOT, "plugins/gtd/commands/refine-journal-apply.md"), "utf8");
-
-		expect(apply).toMatch(/emoji pick[^\n]*journal-vocabulary\.md/iu);
-		expect(apply).toMatch(/already has a row[^\n]*journal-vocab-emoji\.mts lookup/iu);
 	});
 });

@@ -28,11 +28,4 @@ describe("plugin docs do not create 📆 Calendar levels by name", () =>
 
 		expect(offenders).toStrictEqual([]);
 	});
-
-	it("teaches `calendar day --ensure` in the journal executor", () =>
-	{
-		const executor = readFileSync(join(PROJECT_ROOT, "plugins/gtd/prompts/journal/journal-executor.md"), "utf8");
-
-		expect(executor).toContain("./bin/run.js calendar day --date <eventDate> --ensure --no-child -j");
-	});
 });

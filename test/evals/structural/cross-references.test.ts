@@ -16,8 +16,8 @@ const LOCAL_COMMANDS_DIR = join(PROJECT_ROOT, ".claude/commands");
 /**
  * Build a command registry from plugin and project-local command directories.
  * Plugin commands are namespaced by plugin name:
- *   `plugins/gtd/commands/inbox.md` -> `gtd:inbox`
- *   `plugins/gtd/commands/review/daily.md` -> `gtd:review:daily`
+ *   `plugins/<plugin>/commands/<name>.md` -> `<plugin>:<name>`
+ *   `plugins/<plugin>/commands/<dir>/<name>.md` -> `<plugin>:<dir>:<name>`
  * Project-local commands keep their directory-derived names:
  *   `.claude/commands/foo/bar.md` -> `foo:bar`
  */
@@ -125,16 +125,11 @@ describe("Structural Eval: Cross-References", () =>
 		}
 	});
 
-	describe("command references (/gtd:X)", () =>
+	describe("command references (/plugin:X)", () =>
 	{
 		it("should build a non-empty command registry", () =>
 		{
 			expect(commandRegistry.size).toBeGreaterThan(0);
-		});
-
-		it("should find command references in markdown files", () =>
-		{
-			expect(allCommandRefs.length).toBeGreaterThan(0);
 		});
 
 		it("every /X:Y command reference should resolve to an existing command file", () =>
@@ -143,7 +138,7 @@ describe("Structural Eval: Cross-References", () =>
 
 			for (const ref of allCommandRefs)
 			{
-				// Strip leading / to get the command name (e.g., "/gtd:inbox" -> "gtd:inbox")
+				// Strip leading / to get the command name (e.g., "/<plugin>:<name>" -> "<plugin>:<name>")
 				const commandName = ref.ref.slice(1);
 				if (!commandRegistry.has(commandName))
 				{
@@ -157,11 +152,6 @@ describe("Structural Eval: Cross-References", () =>
 
 	describe("script references", () =>
 	{
-		it("should find script references in markdown files", () =>
-		{
-			expect(allScriptRefs.length).toBeGreaterThan(0);
-		});
-
 		it("every script reference should resolve to an existing file", () =>
 		{
 			const missing: string[] = [];

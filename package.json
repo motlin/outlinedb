@@ -34,10 +34,6 @@
 		"prepack": "oclif manifest",
 		"eval:structural": "vp test run --config vitest.config.evals.ts test/evals/structural",
 		"eval:deterministic": "vp test run --config vitest.config.evals.ts --test-timeout 120000 test/evals/behavioral/scenarios",
-		"eval:leaf": "vp test run --config vitest.config.evals.ts --test-timeout 300000 test/evals/behavioral/scenarios/leaf",
-		"eval:orchestrator": "vp test run --config vitest.config.evals.ts --test-timeout 600000 test/evals/behavioral/scenarios/orchestrator",
-		"eval:e2e": "vp test run --config vitest.config.evals.ts --test-timeout 900000 test/evals/behavioral/scenarios/e2e",
-		"eval:behavioral": "vp test run --config vitest.config.evals.ts --test-timeout 900000 test/evals/behavioral",
 		"prepare": "VITE_GIT_HOOKS=0 vp config"
 	},
 	"dependencies":

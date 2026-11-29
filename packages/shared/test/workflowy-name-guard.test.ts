@@ -43,7 +43,7 @@ const UPSTREAM_PATTERNS: readonly RegExp[] = [
 
 /** Files whose remaining mentions all refer to upstream, with the reason. */
 const ALLOWED_FILES: readonly (readonly [RegExp, string])[] = [
-	[/^plugins\/(?:gtd|workflowy)\//u, "GTD and workflowy plugins operate on Craig's workflowy.com outline"],
+	[/^plugins\/workflowy\//u, "the workflowy plugin operates on Craig's workflowy.com outline"],
 	[/^\.claude\/skills\/legacy\//u, "legacy GTD skills about Craig's workflowy.com outline"],
 	[
 		/^\.claude-plugin\/marketplace\.json$/u,
@@ -60,8 +60,7 @@ const ALLOWED_FILES: readonly (readonly [RegExp, string])[] = [
 	[/^packages\/shared\/test\/account\.test\.ts$/u, "upstream survey key from workflowy.com account data"],
 	[/^packages\/shared\/test\/internal\.test\.ts$/u, "upstream workflowy_dev feature flag field"],
 	[/^packages\/web\/vite\.config\.ts$/u, "Craig's tailnet hostname for the local app, not ours to rename here"],
-	[/^test\/evals\/behavioral\/helpers\/llm-eval-harness\.ts$/u, "loads the workflowy plugin by name"],
-	[/^test\/evals\/structural\/prompt-agents\.test\.ts$/u, "scans the workflowy plugin's prompts"],
+	[/^test\/evals\/structural\/no-personal-vocabulary\.test\.ts$/u, "asserts the installed workflowy plugin name"],
 	[/^test\/evals\/structural\/helpers\/personal-paths\.test\.ts$/u, "a sample local checkout path"],
 ];
 

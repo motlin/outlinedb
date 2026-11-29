@@ -5,35 +5,6 @@
  * SQLite copy of the Workflowy data and evaluate outcomes.
  */
 
-/** Captured tool call from an LLM eval conversation. */
-export interface CapturedToolCall
-{
-	name: string;
-	input: Record<string, unknown>;
-	result: string;
-}
-
-/** Result of running an LLM eval scenario. */
-export interface LlmEvalResult
-{
-	toolCalls: CapturedToolCall[];
-	finalResponse: string;
-	inputTokens: number;
-	outputTokens: number;
-	stopReason: string;
-	subagentExecutions: SubagentExecution[];
-}
-
-export interface SubagentExecution
-{
-	/** The subagent_type string from the Agent tool call */
-	agentName: string;
-	/** The prompt sent to the subagent */
-	prompt: string;
-	/** The full eval result from the subagent's conversation */
-	result: LlmEvalResult;
-}
-
 export interface EvalContext
 {
 	/** Path to the temporary copy of outlinedb.sqlite */

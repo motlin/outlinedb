@@ -1,7 +1,7 @@
 {
 	"$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
 	"name": "workflowy-gtd",
-	"description": "OutlineDB CLI tooling and a GTD system built on top of it — one product, two plugins",
+	"description": "OutlineDB CLI tooling: usage conventions, HTML and date formats, and node tooling",
 	"owner":
 	{
 		"name": "Craig Motlin"
@@ -9,15 +9,9 @@
 	"plugins": [
 		{
 			"name": "workflowy",
-			"description": "Workflowy foundation: CLI usage conventions, HTML/date formats, calendar journaling, and node tooling",
+			"description": "OutlineDB foundation: CLI usage conventions, HTML and date formats, and node tooling",
 			"category": "productivity",
 			"source": "./plugins/workflowy"
-		},
-		{
-			"name": "gtd",
-			"description": "Getting Things Done on Workflowy: capture, inbox refinement, journaling, and daily reviews. Requires the workflowy plugin.",
-			"category": "productivity",
-			"source": "./plugins/gtd"
 		}
 	]
 }
