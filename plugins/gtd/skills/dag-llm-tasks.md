@@ -96,13 +96,19 @@ The rule covers **every `op` subcommand, not just `op run`** — `op read` raise
 
 Each prep worker is autonomous, never prompts, and stages `.llm/gtd/review/proposals/<slug>.json`. Auto workers complete their autonomous work and stage `.llm/gtd/review/briefings/<slug>.json`.
 
-### Irreversible deletions go to the user as one `!` command
+### Irreversible deletions run in a herdr tab the user approves
 
-Prep and auto workers never run irreversible deletions themselves: `tmutil thinlocalsnapshots`/`deletelocalsnapshots`, `docker system prune`, `rm -rf`, and recursive deletes over `ssh`. From a subagent these get blocked by the auto-mode classifier or the bash guards, so the step fails and the task stalls. The user runs them with `!` instead.
+Prep and auto workers never run irreversible deletions themselves: `tmutil thinlocalsnapshots`/`deletelocalsnapshots`, `docker system prune`, `rm -rf`, and recursive deletes over `ssh`. From a subagent these get blocked by the auto-mode classifier or the bash guards, so the step fails and the task stalls. The user approves them and they run in a herdr tab instead.
 
-The worker still does every read-only step: it measures free space, lists the snapshots, checks `docker info`, and picks out the paths. Then it joins the deletions into one ready-to-paste line, `! <cmd1> && <cmd2>`, with absolute paths and no placeholders. That line goes in the staged file's `userCommand` field, with one `lines` entry for each deletion saying what it removes and roughly how much space it frees. When nothing needs deleting, it omits `userCommand`. Moving files to the Trash is reversible, so the worker does that itself.
+The worker still does every read-only step: it measures free space, lists the snapshots, checks `docker info`, and picks out the paths. Then it joins the deletions into one shell line, `<cmd1> && <cmd2>`, with absolute paths, no placeholders, and no leading `!`. That line goes in the staged file's `userCommand` field, with one `lines` entry for each deletion saying what it removes and roughly how much space it frees. When nothing needs deleting, it omits `userCommand`. Moving files to the Trash is reversible, so the worker does that itself.
 
-The executor puts `userCommand` verbatim inside an `AskUserQuestion` (`Ran it` / `Skip`); it never goes only into console text. When the user picks `Ran it`, the executor re-measures and reports what was freed. The task's date advances either way, because the next run stages fresh commands.
+The executor quotes `userCommand` verbatim in an `AskUserQuestion` whose first option is `Run it in a herdr tab`, with `Skip` below it. Never ask the user to paste a `!` command from inside the question: the open dialog blocks typing it, so the user has to switch to another terminal. On `Run it in a herdr tab`, launch it from the review's repository root:
+
+```bash
+node ${CLAUDE_PLUGIN_ROOT}/scripts/launch-herdr-tab.mts --label <slug>-cleanup --cwd <repo-root> -- '<userCommand>'
+```
+
+Pass `userCommand` as one argument so it runs as shell text. Leave the tab focused, since a `sudo` step prompts for a password there. The script tees output to `.llm/gtd/review/logs/<label>-<YYYY-MM-DD>.log` and appends `[exit N]`; confirm the launch with `herdr pane read <paneId>`, then judge the result from `logPath` per **Command-shaped items** in `${CLAUDE_PLUGIN_ROOT}/commands/review/daily/due.md`. Never ask whether it finished; read the log. Once it shows `[exit 0]`, re-measure and report what was freed; any other exit code is a failure to report with the log's tail. The task's date advances either way, because the next run stages fresh commands.
 
 ## Presentation walk
 

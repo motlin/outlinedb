@@ -197,7 +197,7 @@ Drain every background date write before a cache import, before leaving this pha
 
 ### Summarize
 
-Drain the writes and report applied, skipped, failed, and advanced counts, plus one `Waiting on disks:` line naming each `disks`-skipped task and its missing disks. Fold auto briefing lines from `.llm/gtd/review/briefings/` into the same summary. A briefing with a `userCommand` (an irreversible deletion the worker staged instead of running; see `${CLAUDE_PLUGIN_ROOT}/skills/dag-llm-tasks.md`) goes to the user verbatim in an `AskUserQuestion` for them to run with `!`.
+Drain the writes and report applied, skipped, failed, and advanced counts, plus one `Waiting on disks:` line naming each `disks`-skipped task and its missing disks. Fold auto briefing lines from `.llm/gtd/review/briefings/` into the same summary. A briefing with a `userCommand` (an irreversible deletion the worker staged instead of running; see `${CLAUDE_PLUGIN_ROOT}/skills/dag-llm-tasks.md`) goes to the user verbatim in an `AskUserQuestion` offering to run it in a labelled herdr tab via `launch-herdr-tab.mts`, verified from its log; never ask the user to paste a `!` command from inside the question, since the open dialog blocks typing it.
 
 ## Relink Orphaned Children
 
