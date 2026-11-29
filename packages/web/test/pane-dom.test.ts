@@ -487,6 +487,8 @@ describe("pane resize", () =>
 					},
 				),
 			);
+			// Upstream blurs the separator on pointerup, so a click leaves nothing focused and the next ArrowLeft does nothing.
+			const focusedAfter = document.activeElement === separator;
 			stop();
 			expect(
 				{
@@ -494,6 +496,7 @@ describe("pane resize", () =>
 					manual: state.manual,
 					resizing: state.resizing,
 					resizeEvents: state.resizeEvents,
+					focusedAfter,
 				},
 			).toStrictEqual(
 				{
@@ -501,6 +504,7 @@ describe("pane resize", () =>
 					manual: [true, false],
 					resizing: [true, false],
 					resizeEvents: 1,
+					focusedAfter: false,
 				},
 			);
 		});
@@ -667,6 +671,7 @@ describe("pane resize", () =>
 			key: string,
 			shiftKey = false,
 			manual = widths.map(() => false),
+			available = AVAILABLE,
 		)
 		{
 			const state =
@@ -711,7 +716,7 @@ describe("pane resize", () =>
 							width,
 							manual: state.manual[at] ?? false,
 						})),
-					available: () => AVAILABLE,
+					available: () => available,
 					setPanes: (next) =>
 					{
 						state.widths = next.map((pane) => pane.width);
@@ -730,8 +735,11 @@ describe("pane resize", () =>
 			const shiftLeft = press(left.widths, 0, "ArrowLeft", true, left.manual);
 			const shiftRight = press(shiftLeft.widths, 0, "ArrowRight", true, shiftLeft.manual);
 			const home = press(shiftRight.widths, 0, "Home", false, shiftRight.manual);
+			// Measured upstream at innerWidth 1200 (workspace 1192): two fresh panes at [596, 596], one ArrowLeft.
+			const filled = press([596, 596], 0, "ArrowLeft", false, undefined, 1192);
 			expect(
 				{
+					filled: [filled.widths, filled.manual],
 					left: left.widths,
 					shiftLeft: shiftLeft.widths,
 					shiftRight: shiftRight.widths,
@@ -741,6 +749,10 @@ describe("pane resize", () =>
 				},
 			).toStrictEqual(
 				{
+					filled: [
+						[586, 606],
+						[true, false],
+					],
 					left: [698, 718],
 					shiftLeft: [648, 768],
 					shiftRight: [698, 718],
