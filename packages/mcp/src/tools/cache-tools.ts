@@ -16,4 +16,17 @@ export function registerCacheTools(server: McpServer, store: StoreClient): void
 			return status.ok ? jsonResult(status.value) : opError(status);
 		},
 	);
+	server.registerTool(
+		"outlinedb_tag_counts",
+		{
+			description:
+				'Count every #tag across all current node names (HTML stripped, case-sensitive), most used first: {distinctTags, taggedRowsScanned, tags: {"#tag": count}}',
+			inputSchema: {},
+		},
+		async () =>
+		{
+			const counts = await store.call("outline.tagCounts", {});
+			return counts.ok ? jsonResult(counts.value) : opError(counts);
+		},
+	);
 }

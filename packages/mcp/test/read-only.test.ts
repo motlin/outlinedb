@@ -10,6 +10,11 @@ beforeAll(() =>
 	harness = openHarness("outlinedb-mcp-read-only-test-");
 	seed(harness.cache, "work", "Work");
 	seed(harness.cache, "plan", "Plan the trip", "work");
+	seed(harness.cache, "tags", "Tags #beta");
+	seed(harness.cache, "t1", "Call <b>#alpha</b> and #beta about #Alpha", "tags");
+	seed(harness.cache, "t2", "#beta again, not a&#35;x or x#y or #1st", "tags", "#note-tag stays out");
+	seed(harness.cache, "t3", "Was #gone", "tags");
+	seed(harness.cache, "t3", "Now #alpha", "tags");
 });
 
 afterAll(() =>
@@ -72,6 +77,7 @@ describe("read-only tool access", () =>
 				"outlinedb_node_get",
 				"outlinedb_node_list",
 				"outlinedb_search",
+				"outlinedb_tag_counts",
 			]);
 		}
 		finally
@@ -111,6 +117,40 @@ describe("read-only tool access", () =>
 				url: "https://workflowy.com/#/plan",
 			},
 		]);
+	});
+
+	it("counts tags in every current name, most used first", async () =>
+	{
+		const result = await readOnlyCall("outlinedb_tag_counts", {});
+
+		expect(
+			{
+				isError: result.isError,
+				value: JSON.parse(
+					(
+						result.content as
+						{
+							text: string;
+						}[]
+					)[0]?.text ?? "",
+				),
+			},
+		).toStrictEqual(
+			{
+				isError: undefined,
+				value:
+				{
+					distinctTags: 3,
+					taggedRowsScanned: 4,
+					tags:
+					{
+						"#beta": 3,
+						"#alpha": 2,
+						"#Alpha": 1,
+					},
+				},
+			},
+		);
 	});
 
 	it("answers a write tool with an error instead of running it", async () =>

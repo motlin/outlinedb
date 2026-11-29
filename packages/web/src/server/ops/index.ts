@@ -37,6 +37,7 @@ import
 	nodesUncomplete,
 	nodesUpdate,
 } from "./nodes-write.js";
+import {outlineTagCounts} from "./outline.js";
 import {nodesDuplicate, nodesMove, nodesMoveOne, nodesTrees} from "./nodes-tree.js";
 import {preferencesGet, preferencesPatch} from "./preferences.js";
 import {whatsNewGet, whatsNewMarkRead} from "./whats-new.js";
@@ -94,6 +95,7 @@ export const Ops =
 	"nodes.swapMirrorOrigin": nodesSwapMirrorOrigin,
 	"nodes.trees": nodesTrees,
 	"nodes.view": nodesView,
+	"outline.tagCounts": outlineTagCounts,
 	"preferences.get": preferencesGet,
 	"preferences.patch": preferencesPatch,
 	"related.find": relatedFind,

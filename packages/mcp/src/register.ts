@@ -17,6 +17,7 @@ const READ_OPS: ReadonlySet<OpName> = new Set<OpName>([
 	"nodes.readTree",
 	"search.text",
 	"cache.status",
+	"outline.tagCounts",
 	"changes.list",
 	"calendar.day",
 ]);

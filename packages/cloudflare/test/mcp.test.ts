@@ -24,6 +24,7 @@ const READ_TOOLS = [
 	"outlinedb_node_get",
 	"outlinedb_node_list",
 	"outlinedb_search",
+	"outlinedb_tag_counts",
 ];
 
 const ALL_TOOLS = [
@@ -40,6 +41,7 @@ const ALL_TOOLS = [
 	"outlinedb_node_uncomplete",
 	"outlinedb_node_update",
 	"outlinedb_search",
+	"outlinedb_tag_counts",
 ];
 
 /** Better Auth on, with invite-only signup for `invites`, and no DEV_IDENTITY, so a request has a session or nothing. */
