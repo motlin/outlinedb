@@ -304,6 +304,28 @@ describe("API Sync with Cache", () =>
 			);
 		});
 
+		it("lists a mirror's children, which upstream answers with the mirror's origin and no nodes", async () =>
+		{
+			// Recorded from workflowy.com: GET /api/v1/nodes?parent_id=<mirror id>.
+			fetchStub.mockResolvedValue(
+				{
+					ok: true,
+					json: async () =>
+						Promise.resolve(
+							{
+								nodes: [],
+								mirror:
+								{
+									origin_id: "769014f0-f639-42ff-ab0c-0254fe0508cb",
+								},
+							},
+						),
+				},
+			);
+
+			await expect(apiClient.getChildNodes("38567876-eb4c-470b-9ce9-670f8f7eeae6")).resolves.toStrictEqual([]);
+		});
+
 		it("updates existing nodes when fetching from API", async () =>
 		{
 			insertTestNodes(testDatabase.db, [

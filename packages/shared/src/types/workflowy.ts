@@ -43,6 +43,16 @@ export const ApiResponseSchema = z
 	.object(
 		{
 			nodes: z.array(WorkflowyNodeSchema).optional(),
+			// Listing a mirror's children answers no nodes plus the origin they live under. Accepted but ignored: a
+			// recursive sync reaches those children through the origin itself.
+			mirror: z
+				.object(
+					{
+						origin_id: z.string(),
+					},
+				)
+				.strict()
+				.optional(),
 		},
 	)
 	.strict();
