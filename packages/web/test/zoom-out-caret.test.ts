@@ -34,6 +34,7 @@ vi.mock("../src/client/zoom-animation.js", () => (
 const {useZoomTo} = await import("../src/client/hooks/use-zoom-to.js");
 
 const ALICE = "4823cefa-5fc0-478c-88ac-aaaaaaaaaaaa";
+const ZOOMING = "item--zooming-in-progress";
 const BOB = "9a1f6c2e-0b7d-4e5a-8c3f-bbbbbbbbbbbb";
 const CAROL = "1b2c3d4e-0b7d-4e5a-8c3f-cccccccccccc";
 
@@ -83,6 +84,7 @@ beforeEach(() =>
 
 afterEach(() =>
 {
+	vi.restoreAllMocks();
 	unsubscribe?.();
 	act(() =>
 	{
@@ -92,16 +94,54 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 });
 
+function seededClient(): QueryClient
+{
+	const queryClient = new QueryClient();
+	queryClient.setQueryData(nodeKeys.children(null), [row(ALICE, null)]);
+	queryClient.setQueryData(nodeKeys.children(ALICE), [row(BOB, ALICE)]);
+	queryClient.setQueryData(nodeKeys.children(BOB), [row(CAROL, BOB)]);
+	queryClient.setQueryData(nodeKeys.detail(ALICE), row(ALICE, null));
+	queryClient.setQueryData(nodeKeys.detail(BOB), row(BOB, ALICE));
+	return queryClient;
+}
+
+function renderZoomTo(queryClient: QueryClient): ReturnType<typeof useZoomTo>
+{
+	const probe:
+	{
+		zoomTo?: ReturnType<typeof useZoomTo>;
+	} = {};
+	function Probe()
+	{
+		probe.zoomTo = useZoomTo();
+		return null;
+	}
+	root = createRoot(document.createElement("div"));
+	act(() =>
+	{
+		root?.render(
+			createElement(
+				QueryClientProvider,
+				{
+					client: queryClient,
+				},
+				createElement(MemoryRouter, null, createElement(StableNavigateProvider, null, createElement(Probe))),
+			),
+		);
+	});
+	const {zoomTo} = probe;
+	if (zoomTo === undefined)
+	{
+		throw new Error("Probe did not render");
+	}
+	return zoomTo;
+}
+
 describe("zoom out caret", () =>
 {
 	it("edits the zoomed-out-of row only after the zoom-out animation", async () =>
 	{
-		const queryClient = new QueryClient();
-		queryClient.setQueryData(nodeKeys.children(null), [row(ALICE, null)]);
-		queryClient.setQueryData(nodeKeys.children(ALICE), [row(BOB, ALICE)]);
-		queryClient.setQueryData(nodeKeys.children(BOB), [row(CAROL, BOB)]);
-		queryClient.setQueryData(nodeKeys.detail(ALICE), row(ALICE, null));
-		queryClient.setQueryData(nodeKeys.detail(BOB), row(BOB, ALICE));
+		const queryClient = seededClient();
 		useOutlineStore.setState(
 			{
 				zoomedNodeId: BOB,
@@ -116,48 +156,11 @@ describe("zoom out caret", () =>
 				calls.push(["edit", state.editingId]);
 			}
 		});
-		const probe:
-		{
-			zoomTo?: ReturnType<typeof useZoomTo>;
-		} = {};
-		function Probe({capture}: {capture: (zoomTo: ReturnType<typeof useZoomTo>) => void})
-		{
-			capture(useZoomTo());
-			return null;
-		}
-		root = createRoot(document.createElement("div"));
-		act(() =>
-		{
-			root?.render(
-				createElement(
-					QueryClientProvider,
-					{
-						client: queryClient,
-					},
-					createElement(
-						MemoryRouter,
-						null,
-						createElement(
-							StableNavigateProvider,
-							null,
-							createElement(
-								Probe,
-								{
-									capture: (zoomTo) =>
-									{
-										probe.zoomTo = zoomTo;
-									},
-								},
-							),
-						),
-					),
-				),
-			);
-		});
+		const zoomTo = renderZoomTo(queryClient);
 
 		await act(async () =>
 		{
-			await probe.zoomTo?.(null, "last_selected");
+			await zoomTo(null, "last_selected");
 		});
 
 		expect(
@@ -174,6 +177,67 @@ describe("zoom out caret", () =>
 				],
 				editingId: BOB,
 				offset: 0,
+			},
+		);
+	});
+
+	it("drops the zooming class before zoom-in navigates, so no frame shows the new view with the class on", async () =>
+	{
+		const queryClient = seededClient();
+		const timeline: [string | null, boolean][] = [];
+		// Each distinct [view, class] state, as consecutive frames would show it.
+		const record = () =>
+		{
+			const entry: [string | null, boolean] = [
+				useOutlineStore.getState().zoomedNodeId,
+				document.body.classList.contains(ZOOMING),
+			];
+			const last = timeline.at(-1);
+			if (last?.[0] !== entry[0] || last[1] !== entry[1])
+			{
+				timeline.push(entry);
+			}
+		};
+		const {classList} = document.body;
+		const add = classList.add.bind(classList);
+		const remove = classList.remove.bind(classList);
+		vi.spyOn(classList, "add").mockImplementation((...tokens) =>
+		{
+			add(...tokens);
+			record();
+		});
+		vi.spyOn(classList, "remove").mockImplementation((...tokens) =>
+		{
+			remove(...tokens);
+			record();
+		});
+		unsubscribe = useOutlineStore.subscribe((state, previous) =>
+		{
+			if (state.zoomedNodeId !== previous.zoomedNodeId)
+			{
+				record();
+			}
+		});
+		const zoomTo = renderZoomTo(queryClient);
+
+		await act(async () =>
+		{
+			await zoomTo(ALICE, "first_child");
+		});
+
+		expect(
+			{
+				timeline,
+				editingId: useOutlineStore.getState().editingId,
+			},
+		).toStrictEqual(
+			{
+				timeline: [
+					[null, true],
+					[null, false],
+					[ALICE, false],
+				],
+				editingId: BOB,
 			},
 		);
 	});

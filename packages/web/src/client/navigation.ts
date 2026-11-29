@@ -146,23 +146,25 @@ export function planZoomFocus(
 	};
 }
 
-export type ZoomStep = "animate-in" | "navigate" | "animate-out" | "focus";
+export type ZoomStep = "class-on" | "animate-in" | "class-off" | "navigate" | "animate-out" | "focus";
 
 /**
- * The order of a zoom's phases. Zooming in animates, navigates, then focuses; zooming out navigates, animates, then
- * focuses, because the animation hides the row until it ends and a caret set earlier would be lost.
+ * The order of a zoom's phases, upstream's `zoomTo`: zooming in sets the zooming class, animates, drops the class, then
+ * navigates; zooming out navigates, then sets the class, animates and drops it. Either way no frame paints the new
+ * view with the class on. Focus comes last, because the zoom-out animation hides the row until it ends and a caret set
+ * earlier would be lost.
  */
 export function zoomSteps({animate, isOut, hasEdit}: {animate: boolean; isOut: boolean; hasEdit: boolean}): ZoomStep[]
 {
 	const steps: ZoomStep[] = [];
 	if (animate && !isOut)
 	{
-		steps.push("animate-in");
+		steps.push("class-on", "animate-in", "class-off");
 	}
 	steps.push("navigate");
 	if (animate && isOut)
 	{
-		steps.push("animate-out");
+		steps.push("class-on", "animate-out", "class-off");
 	}
 	if (hasEdit)
 	{

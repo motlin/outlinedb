@@ -364,7 +364,7 @@ describe("bulletClickAction", () =>
 
 describe("zoomSteps", () =>
 {
-	it("focuses after the zoom-out animation and before it for zoom-in", () =>
+	it("follows upstream's zoom order: zoom-in toggles the class around its animation before navigating, zoom-out after", () =>
 	{
 		expect(
 			{
@@ -396,13 +396,21 @@ describe("zoomSteps", () =>
 						hasEdit: false,
 					},
 				),
+				intoNoEdit: zoomSteps(
+					{
+						animate: true,
+						isOut: false,
+						hasEdit: false,
+					},
+				),
 			},
 		).toStrictEqual(
 			{
-				out: ["navigate", "animate-out", "focus"],
-				into: ["animate-in", "navigate", "focus"],
+				out: ["navigate", "class-on", "animate-out", "class-off", "focus"],
+				into: ["class-on", "animate-in", "class-off", "navigate", "focus"],
 				still: ["navigate", "focus"],
-				noEdit: ["navigate", "animate-out"],
+				noEdit: ["navigate", "class-on", "animate-out", "class-off"],
+				intoNoEdit: ["class-on", "animate-in", "class-off", "navigate"],
 			},
 		);
 	});

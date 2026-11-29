@@ -5,8 +5,8 @@ import {useCallback} from "react";
 import {useStableNavigate} from "./use-stable-navigate.js";
 import type {NavigateFunction} from "react-router-dom";
 import {caretTextOffset, editorElement} from "../caret-dom.js";
-import {goToNode, planZoomFocus} from "../navigation.js";
-import type {ZoomFocus} from "../navigation.js";
+import {goToNode, planZoomFocus, zoomSteps} from "../navigation.js";
+import type {ZoomFocus, ZoomStep} from "../navigation.js";
 import {nodeKeys, readNode, seedResolvedId} from "../node-cache.js";
 import {MAIN_PANE_ID, findPane} from "../pane-ids.js";
 import {activePaneView, activeZoomedId, useOutlineStore} from "../stores/outline.js";
@@ -112,59 +112,96 @@ async function zoomTo(
 	const isBoard = (id: string | null) => id !== null && readNode(queryClient, id)?.data.layoutMode === "board";
 	const animate =
 		paneId === null && movingId !== null && zoomAnimationEnabled(isBoard(zoomedNodeId) || isBoard(destination));
-	if (animate)
+	const runStep = async (step: ZoomStep): Promise<void> =>
 	{
-		document.body.classList.add(ZOOMING_CLASS);
-	}
+		switch (step)
+		{
+			case "class-on":
+				document.body.classList.add(ZOOMING_CLASS);
+				return;
+			case "class-off":
+				document.body.classList.remove(ZOOMING_CLASS);
+				return;
+			// `animate` already requires a moving row; the closure just loses that narrowing.
+			case "animate-in":
+				if (movingId !== null)
+				{
+					await runZoomAnimation(false, movingId);
+				}
+				return;
+			case "animate-out":
+				if (movingId !== null)
+				{
+					await waitForZoomRow(movingId);
+					await runZoomAnimation(true, movingId);
+				}
+				return;
+			case "navigate":
+				await Promise.all([viewLoaded, treeLoaded]);
+				// The new view paints first; focusing its edited row inside that frame would force a style and layout
+				// pass of the whole outline before the paint. After it, style and layout are clean and the focus costs
+				// next to nothing.
+				stopEditing();
+				showZoom(
+					destination,
+					plan.scrollTop,
+					{
+						paneId,
+						zoomPane,
+						goToNode: (id) =>
+						{
+							if (id !== null)
+							{
+								seedResolvedId(queryClient, id);
+							}
+							goToNode(
+								navigate,
+								id,
+								null,
+								false,
+								focus === "first_child" && id === targetId ? instance : null,
+							);
+						},
+						scrollToTop: (scrolledPaneId) =>
+						{
+							scrollPaneToTop(scrolledPaneId ?? MAIN_PANE_ID);
+						},
+					},
+				);
+				return;
+			case "focus":
+			{
+				const {editId, offset} = plan;
+				if (editId === null)
+				{
+					return;
+				}
+				await afterNextPaint();
+				const after = useOutlineStore.getState();
+				if (after.editingId === null && activeZoomedId(after) === destination)
+				{
+					resumeEditing(editId, offset);
+				}
+				return;
+			}
+		}
+	};
 	try
 	{
-		// Zooming in animates first, then navigates; zooming out navigates, then animates.
-		if (animate && !isOut)
-		{
-			await runZoomAnimation(false, movingId);
-		}
-		await Promise.all([viewLoaded, treeLoaded]);
-		// The new view paints first; focusing its edited row inside that frame would force a style and layout pass of
-		// the whole outline before the paint. After it, style and layout are clean and the focus costs next to nothing.
-		stopEditing();
-		showZoom(
-			destination,
-			plan.scrollTop,
+		for (const step of zoomSteps(
 			{
-				paneId,
-				zoomPane,
-				goToNode: (id) =>
-				{
-					if (id !== null)
-					{
-						seedResolvedId(queryClient, id);
-					}
-					goToNode(navigate, id, null, false, focus === "first_child" && id === targetId ? instance : null);
-				},
-				scrollToTop: (scrolledPaneId) =>
-				{
-					scrollPaneToTop(scrolledPaneId ?? MAIN_PANE_ID);
-				},
+				animate,
+				isOut,
+				hasEdit: plan.editId !== null,
 			},
-		);
-		// The zoom-out animation hides the row until it ends, so the caret is set after it, as upstream does.
-		if (animate && isOut)
+		))
 		{
-			await waitForZoomRow(movingId);
-			await runZoomAnimation(true, movingId);
-		}
-		if (plan.editId !== null)
-		{
-			await afterNextPaint();
-			const after = useOutlineStore.getState();
-			if (after.editingId === null && activeZoomedId(after) === destination)
-			{
-				resumeEditing(plan.editId, plan.offset);
-			}
+			await runStep(step);
 		}
 	}
 	finally
 	{
+		// An exception can skip "class-off"; never leave the class on.
 		if (animate)
 		{
 			document.body.classList.remove(ZOOMING_CLASS);
