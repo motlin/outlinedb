@@ -595,7 +595,8 @@ export type IndentPlan = MoveNodePayload &
 
 /**
  * Indent `node` as the LAST child of its previous sibling (upstream `Gs1`), expanding
- * that sibling when it is not in `expandedIds`, or null if it has no previous sibling.
+ * that sibling when it is not in `expandedIds`, or null if it has no previous sibling or is
+ * the zoom root (upstream `gd1` refuses `.selected`).
  * Without the sibling's children cached the index is omitted, since the server's
  * bottom is the same slot.
  */
@@ -603,8 +604,13 @@ export function planIndent(
 	queryClient: QueryClient,
 	node: PlanNode,
 	expandedIds: ReadonlySet<string>,
+	zoomedNodeId: string | null,
 ): IndentPlan | null
 {
+	if (node.id === zoomedNodeId)
+	{
+		return null;
+	}
 	const siblings = readChildren(queryClient, node.parent_id);
 	if (!siblings)
 	{
@@ -648,9 +654,13 @@ export function planIndent(
  * The previous sibling whose children Tab on `node` would have to load before it can move (a collapsed row that was
  * never opened), or null. Loading them while the row is edited lets Tab move at once instead of after a round trip.
  */
-export function indentChildrenToLoad(queryClient: QueryClient, node: PlanNode): string | null
+export function indentChildrenToLoad(
+	queryClient: QueryClient,
+	node: PlanNode,
+	zoomedNodeId: string | null,
+): string | null
 {
-	const target = planIndent(queryClient, node, new Set())?.parent_id;
+	const target = planIndent(queryClient, node, new Set(), zoomedNodeId)?.parent_id;
 	return target === undefined || target === null || childrenCached(queryClient, target) ? null : target;
 }
 
@@ -662,7 +672,8 @@ function childrenCached(queryClient: QueryClient, id: string): boolean
 
 /**
  * Outdent `node` to sit right after its parent among the grandparent's children.
- * Null at root, or when the parent is the zoom root (the node would leave the page).
+ * Null at root, for the zoom root itself, or when the parent is the zoom root (the node would leave the page),
+ * like upstream `Md1`.
  */
 export function planOutdent(
 	queryClient: QueryClient,
@@ -670,7 +681,7 @@ export function planOutdent(
 	zoomedNodeId: string | null,
 ): MoveNodePayload | null
 {
-	if (node.parent_id === null || node.parent_id === zoomedNodeId)
+	if (node.parent_id === null || node.id === zoomedNodeId || node.parent_id === zoomedNodeId)
 	{
 		return null;
 	}

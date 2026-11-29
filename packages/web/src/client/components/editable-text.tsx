@@ -376,6 +376,7 @@ function EditingText({
 						parent_id: parentId,
 						priority,
 					},
+					activePaneView().zoomedNodeId,
 				)
 			: null;
 		if (target !== null)

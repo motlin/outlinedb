@@ -470,7 +470,8 @@ export function useCommandRegistry(): CommandRegistry
 		{
 			return;
 		}
-		const plan = planIndent(queryClient, node, activePaneView().expandedIds);
+		const {expandedIds, zoomedNodeId: activeZoomedNodeId} = activePaneView();
+		const plan = planIndent(queryClient, node, expandedIds, activeZoomedNodeId);
 		const tree = cacheMoveTree(queryClient, useOutlineStore.getState());
 		if (plan !== null && needsChildrenBeforeMove(tree, plan.parent_id))
 		{

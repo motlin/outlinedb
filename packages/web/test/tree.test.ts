@@ -487,7 +487,7 @@ describe("tree ops", () =>
 					b: bKids,
 				},
 			);
-			expect(planIndent(qc, siblings[2], collapsed)).toStrictEqual(
+			expect(planIndent(qc, siblings[2], collapsed, null)).toStrictEqual(
 				{
 					nodeId: "c",
 					parent_id: "b",
@@ -521,7 +521,7 @@ describe("tree ops", () =>
 					b: bKids,
 				},
 			);
-			expect(planIndent(qc, siblings[2], new Set(["b"]))).toStrictEqual(
+			expect(planIndent(qc, siblings[2], new Set(["b"]), null)).toStrictEqual(
 				{
 					nodeId: "c",
 					parent_id: "b",
@@ -545,7 +545,7 @@ describe("tree ops", () =>
 					],
 				},
 			);
-			expect(planIndent(qc, siblings[2], collapsed)).toStrictEqual(
+			expect(planIndent(qc, siblings[2], collapsed, null)).toStrictEqual(
 				{
 					nodeId: "c",
 					parent_id: "b",
@@ -569,7 +569,7 @@ describe("tree ops", () =>
 					],
 				},
 			);
-			expect(planIndent(qc, siblings[2], collapsed)).toStrictEqual(
+			expect(planIndent(qc, siblings[2], collapsed, null)).toStrictEqual(
 				{
 					nodeId: "c",
 					parent_id: "b",
@@ -578,14 +578,15 @@ describe("tree ops", () =>
 			);
 		});
 
-		it("returns null for the first sibling", () =>
+		it("returns null for the first sibling, and for the zoom root (upstream `gd1`)", () =>
 		{
 			const qc = seed(
 				{
 					p: siblings,
 				},
 			);
-			expect(planIndent(qc, siblings[0], collapsed)).toBeNull();
+			expect(planIndent(qc, siblings[0], collapsed, null)).toBeNull();
+			expect(planIndent(qc, siblings[2], collapsed, siblings[2].id)).toBeNull();
 		});
 	});
 
@@ -605,7 +606,7 @@ describe("tree ops", () =>
 					],
 				},
 			);
-			expect(indentChildrenToLoad(qc, siblings[2])).toBe("b");
+			expect(indentChildrenToLoad(qc, siblings[2], null)).toBe("b");
 		});
 
 		it("is null when the previous sibling's children are cached", () =>
@@ -623,7 +624,7 @@ describe("tree ops", () =>
 					b: [],
 				},
 			);
-			expect(indentChildrenToLoad(qc, siblings[2])).toBeNull();
+			expect(indentChildrenToLoad(qc, siblings[2], null)).toBeNull();
 		});
 
 		it("is null when the previous sibling is a leaf", () =>
@@ -640,7 +641,7 @@ describe("tree ops", () =>
 					],
 				},
 			);
-			expect(indentChildrenToLoad(qc, siblings[2])).toBeNull();
+			expect(indentChildrenToLoad(qc, siblings[2], null)).toBeNull();
 		});
 
 		it("is null for the first sibling, which Tab cannot indent", () =>
@@ -650,7 +651,7 @@ describe("tree ops", () =>
 					p: siblings,
 				},
 			);
-			expect(indentChildrenToLoad(qc, siblings[0])).toBeNull();
+			expect(indentChildrenToLoad(qc, siblings[0], null)).toBeNull();
 		});
 	});
 
@@ -730,7 +731,7 @@ describe("tree ops", () =>
 			).toBeNull();
 		});
 
-		it("returns null when the parent is the zoom root", () =>
+		it("returns null when the node or its parent is the zoom root (upstream `Md1`)", () =>
 		{
 			const parent = node(
 				{
@@ -747,6 +748,7 @@ describe("tree ops", () =>
 				[parent],
 			);
 			expect(planOutdent(qc, siblings[0], "p")).toBeNull();
+			expect(planOutdent(qc, siblings[0], siblings[0].id)).toBeNull();
 		});
 
 		it("finds the parent in the zoomed root's cached children when its detail is not cached", () =>
@@ -3518,7 +3520,7 @@ describe("tree ops", () =>
 					b: bKids,
 				},
 			);
-			const plan = planIndent(qc, siblings[2], new Set());
+			const plan = planIndent(qc, siblings[2], new Set(), null);
 			if (plan === null)
 			{
 				throw new Error("expected an indent plan");
