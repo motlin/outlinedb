@@ -338,8 +338,9 @@ describe("zoomed board renderer", () =>
 		outlineState.expandedIds = new Set(["bob"]);
 	});
 
-	it("renders the root, scroller, columns, cards and tiles with upstream's class strings", () =>
+	it("renders the root, scroller, columns, cards, card children and tiles with upstream's class strings", () =>
 	{
+		outlineState.expandedIds = new Set(["bob", "dave"]);
 		const html = render("alice");
 		expect(
 			{
@@ -351,6 +352,7 @@ describe("zoomed board renderer", () =>
 					...classes(html, 'projectid="frank"'),
 				],
 				cards: [...classes(html, 'projectid="carol"'), ...classes(html, 'projectid="dave"')],
+				cardChildren: classes(html, 'projectid="ed"'),
 				columnChildren: classes(html, "vertical-scrollable-container"),
 				addCard: classes(html, "self-stretch text-[0.9em]").length,
 				expandLinks: html.split("Expand column").length - 1,
@@ -366,13 +368,17 @@ describe("zoomed board renderer", () =>
 					"children relative   [.addedToSelection_&amp;]:border-l-transparent [.item--zooming-in-progress_&amp;]:border-l-transparent flex overflow-x-auto box-border !border-l-0 mt-m flex-1 min-h-0 [&amp;.children]:ml-0 [&amp;.children]:!pl-0",
 				],
 				columns: [
-					"font-custom project open selected boardColumn group/column !ml-0 pt-0 pl-[var(--board-unread-pl)] mobile:!py-0 first:pl-3xl relative flex flex-col w-[320px] grow-0 shrink-0 overflow-x-hidden bg-primary border-r border-solid border-r-secondary [scrollbar-width:thin] [&amp;_.name]:[word-break:break-word] [&amp;_.notes]:[word-break:break-word] [&amp;.highlighted&gt;.name]:bg-transparent [&amp;.moving&gt;.name]:bg-transparent [&amp;&gt;.notes]:!pl-0 [&amp;&gt;.notes]:!ml-2xl [&amp;&gt;.notes]:!mr-2xl [&amp;&gt;.notes]:!mb-m [&amp;&gt;.notes]:!mt-s [&amp;&gt;.notes]:!pt-0 ",
-					"font-custom project collapsed selected boardColumn group/column !ml-0 pt-0 pl-[var(--board-unread-pl)] mobile:!py-0 first:pl-3xl relative flex flex-col w-[320px] grow-0 shrink-0 overflow-x-hidden bg-primary border-r border-solid border-r-secondary [scrollbar-width:thin] [&amp;_.name]:[word-break:break-word] [&amp;_.notes]:[word-break:break-word] [&amp;.highlighted&gt;.name]:bg-transparent [&amp;.moving&gt;.name]:bg-transparent [&amp;&gt;.notes]:!pl-0 [&amp;&gt;.notes]:!ml-2xl [&amp;&gt;.notes]:!mr-2xl [&amp;&gt;.notes]:!mb-m [&amp;&gt;.notes]:!mt-s [&amp;&gt;.notes]:!pt-0 ",
-					"font-custom project task selected boardColumn group/column !ml-0 pt-0 pl-[var(--board-unread-pl)] mobile:!py-0 first:pl-3xl relative flex flex-col w-[320px] grow-0 shrink-0 overflow-x-hidden bg-primary border-r border-solid border-r-secondary [scrollbar-width:thin] [&amp;_.name]:[word-break:break-word] [&amp;_.notes]:[word-break:break-word] [&amp;.highlighted&gt;.name]:bg-transparent [&amp;.moving&gt;.name]:bg-transparent [&amp;&gt;.notes]:!pl-0 [&amp;&gt;.notes]:!ml-2xl [&amp;&gt;.notes]:!mr-2xl [&amp;&gt;.notes]:!mb-m [&amp;&gt;.notes]:!mt-s [&amp;&gt;.notes]:!pt-0 ",
+					"font-custom project open selected boardColumn group/column !ml-0 pt-0 pl-[var(--board-unread-pl)] mobile:!py-0 first:pl-3xl relative flex flex-col w-[320px] grow-0 shrink-0 overflow-x-hidden bg-primary border-r border-solid border-r-secondary [scrollbar-width:thin] [&amp;_.name]:[word-break:break-word] [&amp;_.notes]:[word-break:break-word] [&amp;.highlighted&gt;.name]:bg-transparent [&amp;.moving&gt;.name]:bg-transparent [&amp;&gt;.notes]:!pl-0 [&amp;&gt;.notes]:!ml-2xl [&amp;&gt;.notes]:!mr-2xl [&amp;&gt;.notes]:!mb-m [&amp;&gt;.notes]:!mt-s [&amp;&gt;.notes]:!pt-0 [&amp;&gt;.name&gt;.itemMenu]:left-auto [&amp;&gt;.name&gt;.itemMenu]:-right-[28px]",
+					"font-custom project collapsed selected boardColumn group/column !ml-0 pt-0 pl-[var(--board-unread-pl)] mobile:!py-0 first:pl-3xl relative flex flex-col w-[320px] grow-0 shrink-0 overflow-x-hidden bg-primary border-r border-solid border-r-secondary [scrollbar-width:thin] [&amp;_.name]:[word-break:break-word] [&amp;_.notes]:[word-break:break-word] [&amp;.highlighted&gt;.name]:bg-transparent [&amp;.moving&gt;.name]:bg-transparent [&amp;&gt;.notes]:!pl-0 [&amp;&gt;.notes]:!ml-2xl [&amp;&gt;.notes]:!mr-2xl [&amp;&gt;.notes]:!mb-m [&amp;&gt;.notes]:!mt-s [&amp;&gt;.notes]:!pt-0 [&amp;&gt;.name&gt;.itemMenu]:left-auto [&amp;&gt;.name&gt;.itemMenu]:-right-[28px]",
+					"font-custom project task selected boardColumn group/column !ml-0 pt-0 pl-[var(--board-unread-pl)] mobile:!py-0 first:pl-3xl relative flex flex-col w-[320px] grow-0 shrink-0 overflow-x-hidden bg-primary border-r border-solid border-r-secondary [scrollbar-width:thin] [&amp;_.name]:[word-break:break-word] [&amp;_.notes]:[word-break:break-word] [&amp;.highlighted&gt;.name]:bg-transparent [&amp;.moving&gt;.name]:bg-transparent [&amp;&gt;.notes]:!pl-0 [&amp;&gt;.notes]:!ml-2xl [&amp;&gt;.notes]:!mr-2xl [&amp;&gt;.notes]:!mb-m [&amp;&gt;.notes]:!mt-s [&amp;&gt;.notes]:!pt-0 [&amp;&gt;.name&gt;.itemMenu]:left-auto [&amp;&gt;.name&gt;.itemMenu]:-right-[28px]",
 				],
 				cards: [
-					"font-custom project task boardCard group/card [--wf-content-padding-top:0] relative z-0 !ml-m !mr-2xl mb-ml p-s mobile:!py-m mobile:!ml-2xl desktop:!py-xs !ml-m !mr-2xl mb-ml p-s mobile:!py-m mobile:!ml-2xl desktop:!py-xs bg-[color-mix(in_srgb,_var(--wf-background-secondary)_50%,_var(--wf-background-primary)_80%)] rounded [&amp;.divider]:!border-transparent [&amp;.divider]:!bg-transparent [&amp;_.addSiblingButton]:hidden [&amp;&gt;.notes]:!ml-0 [&amp;&gt;.notes]:!pl-m ",
-					"font-custom project collapsed boardCard group/card [--wf-content-padding-top:0] relative z-0 !ml-m !mr-2xl mb-ml p-s mobile:!py-m mobile:!ml-2xl desktop:!py-xs !ml-m !mr-2xl mb-ml p-s mobile:!py-m mobile:!ml-2xl desktop:!py-xs bg-[color-mix(in_srgb,_var(--wf-background-secondary)_50%,_var(--wf-background-primary)_80%)] rounded [&amp;.divider]:!border-transparent [&amp;.divider]:!bg-transparent [&amp;_.addSiblingButton]:hidden [&amp;&gt;.notes]:!ml-0 [&amp;&gt;.notes]:!pl-m ",
+					"font-custom project task boardCard group/card [--wf-content-padding-top:0] relative z-0 !ml-m !mr-2xl mb-ml p-s mobile:!py-m mobile:!ml-2xl desktop:!py-xs !ml-m !mr-2xl mb-ml p-s mobile:!py-m mobile:!ml-2xl desktop:!py-xs bg-[color-mix(in_srgb,_var(--wf-background-secondary)_50%,_var(--wf-background-primary)_80%)] rounded [&amp;.divider]:!border-transparent [&amp;.divider]:!bg-transparent [&amp;_.addSiblingButton]:hidden [&amp;&gt;.notes]:!ml-0 [&amp;&gt;.notes]:!pl-m [&amp;&gt;.name&gt;.itemMenu]:-right-[36px] [&amp;&gt;.name&gt;.itemMenu]:left-auto [&amp;&gt;.name&gt;.itemMenu]:z-[1] [&amp;&gt;.name&gt;.itemMenu]:!pt-0",
+					"font-custom project open boardCard group/card [--wf-content-padding-top:0] relative z-0 !ml-m !mr-2xl mb-ml p-s mobile:!py-m mobile:!ml-2xl desktop:!py-xs !ml-m !mr-2xl mb-ml p-s mobile:!py-m mobile:!ml-2xl desktop:!py-xs bg-[color-mix(in_srgb,_var(--wf-background-secondary)_50%,_var(--wf-background-primary)_80%)] rounded [&amp;.divider]:!border-transparent [&amp;.divider]:!bg-transparent [&amp;_.addSiblingButton]:hidden [&amp;&gt;.notes]:!ml-0 [&amp;&gt;.notes]:!pl-m [&amp;&gt;.name&gt;.itemMenu]:-right-[36px] [&amp;&gt;.name&gt;.itemMenu]:left-auto [&amp;&gt;.name&gt;.itemMenu]:z-[1] [&amp;&gt;.name&gt;.itemMenu]:!pt-0",
+				],
+				// Measured live 2026-11-29 (dumps/board-arrows-upstream-2026-11-29.json), upstream's double space kept.
+				cardChildren: [
+					"font-custom project task font-custom  [&amp;&gt;.name&gt;.itemMenu]:-right-[36px] [&amp;&gt;.name&gt;.itemMenu]:left-auto [&amp;&gt;.name&gt;.itemMenu]:z-[1]",
 				],
 				columnChildren: [
 					"children relative ml-[10px] pl-[25px] border-l-[length:var(--wf-border-width-s)] border-solid border-l-secondary [.addedToSelection_&amp;]:border-l-transparent [.item--zooming-in-progress_&amp;]:border-l-transparent vertical-scrollable-container pl-0 !ml-0 [&amp;.children]:border-l-0 overflow-y-scroll overflow-x-hidden pt-m ",
@@ -386,6 +392,7 @@ describe("zoomed board renderer", () =>
 				arrows: [
 					"expand absolute top-0 w-[20px] h-[var(--line-height)] pt-[var(--wf-content-padding-top)] flex items-center justify-center cursor-pointer print:hidden [body.moving_&amp;]:hidden left-[calc(var(--name-left-overhang)_-_22px)] hover:text-icon-secondary !transition-opacity !duration-200 !opacity-0 !left-[10px] group-hover/column:!opacity-100",
 					"expand absolute top-0 w-[20px] h-[var(--line-height)] pt-[var(--wf-content-padding-top)] flex items-center justify-center cursor-pointer print:hidden [body.moving_&amp;]:hidden left-[calc(var(--name-left-overhang)_-_22px)] hover:text-icon-secondary [.task_&amp;]:hidden transition-opacity duration-200 !left-m !pt-0 opacity-0 group-hover/card:opacity-100",
+					"expand absolute top-0 w-[20px] h-[var(--line-height)] pt-[var(--wf-content-padding-top)] flex items-center justify-center cursor-pointer print:hidden [body.moving_&amp;]:hidden left-[calc(var(--name-left-overhang)_-_22px)] hover:text-icon-secondary",
 				],
 			},
 		);
@@ -574,7 +581,9 @@ describe("inline board renderer", () =>
 			},
 		).toStrictEqual(
 			{
-				innerClasses: ["font-custom project open"],
+				innerClasses: [
+					"font-custom project open font-custom  [&amp;&gt;.name&gt;.itemMenu]:-right-[36px] [&amp;&gt;.name&gt;.itemMenu]:left-auto [&amp;&gt;.name&gt;.itemMenu]:z-[1]",
+				],
 				boardColumns: 1,
 				strips: 0,
 			},

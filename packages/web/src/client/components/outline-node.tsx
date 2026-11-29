@@ -59,7 +59,7 @@ import {BoardZoomedContext} from "./board-context.js";
 import type {BoardRowRole} from "./board-context.js";
 import
 {
-	BOARD_CARD_CHILDREN_CLASS,
+	BOARD_CARD_CHILD_CLASS,
 	BOARD_CARD_CLASS,
 	BOARD_CARD_EXPAND_CLASS,
 	BOARD_CARD_NAME_CLASS,
@@ -576,6 +576,7 @@ function rowProjectClassName(
 	boardRenders = false,
 	dashboardCard = false,
 	dashboardRenders = false,
+	boardCardChild = false,
 	searchProjectClasses: readonly string[] = [],
 ): string
 {
@@ -624,7 +625,9 @@ function rowProjectClassName(
 						? [boardColumnClass(boardZoomed)]
 						: boardRole === "card"
 							? [BOARD_CARD_CLASS]
-							: []
+							: boardCardChild
+								? [BOARD_CARD_CHILD_CLASS]
+								: []
 					: [
 							tableCellClass(
 								{
@@ -691,10 +694,13 @@ export const OutlineRow = memo(function OutlineRow({
 	columnMode,
 	tableCell,
 	dashboardCard = false,
+	boardCardChild = false,
 }: {
 	node: NodeResponse;
 	/** The row is a direct child of a dashboard: a card. */
 	dashboardCard?: boolean;
+	/** The row is nested directly in a board card. */
+	boardCardChild?: boolean;
 	/** The row's list number when it is a numbered row. */
 	number?: number;
 	depth?: number;
@@ -849,6 +855,7 @@ export const OutlineRow = memo(function OutlineRow({
 				boardRenders,
 				dashboardCard,
 				dashboardRenders,
+				boardCardChild,
 				rowSearchClasses.project,
 			)}
 			onTransitionEnd={handleTransitionEnd}
@@ -914,7 +921,7 @@ export const OutlineRow = memo(function OutlineRow({
 				) : isExpanded || childrenSlide === "up" ? (
 					<MirrorInstanceContext.Provider value={nestedInstance}>
 						<OutlineChildren
-							className={boardRole === "card" ? BOARD_CARD_CHILDREN_CLASS : undefined}
+							boardCard={boardRole === "card"}
 							containerRef={setChildrenEl}
 							depth={depth + 1}
 							owner={node}

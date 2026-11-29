@@ -1,4 +1,7 @@
-/** Upstream's board class strings, copied from the live DOM (`board-layout-2026-10-23-live.txt`), trailing spaces included. */
+/**
+ * Upstream's board class strings, copied from the live DOM (`board-layout-2026-10-23-live.txt`), trailing spaces
+ * included; the `.itemMenu` tokens come from `board-arrows-upstream-2026-11-29.json`.
+ */
 
 /** Appended to the zoomed board's root `.project` (`...selected root board`). */
 export const BOARD_ROOT_ZOOMED_SUFFIX = " flex flex-col h-full ";
@@ -26,7 +29,7 @@ export function boardColumnClass(zoomed: boolean): string
 		zoomed ? "first:pl-3xl" : "",
 		"relative flex flex-col w-[320px] grow-0 shrink-0 overflow-x-hidden bg-primary",
 		zoomed ? COLUMN_BORDERS_ZOOMED : COLUMN_BORDERS_INLINE,
-		"[scrollbar-width:thin] [&_.name]:[word-break:break-word] [&_.notes]:[word-break:break-word] [&.highlighted>.name]:bg-transparent [&.moving>.name]:bg-transparent [&>.notes]:!pl-0 [&>.notes]:!ml-2xl [&>.notes]:!mr-2xl [&>.notes]:!mb-m [&>.notes]:!mt-s [&>.notes]:!pt-0 ",
+		"[scrollbar-width:thin] [&_.name]:[word-break:break-word] [&_.notes]:[word-break:break-word] [&.highlighted>.name]:bg-transparent [&.moving>.name]:bg-transparent [&>.notes]:!pl-0 [&>.notes]:!ml-2xl [&>.notes]:!mr-2xl [&>.notes]:!mb-m [&>.notes]:!mt-s [&>.notes]:!pt-0 [&>.name>.itemMenu]:left-auto [&>.name>.itemMenu]:-right-[28px]",
 	]
 		.filter((part) => part !== "")
 		.join(" ");
@@ -35,7 +38,11 @@ export function boardColumnClass(zoomed: boolean): string
 const CARD_BOX = "!ml-m !mr-2xl mb-ml p-s mobile:!py-m mobile:!ml-2xl desktop:!py-xs";
 
 /** The `.project` classes a card adds (upstream repeats the box run twice). */
-export const BOARD_CARD_CLASS = `boardCard group/card [--wf-content-padding-top:0] relative z-0 ${CARD_BOX} ${CARD_BOX} bg-[color-mix(in_srgb,_var(--wf-background-secondary)_50%,_var(--wf-background-primary)_80%)] rounded [&.divider]:!border-transparent [&.divider]:!bg-transparent [&_.addSiblingButton]:hidden [&>.notes]:!ml-0 [&>.notes]:!pl-m `;
+export const BOARD_CARD_CLASS = `boardCard group/card [--wf-content-padding-top:0] relative z-0 ${CARD_BOX} ${CARD_BOX} bg-[color-mix(in_srgb,_var(--wf-background-secondary)_50%,_var(--wf-background-primary)_80%)] rounded [&.divider]:!border-transparent [&.divider]:!bg-transparent [&_.addSiblingButton]:hidden [&>.notes]:!ml-0 [&>.notes]:!pl-m [&>.name>.itemMenu]:-right-[36px] [&>.name>.itemMenu]:left-auto [&>.name>.itemMenu]:z-[1] [&>.name>.itemMenu]:!pt-0`;
+
+/** The `.project` classes a row nested in a card adds (measured live 2026-11-29, upstream's double space kept). */
+export const BOARD_CARD_CHILD_CLASS =
+	"font-custom  [&>.name>.itemMenu]:-right-[36px] [&>.name>.itemMenu]:left-auto [&>.name>.itemMenu]:z-[1]";
 
 /** A column title's classes after `name name--main`. */
 export function boardColumnNameClass(zoomed: boolean): string

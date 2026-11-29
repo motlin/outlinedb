@@ -1598,6 +1598,32 @@ body.moving .expand
 	display: none;
 }
 
+/* Upstream's board columns, cards and card rows: `.itemMenu` placement classes newer than the cloned layer. */
+.\[\&\>\.name\>\.itemMenu\]\:left-auto > .name > .itemMenu
+{
+	left: auto;
+}
+
+.\[\&\>\.name\>\.itemMenu\]\:-right-\[28px\] > .name > .itemMenu
+{
+	right: -28px;
+}
+
+.\[\&\>\.name\>\.itemMenu\]\:-right-\[36px\] > .name > .itemMenu
+{
+	right: -36px;
+}
+
+.\[\&\>\.name\>\.itemMenu\]\:z-\[1\] > .name > .itemMenu
+{
+	z-index: 1;
+}
+
+.\[\&\>\.name\>\.itemMenu\]\:\!pt-0 > .name > .itemMenu
+{
+	padding-top: 0 !important;
+}
+
 /* Upstream's Backlinks section: the references root's label and bullet are tertiary gray. */
 .references > .name > .content
 {

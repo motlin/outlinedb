@@ -57,7 +57,7 @@ import {editableText} from "./editable-text.js";
 import {resolveLayoutMode} from "./layout-mode.js";
 import {NodeItemMenu, OutlineRow} from "./outline-node.js";
 import {BoardChildren} from "./board-view.js";
-import {BOARD_ROOT_ZOOMED_SUFFIX} from "./board-classes.js";
+import {BOARD_CARD_CHILDREN_CLASS, BOARD_ROOT_ZOOMED_SUFFIX} from "./board-classes.js";
 import {isBoard} from "../board.js";
 import {TableChildren} from "./table-view.js";
 import {TABLE_ROOT_ZOOMED_SUFFIX, TABLE_TITLE_CLASS} from "./table-classes.js";
@@ -924,11 +924,11 @@ export function OutlineChildren({
 	found = null,
 	containerRef,
 	addChild,
-	className,
+	boardCard = false,
 }: {
 	parentId: string | null;
-	/** Replaces the nested `.children` class (a board card's nested rows). */
-	className?: string;
+	/** The owner is a board card: its `.children` and rows take the card's classes. */
+	boardCard?: boolean;
 	/** The root's add-child wrapper: inside `.children` after the rows, or alone when no `.children` renders. */
 	addChild?: ReactNode;
 	/** The `.children` element, for the expand/collapse slide. */
@@ -989,7 +989,10 @@ export function OutlineChildren({
 	)
 	{
 		return dashboard && visibleNodes !== undefined && total === 0 ? (
-			<div ref={containerRef} className={isRoot ? ROOT_CHILDREN_CLASS : (className ?? NESTED_CHILDREN_CLASS)}>
+			<div
+				ref={containerRef}
+				className={isRoot ? ROOT_CHILDREN_CLASS : boardCard ? BOARD_CARD_CHILDREN_CLASS : NESTED_CHILDREN_CLASS}
+			>
 				<DashboardBottomButton parentId={parentId} />
 			</div>
 		) : isRoot ? (
@@ -1004,10 +1007,14 @@ export function OutlineChildren({
 
 	const numbers = childNumbers(nodes ?? [], visibleNodes, search !== null, showCompleted, animatingCompletionIds);
 	const tree = (
-		<div ref={containerRef} className={isRoot ? ROOT_CHILDREN_CLASS : (className ?? NESTED_CHILDREN_CLASS)}>
+		<div
+			ref={containerRef}
+			className={isRoot ? ROOT_CHILDREN_CLASS : boardCard ? BOARD_CARD_CHILDREN_CLASS : NESTED_CHILDREN_CLASS}
+		>
 			{visibleNodes.slice(0, limit).map((node) => (
 				<OutlineRow
 					key={node.id}
+					boardCardChild={boardCard}
 					dashboardCard={dashboard}
 					depth={depth}
 					node={node}
