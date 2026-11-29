@@ -118,6 +118,16 @@ describe("mobile css", () =>
 						styles,
 						".is-mobile .header1:not(.root) > .name, .is-mobile .header2:not(.root) > .name, .is-mobile .header3:not(.root) > .name",
 					),
+					headerRowParts: cssBlock(
+						styles,
+						["header1", "header2", "header3"]
+							.flatMap((header) =>
+								["expand", "menu", "prefix", "bullet", "content"].map(
+									(part) => `.is-mobile .${header}:not(.root) > .name > .${part}`,
+								),
+							)
+							.join(", "),
+					),
 				},
 			).toStrictEqual(
 				{
@@ -137,6 +147,10 @@ describe("mobile css", () =>
 					{
 						"margin-top": "var(--wf-space-s)",
 						"margin-bottom": "var(--wf-space-s)",
+					},
+					headerRowParts:
+					{
+						"padding-top": "2px",
 					},
 				},
 			);

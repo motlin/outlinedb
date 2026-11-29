@@ -4799,6 +4799,25 @@ body.is-mobile
 	margin-bottom: var(--wf-space-s);
 }
 
+.is-mobile .header1:not(.root) > .name > .expand,
+.is-mobile .header1:not(.root) > .name > .menu,
+.is-mobile .header1:not(.root) > .name > .prefix,
+.is-mobile .header1:not(.root) > .name > .bullet,
+.is-mobile .header1:not(.root) > .name > .content,
+.is-mobile .header2:not(.root) > .name > .expand,
+.is-mobile .header2:not(.root) > .name > .menu,
+.is-mobile .header2:not(.root) > .name > .prefix,
+.is-mobile .header2:not(.root) > .name > .bullet,
+.is-mobile .header2:not(.root) > .name > .content,
+.is-mobile .header3:not(.root) > .name > .expand,
+.is-mobile .header3:not(.root) > .name > .menu,
+.is-mobile .header3:not(.root) > .name > .prefix,
+.is-mobile .header3:not(.root) > .name > .bullet,
+.is-mobile .header3:not(.root) > .name > .content
+{
+	padding-top: 2px;
+}
+
 .is-mobile .header1:not(.root) > .name > .bullet:not(.keep-bullet),
 .is-mobile .header2:not(.root) > .name > .bullet:not(.keep-bullet),
 .is-mobile .header3:not(.root) > .name > .bullet:not(.keep-bullet)
