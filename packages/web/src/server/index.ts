@@ -9,7 +9,6 @@ import {ladderSocketHandlers} from "./ladder-socket.js";
 import {accountVersion, expansionVersion, readAccountRows, readExpansion} from "@outlinedb/shared/cache";
 import {TreeEventBus, accountChangePublisher, expansionChangePublisher, withTreeChangePublish} from "./node-events.js";
 import {nodeEventsSocketHandlers} from "./node-events-socket.js";
-import {createDecisionsApp} from "./routes/decisions.js";
 import {resolvePort} from "./port.js";
 import {warmTreeSnapshot} from "./tree-snapshot.js";
 import {nodeSignalSocket, startUpstreamSignal, upstreamLane} from "./upstream-signal.js";
@@ -62,7 +61,6 @@ const httpApp = createHttpApp(
 		corsOrigin: "http://localhost:5173",
 	},
 );
-httpApp.route("/", createDecisionsApp(serverContext));
 
 /** The served app: sockets first, so `/api/v1/nodes/events` is not taken by the HTTP routes' `GET /api/v1/nodes/:id`. */
 const app = new Hono();

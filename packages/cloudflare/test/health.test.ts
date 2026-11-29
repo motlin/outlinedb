@@ -18,7 +18,7 @@ describe("worker /health", () =>
 
 	it("answers an unrouted API path with 404 from the Worker, not from the Durable Object", async () =>
 	{
-		const response = await harness.mf.dispatchFetch("http://localhost/api/v1/decisions/meetings");
+		const response = await harness.mf.dispatchFetch("http://localhost/api/v1/decisions/x");
 		expect(
 			{
 				status: response.status,

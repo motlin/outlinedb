@@ -5,7 +5,6 @@ import {buildServerContext} from "./context.js";
 import type {ServerContext} from "./context.js";
 import {getDatabase} from "./db.js";
 import {SqliteVecIndex} from "./embedding-index.js";
-import {decisionPhotosDirectory, decisionsDirectory, fileDecisionStore} from "./decision-files.js";
 import {LadderEventBus} from "./ladder-events.js";
 
 /** Process-wide bus; the Node server has one ladder. */
@@ -25,7 +24,6 @@ export function createServerContext(): ServerContext
 			db,
 			config,
 			ladderEvents,
-			decisions: fileDecisionStore(decisionsDirectory(process.env), decisionPhotosDirectory(process.env)),
 			// A standalone host has no workflowy.com behind it: a saved session must not sync or push into its outline.
 			internalAuth: config.mode === "mirror" ? readInternalAuth() : undefined,
 			embeddingIndex: (model) => new SqliteVecIndex(db, model),

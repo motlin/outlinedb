@@ -21,7 +21,6 @@ const UPSTREAM_REFERENCES = [
 const ALLOWED = [
 	// The signup wizard step and the Settings section that connect an account to upstream, named as upstream is.
 	'src/client/auth/auth-pages.tsx: <AuthCard title="Bring your Workflowy outline?">',
-	'src/client/components/decisions-view.tsx: data-icon="workflowy"',
 	'src/client/components/main-menu-model.ts: "workflowy.help",',
 	'src/client/components/main-menu-model.ts: "workflowy.community",',
 	'src/client/components/main-menu-model.ts: "workflowy.blog",',

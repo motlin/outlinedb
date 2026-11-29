@@ -57,8 +57,6 @@ const ALLOWED_FILES: readonly (readonly [RegExp, string])[] = [
 	[/^packages\/cloudflare\/test\/auth\.test\.ts$/u, "asserts the verification email never says workflowy"],
 	[/^packages\/web\/test\/changelog\.test\.ts$/u, "asserts the changelog has no workflowy.com links"],
 	[/^packages\/web\/test\/show\.test\.ts$/u, "asserts the old workflowy-show-completed key is ignored"],
-	[/^packages\/web\/src\/client\/components\/decisions-view\.tsx$/u, "the workflowy.com link icon"],
-	[/^packages\/web\/test\/decisions-view\.test\.tsx$/u, "the workflowy.com link icon"],
 	[/^packages\/shared\/test\/account\.test\.ts$/u, "upstream survey key from workflowy.com account data"],
 	[/^packages\/shared\/test\/internal\.test\.ts$/u, "upstream workflowy_dev feature flag field"],
 	[/^packages\/web\/vite\.config\.ts$/u, "Craig's tailnet hostname for the local app, not ours to rename here"],

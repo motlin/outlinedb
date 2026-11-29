@@ -1,9 +1,10 @@
 import {drizzle} from "drizzle-orm/better-sqlite3";
-import {describe, expect, it} from "vite-plus/test";
+import {describe, expect, expectTypeOf, it} from "vite-plus/test";
 import * as schema from "@outlinedb/shared/db";
 import * as serverApp from "../src/server/app.js";
 import type {ServerConfig} from "../src/server/config.js";
 import {buildServerContext} from "../src/server/context.js";
+import type {ServerContext, ServerContextDeps} from "../src/server/context.js";
 import {LadderEventBus} from "../src/server/ladder-events.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
 
@@ -99,5 +100,11 @@ describe("buildServerContext", () =>
 				adapter: undefined,
 			},
 		);
+	});
+
+	it("has no decision-page store: decision pages live in the GTD repo's temporary server", () =>
+	{
+		expectTypeOf<"decisions" extends keyof ServerContext ? true : false>().toEqualTypeOf<false>();
+		expectTypeOf<"decisions" extends keyof ServerContextDeps ? true : false>().toEqualTypeOf<false>();
 	});
 });

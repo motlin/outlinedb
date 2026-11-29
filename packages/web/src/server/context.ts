@@ -5,7 +5,6 @@ import {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import type {AppDatabase} from "@outlinedb/shared/db";
 import type {BlobStore} from "./blob-store.js";
 import type {ServerConfig, ServerMode} from "./config.js";
-import type {DecisionStore} from "./decisions.js";
 import type {EmbeddingIndex} from "./embedding-index.js";
 import type {LadderEventBus} from "./ladder-events.js";
 
@@ -25,8 +24,6 @@ export interface ServerContext
 	config: ServerConfig;
 	/** Where ladder writes are announced; the ladder socket subscribes to the same instance. */
 	ladderEvents: LadderEventBus;
-	/** Where decision pages are staged and answered, or undefined when the host has no such files. */
-	decisions?: DecisionStore;
 	/** Where node writes go; see {@link ServerConfig.mode}. Never inferred from a missing API key. */
 	mode: ServerMode;
 	/** The Workflowy API key, or undefined when write operations are unavailable. */
@@ -81,8 +78,6 @@ export interface ServerContextDeps
 	db: ServerDatabase;
 	config: ServerConfig;
 	ladderEvents: LadderEventBus;
-	/** Undefined when the host keeps no decision-page files. */
-	decisions?: DecisionStore;
 	/** Undefined when the host has no internal-API credentials. */
 	internalAuth?: InternalAuth;
 	/** Undefined when the host has no vector store; related notes then answer an empty list. */
@@ -94,7 +89,7 @@ export interface ServerContextDeps
 /** Assemble a {@link ServerContext} from host-supplied dependencies, with no process or filesystem access. */
 export function buildServerContext(deps: ServerContextDeps): ServerContext
 {
-	const {db, config, ladderEvents, decisions, internalAuth, embeddingIndex, blobs} = deps;
+	const {db, config, ladderEvents, internalAuth, embeddingIndex, blobs} = deps;
 	const cacheService = new CacheService(db);
 	const apiKey = config.apiKey;
 	let adapter: WorkflowyInternalAdapter | undefined;
@@ -103,7 +98,6 @@ export function buildServerContext(deps: ServerContextDeps): ServerContext
 		cacheService,
 		config,
 		ladderEvents,
-		decisions,
 		mode: config.mode,
 		apiKey,
 		internalAuth,

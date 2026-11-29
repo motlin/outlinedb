@@ -101,20 +101,11 @@ function handTypedResponses(): string[]
 	return [...found].sort();
 }
 
-/**
- * Reads exempt from schema inference: only the decisions page, which leaves this repo with the rest of GTD. Never add
- * one; infer the type from the op's output schema in `node-types.ts` instead.
- */
-const EXEMPT_READS = [
-	// The decisions page is GTD and moves to its own repo with its backend; it gets no op here.
-	"decision-fetch.ts: readJson<{ error: string; }>",
-];
-
 describe("client modules read op responses as schema-inferred types", () =>
 {
-	it("declares, copies or inlines no response type beyond the exempt decisions reads", () =>
+	it("declares, copies or inlines no response type: each is inferred from its op's output schema in node-types.ts", () =>
 	{
-		expect(handTypedResponses()).toStrictEqual(EXEMPT_READS);
+		expect(handTypedResponses()).toStrictEqual([]);
 	});
 
 	it("finds a locally declared type inside a readJson type argument", () =>
