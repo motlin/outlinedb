@@ -34,7 +34,7 @@ import
 	resizedDivider,
 	resolveWidths,
 } from "../pane-widths.js";
-import type {PaneWidth} from "../pane-widths.js";
+import type {DividerResize, PaneWidth} from "../pane-widths.js";
 import {caretTextOffset, editorElement, selectionTextRange} from "../caret-dom.js";
 import type {CommandContext} from "../keys/dispatch.js";
 import type {PaneFocusRequest} from "../pane-focus.js";
@@ -554,8 +554,8 @@ interface OutlineState
 	paneWidths: Record<string, PaneWidth>;
 	/** Upstream's `ch2.state.workspaceWidth`: the pane scroll container's measured width; null before it is measured. */
 	workspaceWidth: number | null;
-	/** Upstream's `ch2.state.resize`: whether a divider drag is under way (widths are not resolved or persisted). */
-	paneResizing: boolean;
+	/** Upstream's `ch2.state.resize`: the divider drag under way, if any (widths are not resolved or persisted). */
+	paneResize: DividerResize | null;
 	/**
 	 * Upstream's `focus.request`: the latest request to put the caret on a pane's title after it opened, closed, moved or
 	 * navigated. `seq` makes a repeat of the same request a new one; `usePaneFocusRequests` acts on it.
@@ -779,11 +779,11 @@ interface OutlineActions
 	/** Set every pane's width and manual flag in workspace order, main first; ignored unless it names every pane. */
 	setWorkspacePaneWidths: (panes: readonly PaneWidth[]) => void;
 	/**
-	 * Upstream's workspace-width reaction: remember the measured width, and resolve the pane widths against it, refitting
-	 * every pane when they filled the previous width. Does nothing to the panes while a divider drag is under way.
+	 * Upstream's workspace-width reaction: remember the measured width and, for a non-null one, cancel any divider drag
+	 * under way, then resolve the pane widths against it, refitting every pane when they filled the previous width.
 	 */
 	setWorkspaceWidth: (width: number | null) => void;
-	setPaneResizing: (resizing: boolean) => void;
+	setPaneResize: (resize: DividerResize | null) => void;
 	/**
 	 * Upstream's keyboard divider resize: move the divider on the right of pane `index` by `delta` pixels, refit its
 	 * neighbours and commit, marking the pane resized by hand.
@@ -984,7 +984,7 @@ function resolvedPaneWidths(
 	{
 		return {};
 	}
-	if (state.paneResizing)
+	if (state.paneResize !== null)
 	{
 		return previous;
 	}
@@ -1437,7 +1437,7 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 	activePaneId: MAIN_PANE_ID,
 	paneWidths: {},
 	workspaceWidth: null,
-	paneResizing: false,
+	paneResize: null,
 	paneFocusRequest: null,
 	exportDialogOpen: false,
 	exportContext: null,
@@ -2758,14 +2758,29 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 
 	setWorkspaceWidth: (width) =>
 	{
-		const state = get();
-		const previous = state.workspaceWidth;
+		const previous = get().workspaceWidth;
 		set(
 			{
 				workspaceWidth: width,
 			},
 		);
-		if (width === null || state.panes.length === 0 || state.paneResizing)
+		if (width === null)
+		{
+			return;
+		}
+		const {paneResize} = get();
+		if (paneResize !== null)
+		{
+			const ids = workspacePaneIds(get());
+			set(
+				{
+					paneResize: null,
+					paneWidths: widthsById(ids, finishedDivider(workspacePaneWidths(get()), paneResize, false)),
+				},
+			);
+		}
+		const state = get();
+		if (state.panes.length === 0)
 		{
 			return;
 		}
@@ -2781,11 +2796,11 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 		);
 	},
 
-	setPaneResizing: (resizing) =>
+	setPaneResize: (resize) =>
 	{
 		set(
 			{
-				paneResizing: resizing,
+				paneResize: resize,
 			},
 		);
 	},

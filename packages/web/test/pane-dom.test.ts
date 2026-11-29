@@ -3,6 +3,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {paneFocusTarget, requestPaneFocus} from "../src/client/pane-focus.js";
 import {bindPaneSeparator, handleSeparatorKey} from "../src/client/pane-resize.js";
 import {lockDocumentForPanes} from "../src/client/pane-document-lock.js";
+import type {DividerResize} from "../src/client/pane-widths.js";
 import {act, createElement} from "react";
 import {createRoot} from "react-dom/client";
 import type {Root} from "react-dom/client";
@@ -278,6 +279,7 @@ describe("pane resize", () =>
 			widths: [...initial],
 			manual: initial.map(() => false),
 			resizing: [] as boolean[],
+			resize: null as DividerResize | null,
 			resizeEvents: 0,
 		};
 		separator.setPointerCapture = () =>
@@ -308,10 +310,12 @@ describe("pane resize", () =>
 					state.widths = panes.map((pane) => pane.width);
 					state.manual = panes.map((pane) => pane.manual);
 				},
-				setResizing: (resizing) =>
+				setResize: (resize) =>
 				{
-					state.resizing.push(resizing);
+					state.resize = resize;
+					state.resizing.push(resize !== null);
 				},
+				getResize: () => state.resize,
 			},
 		);
 		return {
@@ -330,6 +334,64 @@ describe("pane resize", () =>
 
 	describe("bindPaneSeparator", () =>
 	{
+		it("stops resizing once the workspace cancels the drag, and neither commits nor clears it on pointerup", () =>
+		{
+			const {separator, state, stop} = setup([500, 916]);
+			separator.dispatchEvent(
+				pointerEvent(
+					"pointerdown",
+					{
+						clientX: 500,
+					},
+				),
+			);
+			document.dispatchEvent(
+				pointerEvent(
+					"pointermove",
+					{
+						clientX: 600,
+					},
+				),
+			);
+			const dragged = [...state.widths];
+			state.resize = null;
+			state.widths = [500, 916];
+			document.dispatchEvent(
+				pointerEvent(
+					"pointermove",
+					{
+						clientX: 650,
+					},
+				),
+			);
+			document.dispatchEvent(
+				pointerEvent(
+					"pointerup",
+					{
+						clientX: 700,
+					},
+				),
+			);
+			stop();
+			expect(
+				{
+					dragged,
+					widths: state.widths,
+					manual: state.manual,
+					resizing: state.resizing,
+					resizeEvents: state.resizeEvents,
+				},
+			).toStrictEqual(
+				{
+					dragged: [600, 816],
+					widths: [500, 916],
+					manual: [false, false],
+					resizing: [true],
+					resizeEvents: 0,
+				},
+			);
+		});
+
 		it("drags the divider, shrinking the right neighbour while the row fits, then Escape restores the start widths and blurs the separator", () =>
 		{
 			const {separator, state, stop} = setup([500, 916]);

@@ -2578,18 +2578,75 @@ describe("pane store", () =>
 			);
 		});
 
-		it("does not touch widths while a divider drag is under way", async () =>
+		it("resolves panes opened against the window fallback on the first measurement, without refitting them", async () =>
 		{
 			const store = await loadStore();
 			const a = store.getState().openPane("alice");
-			store.getState().setWorkspaceWidth(1200);
-			store.getState().setPaneWidths([500, 700]);
-			store.getState().setPaneResizing(true);
-			store.getState().setWorkspaceWidth(1800);
-			expect(store.getState().paneWidths).toStrictEqual(
+			const opened = store.getState().paneWidths;
+			store.getState().setWorkspaceWidth(1256);
+			const narrower = store.getState().paneWidths;
+			store.getState().setWorkspaceWidth(null);
+			store.getState().setWorkspaceWidth(1300);
+			expect(
 				{
-					main: auto(500),
-					[a]: auto(700),
+					opened,
+					narrower,
+					wider: store.getState().paneWidths,
+				},
+			).toStrictEqual(
+				{
+					opened:
+					{
+						main: auto(632),
+						[a]: auto(632),
+					},
+					narrower:
+					{
+						main: auto(632),
+						[a]: auto(632),
+					},
+					wider:
+					{
+						main: auto(650),
+						[a]: auto(650),
+					},
+				},
+			);
+		});
+
+		it("cancels a divider drag under way, then resolves against the measured width", async () =>
+		{
+			const store = await loadStore();
+			const a = store.getState().openPane("alice");
+			const start = [auto(632), auto(632)];
+			const resize = beginDividerResize(start, 0, 1264);
+			if (resize === null)
+			{
+				throw new Error("expected a divider resize");
+			}
+			store.getState().setPaneResize(resize);
+			store.getState().setWorkspacePaneWidths(resizedDivider(start, resize, 100));
+			const dragged = store.getState().paneWidths;
+			store.getState().setWorkspaceWidth(1300);
+			expect(
+				{
+					dragged,
+					widths: store.getState().paneWidths,
+					resize: store.getState().paneResize,
+				},
+			).toStrictEqual(
+				{
+					dragged:
+					{
+						main: auto(732),
+						[a]: auto(532),
+					},
+					widths:
+					{
+						main: auto(650),
+						[a]: auto(650),
+					},
+					resize: null,
 				},
 			);
 		});

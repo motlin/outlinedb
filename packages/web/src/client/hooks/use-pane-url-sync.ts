@@ -202,12 +202,12 @@ export function usePaneUrlSync(resolveId: (locationId: string) => Promise<string
 		return useOutlineStore.subscribe((state, previous) =>
 		{
 			if (
-				state.paneResizing ||
+				state.paneResize !== null ||
 				(state.panes === previous.panes &&
 					state.paneWidths === previous.paneWidths &&
 					state.mainPaneUrlId === previous.mainPaneUrlId &&
 					state.activePaneId === previous.activePaneId &&
-					state.paneResizing === previous.paneResizing)
+					state.paneResize === previous.paneResize)
 			)
 			{
 				return;

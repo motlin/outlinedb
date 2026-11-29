@@ -150,7 +150,7 @@ function ReorderOverlay({view}: {view: ReorderView})
 export function PaneWorkspace({children}: {children: ReactNode})
 {
 	const panesOpen = useOutlineStore((state) => state.panes.length > 0);
-	const resizing = useOutlineStore((state) => state.paneResizing);
+	const resizing = useOutlineStore((state) => state.paneResize !== null);
 	const workspaceWidth = useOutlineStore((state) => state.workspaceWidth);
 	const leftBarOffset = useOutlineStore((state) => state.leftBarOffset);
 	const setWorkspaceWidth = useOutlineStore((state) => state.setWorkspaceWidth);
@@ -159,8 +159,9 @@ export function PaneWorkspace({children}: {children: ReactNode})
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const [reorder, setReorder] = useState<ReorderView | null>(null);
 	useLayoutEffect(() => (panesOpen ? lockDocumentForPanes() : undefined), [panesOpen]);
-	// Upstream measures the scroll container into `workspaceWidth`; the store rescales the panes when it changes.
-	useEffect(() =>
+	// Upstream's workspace layout effect measures the scroll container into `workspaceWidth` synchronously at mount,
+	// before paint, then keeps it current with a ResizeObserver; the store re-resolves the panes on each measurement.
+	useLayoutEffect(() =>
 	{
 		const scroller = scrollRef.current;
 		if (!panesOpen || scroller === null || typeof ResizeObserver === "undefined")
@@ -297,7 +298,7 @@ function PaneSeparator({index}: {index: number})
 	const workspaceWidth = useOutlineStore((state) => state.workspaceWidth);
 	const leftBarOffset = useOutlineStore((state) => state.leftBarOffset);
 	const setWorkspacePaneWidths = useOutlineStore((state) => state.setWorkspacePaneWidths);
-	const setPaneResizing = useOutlineStore((state) => state.setPaneResizing);
+	const setPaneResize = useOutlineStore((state) => state.setPaneResize);
 	const ref = useRef<HTMLDivElement>(null);
 	const ids = [MAIN_PANE_ID, ...panes.map((pane) => pane.id)];
 	const widths = workspaceWidths(
@@ -339,10 +340,11 @@ function PaneSeparator({index}: {index: number})
 				getPanes: () => workspacePaneWidths(useOutlineStore.getState()),
 				available: () => workspaceAvailableWidth(useOutlineStore.getState()),
 				setPanes: setWorkspacePaneWidths,
-				setResizing: setPaneResizing,
+				setResize: setPaneResize,
+				getResize: () => useOutlineStore.getState().paneResize,
 			},
 		);
-	}, [index, setPaneResizing, setWorkspacePaneWidths]);
+	}, [index, setPaneResize, setWorkspacePaneWidths]);
 	return (
 		<div
 			aria-controls={nextId === undefined ? `pane-${ids[index]}` : `pane-${ids[index]} pane-${nextId}`}

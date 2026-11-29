@@ -18,8 +18,10 @@ export interface SeparatorDeps
 	available: () => number;
 	/** Store every pane's width and manual flag in workspace order, main first. */
 	setPanes: (panes: PaneWidth[]) => void;
-	/** Tell the workspace a drag is under way: it shows the trailing spacer and skips persistence. */
-	setResizing: (resizing: boolean) => void;
+	/** Tell the workspace which drag is under way (null when none): it shows the trailing spacer and skips persistence. */
+	setResize: (resize: DividerResize | null) => void;
+	/** The drag the workspace holds; a new measured workspace width cancels it and clears this to null. */
+	getResize: () => DividerResize | null;
 }
 
 interface Drag
@@ -49,6 +51,11 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 
 	function apply(current: Drag): void
 	{
+		// Upstream's `resizeDivider` does nothing once the workspace cancelled the drag on a new measured width.
+		if (deps.getResize() !== current.resize)
+		{
+			return;
+		}
 		const delta =
 			current.pointerX -
 			current.startX +
@@ -67,7 +74,12 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 		}
 		drag = null;
 		cancelAnimationFrame(current.frame);
-		deps.setPanes(finishedDivider(deps.getPanes(), current.resize, commit));
+		// Upstream's `finishResize` does nothing for a drag the workspace already cancelled on a new measured width.
+		const held = deps.getResize() === current.resize;
+		if (held)
+		{
+			deps.setPanes(finishedDivider(deps.getPanes(), current.resize, commit));
+		}
 		if (!commit)
 		{
 			scroller.scrollLeft = current.startScrollLeft;
@@ -82,8 +94,11 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 			// The capture may already be gone (the element left the document).
 		}
 		separator.blur();
-		deps.setResizing(false);
-		if (commit)
+		if (held)
+		{
+			deps.setResize(null);
+		}
+		if (commit && held)
 		{
 			globalThis.dispatchEvent(new Event("resize"));
 		}
@@ -131,7 +146,7 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 		{
 			return;
 		}
-		deps.setResizing(true);
+		deps.setResize(resize);
 		drag =
 		{
 			pointerId: event.pointerId,

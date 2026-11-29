@@ -6,6 +6,8 @@ import {createElement, useContext} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import type * as IconButtonModule from "../src/client/components/icon-button.js";
 import {cssBlock} from "./helpers/css-block.js";
+import {beginDividerResize} from "../src/client/pane-widths.js";
+import type {DividerResize} from "../src/client/pane-widths.js";
 
 interface PaneState
 {
@@ -84,12 +86,12 @@ const storeState:
 		[D]: auto(700),
 	},
 	workspaceWidth: null,
-	paneResizing: false,
+	paneResize: null as DividerResize | null,
 	leftBarOffset: () => 0,
 	setPaneWidths: () =>
 	{
 	},
-	setPaneResizing: () =>
+	setPaneResize: () =>
 	{
 	},
 	setWorkspaceWidth: () =>
@@ -789,9 +791,9 @@ describe("PaneWorkspace", () =>
 
 	it("appends a spacer as wide as the workspace while a divider is dragged", () =>
 	{
-		storeState.paneResizing = true;
+		storeState.paneResize = beginDividerResize([auto(400), auto(540)], 0, 1416);
 		const html = withPanes([BOB], renderWorkspace);
-		storeState.paneResizing = false;
+		storeState.paneResize = null;
 		expect(html).toContain(
 			'<i></i><div aria-hidden="true" class="flex-none print:hidden" style="width:1416px"></div>',
 		);
