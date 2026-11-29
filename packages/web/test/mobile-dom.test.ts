@@ -546,24 +546,68 @@ describe("mobile sheet", () =>
 			{
 				Sheet.set("font-size");
 			});
-			const buttons = [...host.querySelectorAll<HTMLElement>(".font-size-sheet button")];
+			const [, title, row] = host.querySelectorAll<HTMLElement>(".mobile-menu > div");
+			const cells = [...row.children] as HTMLElement[];
 			act(() =>
 			{
-				buttons[1]?.click();
-				buttons[1]?.click();
-				buttons[0]?.click();
+				cells[2]?.click();
+				cells[2]?.click();
+				cells[0]?.click();
 			});
+			const cellClass = (size: string) =>
+				`shrink-0 grow basis-0 h-3xl flex items-center justify-center ${size} border-y border-solid border-primary active:bg-quaternary`;
 			expect(
 				{
-					title: host.querySelector(".font-size-sheet > div")?.textContent,
-					labels: buttons.map((button) => button.textContent),
+					title:
+					{
+						className: title.className,
+						text: title.textContent,
+					},
+					row: row.className,
+					cells: cells.map((cell) => (
+					{
+						tag: cell.tagName,
+						className: cell.className,
+						tabIndex: cell.tabIndex,
+						role: cell.getAttribute("role"),
+						text: cell.textContent,
+					})),
+					buttons: host.querySelectorAll(".mobile-menu button").length,
 					size: getFontSize(),
 					locked: document.body.classList.contains("mobile-sheet-open"),
 				},
 			).toStrictEqual(
 				{
-					title: "Text size",
-					labels: ["Aa", "Aa"],
+					title:
+					{
+						className: "flex-auto py-l px-xl text-xl text-center",
+						text: "Text size",
+					},
+					row: "m-auto max-w-lg pb-l flex items-stretch justify-center",
+					cells: [
+						{
+							tag: "DIV",
+							className: cellClass("text-s"),
+							tabIndex: -1,
+							role: null,
+							text: "Aa",
+						},
+						{
+							tag: "DIV",
+							className: "flex-none basis-0 border-r border-solid border-primary",
+							tabIndex: -1,
+							role: null,
+							text: "",
+						},
+						{
+							tag: "DIV",
+							className: cellClass("text-l"),
+							tabIndex: -1,
+							role: null,
+							text: "Aa",
+						},
+					],
+					buttons: 0,
 					size: 20,
 					locked: true,
 				},
