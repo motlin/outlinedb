@@ -907,7 +907,7 @@ describe("item selection", () =>
 
 	describe("selectionDeletePlan", () =>
 	{
-		it("zooms out to the zoom root's parent when the zoom root itself is deleted, as upstream's np does", () =>
+		it("zooms out to the zoom root's parent, editing its first child, when the zoom root itself is deleted, as upstream's np does", () =>
 		{
 			const parentOf = (id: string) =>
 				(
@@ -922,10 +922,12 @@ describe("item selection", () =>
 				{
 					kind: "zoom-out",
 					parentId: "R",
+					focus: "first_child",
 				},
 				{
 					kind: "zoom-out",
 					parentId: null,
+					focus: "first_child",
 				},
 			]);
 		});

@@ -3,13 +3,13 @@ import {useQueryClient} from "@tanstack/react-query";
 import type {QueryClient} from "@tanstack/react-query";
 import {useCallback} from "react";
 import {useStableNavigate} from "./use-stable-navigate.js";
-import type {NavigateFunction} from "react-router-dom";
 import {caretTextOffset, editorElement} from "../caret-dom.js";
 import {goToNode, planZoomFocus, zoomSteps} from "../navigation.js";
 import type {ZoomFocus, ZoomStep} from "../navigation.js";
 import {nodeKeys, readNode, seedResolvedId} from "../node-cache.js";
 import {MAIN_PANE_ID, findPane} from "../pane-ids.js";
 import {activePaneView, activeZoomedId, useOutlineStore} from "../stores/outline.js";
+import type {NavigateFn} from "../stores/outline.js";
 import {sortByPriority} from "../tree-position.js";
 import {isPotentiallyVisible} from "../tree-ops.js";
 import {ZOOMING_CLASS, runZoomAnimation, waitForZoomRow, zoomAnimationEnabled} from "../zoom-animation.js";
@@ -42,12 +42,13 @@ export function useZoomTo(): (
 	);
 }
 
-async function zoomTo(
+/** `useZoomTo`'s zoom, for callers outside React that already hold the query client and a router push. */
+export async function zoomTo(
 	queryClient: QueryClient,
-	navigate: NavigateFunction,
+	navigate: NavigateFn,
 	targetId: string | null,
 	focus: ZoomFocus,
-	instance: MirrorInstance | null,
+	instance: MirrorInstance | null = null,
 ): Promise<void>
 {
 	const state = useOutlineStore.getState();

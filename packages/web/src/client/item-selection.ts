@@ -509,6 +509,7 @@ export type SelectionDeletePlan =
 	  {
 			kind: "zoom-out";
 			parentId: string | null;
+			focus: "first_child";
 	  }
 	|
 	  {
@@ -518,7 +519,8 @@ export type SelectionDeletePlan =
 
 /**
  * What the view does when the selected items (`ordered`) are deleted. Upstream's `np` zooms out to the parent when
- * the selected zoom root itself goes (Home when it is top-level); otherwise editing resumes beside the deleted rows.
+ * the selected zoom root itself goes (Home when it is top-level), editing the parent's first child as `T5` does;
+ * otherwise editing resumes beside the deleted rows.
  */
 export function selectionDeletePlan(
 	ordered: readonly string[],
@@ -532,6 +534,7 @@ export function selectionDeletePlan(
 		return {
 			kind: "zoom-out",
 			parentId: parentOf(zoomedId),
+			focus: "first_child",
 		};
 	}
 	return {

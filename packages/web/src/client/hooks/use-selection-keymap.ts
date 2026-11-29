@@ -13,7 +13,6 @@ import
 } from "../item-selection.js";
 import type {CaretTarget, FlatRow, SelectionKeyAction, SelectionState, TreeView} from "../item-selection.js";
 import {confirmAction} from "../alert.js";
-import {goToNode} from "../navigation.js";
 import {readChildren, readNode} from "../node-cache.js";
 import {activePaneView, activeZoomedId, paneView, useOutlineStore} from "../stores/outline.js";
 import {rowContent} from "../caret-dom.js";
@@ -22,6 +21,7 @@ import {nextPotentiallyVisibleSibling} from "../tree-ops.js";
 import {captureOutlineView, runInUndoBatch} from "../undo-batch.js";
 import {fetchSubtreeItems} from "./use-nodes.js";
 import {collectVisibleNodeIds} from "./use-visible-nodes.js";
+import {zoomTo} from "./use-zoom-to.js";
 
 /** Stands in for Home as the selection's zoom root; it is never a row, so it is never selected. */
 export const HOME_ROOT = "home";
@@ -229,18 +229,20 @@ export function deleteSelectedItems(
 	);
 	void runInUndoBatch(captureOutlineView, () =>
 	{
-		if (plan.kind === "zoom-out")
-		{
-			useOutlineStore.getState().clearItemSelection();
-			goToNode(navigate, plan.parentId);
-		}
-		else
+		if (plan.kind === "edit-beside")
 		{
 			resumeAt(plan.target);
 		}
 		for (const id of ordered)
 		{
 			deleteNode(id);
+		}
+		if (plan.kind === "zoom-out")
+		{
+			// Upstream zooms to the parent with its first child focused (`T5`); deleting first keeps the gone rows out
+			// of that pick, as the editing path does.
+			useOutlineStore.getState().clearItemSelection();
+			void zoomTo(queryClient, navigate, plan.parentId, plan.focus);
 		}
 	});
 }
