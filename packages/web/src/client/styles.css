@@ -1499,18 +1499,14 @@ body:not(.moving) .mainTreeRoot > .notes
 	pointer-events: none;
 }
 
-.name:not(.name--root):hover > .expand
+.is-desktop .name:not(.name--root):hover > .itemMenu,
+.is-desktop .name:not(.name--root):hover > .expand,
+.is-desktop .name:not(.name--root):hover > .bullet
 {
 	opacity: 1 !important;
 }
 
-.name:not(.name--root):hover > .itemMenu,
-.name:not(.name--root):hover > .bullet
-{
-	opacity: 1 !important;
-}
-
-.name:hover > .expand
+.is-desktop .name:hover > .expand
 {
 	color: var(--wf-text-quaternary) !important;
 }
@@ -1660,7 +1656,6 @@ body.moving .expand
 	height: 20px;
 	display: block;
 	opacity: 0;
-	cursor: pointer;
 }
 
 .addSiblingButton:hover

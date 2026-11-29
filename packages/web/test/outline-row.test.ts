@@ -587,8 +587,8 @@ describe("expand arrow CSS", () =>
 	it("contains upstream's expand rules", () =>
 	{
 		const rules = [
-			".name:not(.name--root):hover>.expand{opacity:1 !important}",
-			".name:hover>.expand{color:var(--wf-text-quaternary)!important}",
+			".is-desktop .name:not(.name--root):hover>.itemMenu,.is-desktop .name:not(.name--root):hover>.expand,.is-desktop .name:not(.name--root):hover>.bullet{opacity:1 !important}",
+			".is-desktop .name:hover>.expand{color:var(--wf-text-quaternary)!important}",
 			".header1:not(.root)>.name>.expand,.header2:not(.root)>.name>.expand,.header3:not(.root)>.name>.expand,.paragraph:not(.root)>.name>.expand{color:var(--wf-text-quinary)}",
 			".open>.name>.expand svg{transform:rotate(90deg)}",
 			".open.halfExpanded>.name>.expand svg{transform:rotate(45deg)}",

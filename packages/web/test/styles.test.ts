@@ -687,10 +687,15 @@ describe("styles guard", () =>
 		{
 			expect(
 				{
-					hover: normalizedBlocks(
+					unscopedHover: hasSelector(
 						styles,
-						".name:not(.name--root):hover > .itemMenu,\n.name:not(.name--root):hover > .bullet",
+						/^\.name:not\(\.name--root\):hover > \.(itemMenu|expand|bullet)/mu,
 					),
+					hover: cssBlock(
+						styles,
+						".is-desktop .name:not(.name--root):hover > .itemMenu,\n.is-desktop .name:not(.name--root):hover > .expand,\n.is-desktop .name:not(.name--root):hover > .bullet",
+					),
+					expandColor: cssBlock(styles, ".is-desktop .name:hover > .expand"),
 					print: /@media print\s*\{\s*\.name\s*\{\s*break-inside:\s*avoid;?\s*\}\s*\.nameButtons\s*\{\s*display:\s*none\s*!important;?\s*\}\s*\}/u.test(
 						uncommented,
 					),
@@ -698,7 +703,15 @@ describe("styles guard", () =>
 				},
 			).toStrictEqual(
 				{
-					hover: ["opacity: 1 !important"],
+					unscopedHover: false,
+					hover:
+					{
+						opacity: "1 !important",
+					},
+					expandColor:
+					{
+						color: "var(--wf-text-quaternary) !important",
+					},
 					print: true,
 					floating: true,
 				},

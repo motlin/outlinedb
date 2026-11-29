@@ -57,7 +57,6 @@ describe("add-sibling button styles", () =>
 					height: "20px",
 					display: "block",
 					opacity: "0",
-					cursor: "pointer",
 				},
 				hover:
 				{
