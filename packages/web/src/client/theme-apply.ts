@@ -1,6 +1,6 @@
 /** Apply a theme like upstream's `gui-theme` autorun (`Ft4`), without a server-rendered cookie. */
 
-import {effectiveTheme, isDarkTheme, isRegisteredTheme} from "./themes.js";
+import {effectiveTheme, isRegisteredTheme} from "./themes.js";
 import type {ThemeName} from "./themes.js";
 
 export const THEME_STORAGE_KEY = "outlinedb-theme";
@@ -38,7 +38,7 @@ function remember(key: string, value: string): void
 export function applyTheme(selected: string, prefersDark: boolean): ThemeName
 {
 	const effective = effectiveTheme(selected, prefersDark);
-	const {body, documentElement} = document;
+	const {body} = document;
 	if (typeof body.className !== "string")
 	{
 		// A stubbed or non-browser document has no class list to rewrite.
@@ -49,8 +49,6 @@ export function applyTheme(selected: string, prefersDark: boolean): ThemeName
 		.replaceAll(/\s+/gu, " ")
 		.trim();
 	body.classList.add(`_theme-${effective}`);
-	// The ladder reads this to follow the chosen theme instead of the OS.
-	documentElement.dataset.theme = isDarkTheme(effective) ? "dark" : "light";
 	remember(THEME_CURRENT_KEY, effective);
 	const styles = getComputedStyle(body);
 	remember(LOADING_BACKGROUND_KEY, styles.getPropertyValue("--wf-background-primary").trim());

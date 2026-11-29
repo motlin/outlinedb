@@ -129,31 +129,22 @@ describe("worker serves the migrated routes over RPC to the principal's Durable 
 			},
 		);
 
-		const ladderViaDo = await stub.fetch(
-			"http://localhost/api/v1/ladder/move",
-			{
-				method: "POST",
-				body: "{}",
-			},
-		);
-		const ladderViaWorker = await h.mf.dispatchFetch(
-			"http://localhost/api/v1/ladder/move",
-			{
-				method: "POST",
-				headers:
+		const ladderViaWorker = await Promise.all([
+			h.mf.dispatchFetch("http://localhost/api/v1/ladder", {}),
+			h.mf.dispatchFetch(
+				"http://localhost/api/v1/ladder/move",
 				{
-					"content-type": "application/json",
+					method: "POST",
+					headers:
+					{
+						"content-type": "application/json",
+					},
+					body: "{}",
 				},
-				body: "{}",
-			},
-		);
-		expect(ladderViaDo.status).toBe(404);
-		expect(ladderViaWorker.status).toBe(400);
-		await expect(ladderViaWorker.json()).resolves.toStrictEqual(
-			{
-				error: "root, node_id and to_tier are required strings, and before_id must be a string when given",
-			},
-		);
+			),
+		]);
+		expect(ladderViaWorker.map((response) => response.status)).toStrictEqual([404, 404]);
+		await Promise.all(ladderViaWorker.map(async (response) => response.arrayBuffer()));
 
 		const calendarViaDo = await stub.fetch("http://localhost/api/v1/calendar/dots?from=bad&to=bad");
 		const calendarViaWorker = await h.mf.dispatchFetch("http://localhost/api/v1/calendar/dots?from=bad&to=bad", {});
@@ -788,11 +779,12 @@ describe("worker resolves a principal from a Better Auth session", () =>
 				method,
 				path: path.replaceAll(/:\w+(\{[^}]*\})?/gu, "x"),
 			}));
-		const sockets = ["/api/v1/ladder/events", "/api/v1/nodes/events"].map((path) => (
-		{
-			method: "GET",
-			path,
-		}));
+		const sockets = [
+			{
+				method: "GET",
+				path: "/api/v1/nodes/events",
+			},
+		];
 		const all = [...routes, ...sockets];
 		expect(all.length).toBeGreaterThan(40);
 

@@ -11,7 +11,6 @@ import
 } from "../src/client/theme-apply.js";
 import {fileURLToPath} from "node:url";
 import {themeFromAccount} from "../src/client/hooks/use-right-bar-sync.js";
-import {cssBlock} from "./helpers/css-block.js";
 
 describe("theme apply", () =>
 {
@@ -51,7 +50,6 @@ describe("theme apply", () =>
 					cookie: localStorage.getItem("wire_theme_current"),
 					background: localStorage.getItem("loadingBackground"),
 					foreground: localStorage.getItem("loadingForeground"),
-					dataTheme: document.documentElement.dataset.theme,
 				},
 			).toStrictEqual(
 				{
@@ -60,7 +58,6 @@ describe("theme apply", () =>
 					cookie: "wood",
 					background: "#2a3135",
 					foreground: "#5c6062",
-					dataTheme: "light",
 				},
 			);
 		});
@@ -86,12 +83,6 @@ describe("theme apply", () =>
 					className: "is-desktop font-system _theme-default",
 				},
 			);
-		});
-
-		it("marks the document dark for dark themes", () =>
-		{
-			applyTheme("space", false);
-			expect(document.documentElement.dataset.theme).toBe("dark");
 		});
 	});
 
@@ -201,7 +192,6 @@ describe("theme following", () =>
 		return readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
 	}
 
-	const ladder = read("../src/client/ladder.css");
 	const styles = read("../src/client/styles.css");
 
 	describe("account theme adoption", () =>
@@ -211,24 +201,6 @@ describe("theme following", () =>
 			expect(
 				["space", "default", "system", "one_dark", "bogus", null].map((name) => themeFromAccount(name)),
 			).toStrictEqual(["space", "default", "system", "one_dark", null, null]);
-		});
-	});
-
-	describe("ladder palette", () =>
-	{
-		it("follows the chosen theme rather than the OS colour scheme", () =>
-		{
-			expect(
-				{
-					mediaQuery: ladder.includes("prefers-color-scheme"),
-					darkPaper: cssBlock(ladder, ':root[data-theme="dark"] .ladder-page')["--paper"],
-				},
-			).toStrictEqual(
-				{
-					mediaQuery: false,
-					darkPaper: "#12171a",
-				},
-			);
 		});
 	});
 

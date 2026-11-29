@@ -63,7 +63,7 @@ function useDocumentTitle(): void
 	}, [zoomedNodeId, loaded]);
 }
 
-/** The local-only routes `/changes` and `/ladder` have no upstream twin: they get the noname title. */
+/** The local-only route `/changes` has no upstream twin: it gets the noname title. */
 export function NonameTitle(): null
 {
 	useEffect(() =>

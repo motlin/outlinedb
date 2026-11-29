@@ -357,10 +357,6 @@
 /* Upstream has no global box-sizing reset (every element is content-box). Surfaces that exist only locally were
    sized under the old border-box reset, so they keep it, at zero specificity so any rule below still wins. */
 :where(
-	.ladder-page,
-	.ladder-ghost,
-	.ladder-preview,
-	.ladder-tree-panel,
 	.related-nodes-panel,
 	.error-notifications,
 	.inline-loading,
@@ -370,10 +366,6 @@
 	.settings-row
 ),
 :where(
-		.ladder-page,
-		.ladder-ghost,
-		.ladder-preview,
-		.ladder-tree-panel,
 		.related-nodes-panel,
 		.error-notifications,
 		.inline-loading,
@@ -384,10 +376,6 @@
 	)
 	*,
 :where(
-		.ladder-page,
-		.ladder-ghost,
-		.ladder-preview,
-		.ladder-tree-panel,
 		.related-nodes-panel,
 		.error-notifications,
 		.inline-loading,
@@ -398,10 +386,6 @@
 	)
 	*::before,
 :where(
-		.ladder-page,
-		.ladder-ghost,
-		.ladder-preview,
-		.ladder-tree-panel,
 		.related-nodes-panel,
 		.error-notifications,
 		.inline-loading,

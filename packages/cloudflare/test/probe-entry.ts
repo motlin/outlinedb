@@ -395,24 +395,6 @@ export class ProbeStore extends UserStore
 				},
 			);
 		}
-		if (url.pathname === "/__publish")
-		{
-			this.ladderEvents.publish(
-				{
-					verb: "move",
-					nodeId: "node-1",
-					name: "Write the report",
-					fromTier: "3",
-					toTier: "1",
-					at: "2026-10-27T00:00:00.000Z",
-				},
-			);
-			return Response.json(
-				{
-					ok: true,
-				},
-			);
-		}
 		if (url.pathname === "/__internal-metadata")
 		{
 			return Response.json(

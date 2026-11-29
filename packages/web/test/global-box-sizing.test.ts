@@ -9,7 +9,6 @@ function readSource(relative: string): string
 }
 
 const styles = readSource("../src/client/styles.css");
-const ladder = readSource("../src/client/ladder.css");
 
 function stripComments(css: string): string
 {
@@ -17,10 +16,6 @@ function stripComments(css: string): string
 }
 
 const LOCAL_SURFACES = [
-	".ladder-page",
-	".ladder-ghost",
-	".ladder-preview",
-	".ladder-tree-panel",
 	".related-nodes-panel",
 	".error-notifications",
 	".inline-loading",
@@ -76,10 +71,5 @@ describe("global box-sizing reset (upstream has none: every element is content-b
 				position: "relative",
 			},
 		);
-	});
-
-	it("keeps ladder.css free of box-sizing so the scope above owns it", () =>
-	{
-		expect(ladder).not.toMatch(/box-sizing/u);
 	});
 });

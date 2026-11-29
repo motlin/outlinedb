@@ -6,7 +6,6 @@ import * as schema from "@outlinedb/shared/db";
 import type {ServerContext} from "../src/server/context.js";
 import {readNodeConfig} from "../src/server/config.js";
 import {buildServerContext} from "../src/server/context.js";
-import {LadderEventBus} from "../src/server/ladder-events.js";
 import {httpAppFor} from "./http-app-for.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
 
@@ -43,7 +42,6 @@ beforeEach(() =>
 					WORKFLOWY_API_KEY: "test-key",
 				},
 			),
-			ladderEvents: new LadderEventBus(),
 			internalAuth:
 			{
 				sessionStore:

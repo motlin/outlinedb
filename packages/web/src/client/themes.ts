@@ -6,7 +6,7 @@ export interface ThemeInfo
 {
 	readonly name: string;
 	readonly prettyName: string;
-	/** Metadata only, as upstream: nothing but the ladder palette reads it. */
+	/** Metadata only, as upstream: nothing reads it. */
 	readonly dark?: boolean;
 }
 
@@ -135,11 +135,6 @@ export function effectiveTheme(selected: string | null | undefined, prefersDark:
 		return prefersDark ? "dark" : "default";
 	}
 	return current;
-}
-
-export function isDarkTheme(name: string): boolean
-{
-	return allThemes().find((theme) => theme.name === name)?.dark === true;
 }
 
 export function isRegisteredTheme(name: string | null | undefined): name is ThemeName

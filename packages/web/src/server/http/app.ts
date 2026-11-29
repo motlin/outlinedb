@@ -1,6 +1,6 @@
 import {Hono} from "hono";
 import {cors} from "hono/cors";
-import {apiCompression} from "../compression.js";
+import {compress} from "hono/compress";
 import {API_DOCS_HTML, openApiDocument} from "./openapi.js";
 import {accountRoutes} from "./routes/account.js";
 import {calendarRoutes} from "./routes/calendar.js";
@@ -10,7 +10,6 @@ import {expansionRoutes} from "./routes/expansion.js";
 import {filesRoutes} from "./routes/files.js";
 import {inboxRoutes} from "./routes/inbox.js";
 import {featuresRoutes} from "./routes/features.js";
-import {ladderRoutes} from "./routes/ladder.js";
 import {homeRoutes, nodesRoutes} from "./routes/nodes.js";
 import {preferencesRoutes} from "./routes/preferences.js";
 import {whatsNewRoutes} from "./routes/whats-new.js";
@@ -47,7 +46,6 @@ function createHttpRoutes(resolveStore: ResolveStore): Hono
 	routes.route("/api/v1/home", homeRoutes(resolveStore));
 	routes.route("/api/v1/inbox", inboxRoutes(resolveStore));
 	routes.route("/api/v1/nodes", nodesRoutes(resolveStore));
-	routes.route("/api/v1/ladder", ladderRoutes(resolveStore));
 	routes.route("/api/related", relatedRoutes(resolveStore));
 	routes.route("/api/search", searchRoutes(resolveStore));
 	routes.route("/api/v1/stars", starsRoutes(resolveStore));
@@ -73,7 +71,8 @@ export function createHttpApp(options: HttpAppOptions): Hono
 			),
 		);
 	}
-	app.use("/api/*", apiCompression());
+	// The page-load `GET /api/v1/expansion` alone is over a megabyte of UUIDs uncompressed.
+	app.use("/api/*", compress());
 	app.get("/health", (c) =>
 		c.json(
 			{

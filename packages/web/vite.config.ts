@@ -31,7 +31,7 @@ export default defineConfig(
 			],
 			proxy:
 			{
-				// ws so the ladder's write stream survives the dev proxy. The port
+				// ws so the nodes events socket survives the dev proxy. The port
 				// follows the API server's own PORT, so both can move together.
 				"/api":
 				{

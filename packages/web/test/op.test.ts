@@ -5,7 +5,7 @@ import {fail, ok, defineOp} from "../src/server/ops/define.js";
 import {createHttpApp, parseInput, toResponse} from "../src/server/http/app.js";
 import {inProcessStore} from "../src/server/store.js";
 import type {ServerContext} from "../src/server/context.js";
-import type {OpInput, OpOutput} from "../src/server/ops/index.js";
+import type {OpInput, OpName, OpOutput} from "../src/server/ops/index.js";
 import type {TagColorName} from "../src/tag-colors.js";
 import type
 {
@@ -558,7 +558,7 @@ describe("op types", () =>
 			expectTypeOf<OpOutput<"nodes.setHome">>().toEqualTypeOf<HomeResponse>();
 		});
 
-		it("output schemas type the calendar, search, related, files and ladder ops' values", () =>
+		it("output schemas type the calendar, search, related and files ops' values, and no ladder op remains", () =>
 		{
 			expectTypeOf<OpOutput<"calendar.day">>().toEqualTypeOf<
 			{
@@ -631,13 +631,7 @@ describe("op types", () =>
 					path: string[];
 				}[];
 			}>();
-			expectTypeOf<OpOutput<"ladder.read">["ladders"][string]["tiers"][number]["state"]>().toEqualTypeOf<
-				"room" | "exact" | "over"
-			>();
-			expectTypeOf<OpOutput<"ladder.move">["event"]["verb"]>().toEqualTypeOf<
-				"move" | "complete" | "uncomplete"
-			>();
-			expectTypeOf<OpOutput<"ladder.complete">["event"]["nodeId"]>().toEqualTypeOf<string>();
+			expectTypeOf<Extract<OpName, `ladder.${string}`>>().toBeNever();
 		});
 	});
 });

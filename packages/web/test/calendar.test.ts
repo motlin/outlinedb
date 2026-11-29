@@ -11,7 +11,6 @@ import type {ServerContext, AppEnv} from "../src/server/context.js";
 import {httpAppFor} from "./http-app-for.js";
 import {readNodeConfig} from "../src/server/config.js";
 import {buildServerContext} from "../src/server/context.js";
-import {LadderEventBus} from "../src/server/ladder-events.js";
 import {Hono} from "hono";
 import type {FoundDatesResponse, CalendarLayout} from "../src/node-types.js";
 import {z} from "zod";
@@ -2698,7 +2697,6 @@ describe("calendar in a standalone context", () =>
 						OUTLINEDB_MODE: "standalone",
 					},
 				),
-				ladderEvents: new LadderEventBus(),
 			},
 		);
 		vi.spyOn(globalThis, "fetch").mockRejectedValue(

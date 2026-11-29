@@ -5,7 +5,6 @@ import * as serverApp from "../src/server/app.js";
 import type {ServerConfig} from "../src/server/config.js";
 import {buildServerContext} from "../src/server/context.js";
 import type {ServerContext, ServerContextDeps} from "../src/server/context.js";
-import {LadderEventBus} from "../src/server/ladder-events.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
 
 const baseConfig: ServerConfig =
@@ -39,7 +38,6 @@ describe("server-app exports", () =>
 	{
 		// oxlint-disable-next-line unicorn/no-array-sort -- the test tsconfig lib has no toSorted
 		expect(Object.keys(serverApp).sort()).toStrictEqual([
-			"LadderEventBus",
 			"MemoryEmbeddingIndex",
 			"SIGNAL_SUBSCRIBE_FRAME",
 			"TreeEventBus",
@@ -63,7 +61,6 @@ describe("buildServerContext", () =>
 	it("derives the flags from its dependencies, with no internal adapter without auth", () =>
 	{
 		const db = memoryDb();
-		const ladderEvents = new LadderEventBus();
 		const ctx = buildServerContext(
 			{
 				db,
@@ -74,13 +71,11 @@ describe("buildServerContext", () =>
 					calendarEnsureEnabled: true,
 					calendarLayoutEnabled: false,
 				},
-				ladderEvents,
 			},
 		);
 		expect(
 			{
 				db: ctx.db === db,
-				bus: ctx.ladderEvents === ladderEvents,
 				mode: ctx.mode,
 				apiKey: ctx.apiKey,
 				ensure: ctx.calendarEnsureEnabled,
@@ -91,7 +86,6 @@ describe("buildServerContext", () =>
 		).toStrictEqual(
 			{
 				db: true,
-				bus: true,
 				mode: "mirror",
 				apiKey: "key",
 				ensure: true,

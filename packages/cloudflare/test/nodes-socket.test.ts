@@ -20,4 +20,31 @@ describe("the nodes events WebSocket on the Durable Object", () =>
 		await response.arrayBuffer();
 		expect(response.status).toBe(426);
 	});
+
+	it("refuses an upgrade on the retired ladder events path, at the Worker and at the Durable Object", async () =>
+	{
+		const viaWorker = await h.mf.dispatchFetch(
+			"http://localhost/api/v1/ladder/events",
+			{
+				headers:
+				{
+					Upgrade: "websocket",
+				},
+			},
+		);
+		await viaWorker.arrayBuffer();
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Miniflare types its namespace with undici classes
+		const ns = (await h.mf.getDurableObjectNamespace("USER_STORE")) as unknown as DurableObjectNamespace;
+		const viaDo = await ns.get(ns.idFromName("dev")).fetch(
+			"http://localhost/api/v1/ladder/events",
+			{
+				headers:
+				{
+					Upgrade: "websocket",
+				},
+			},
+		);
+		await viaDo.arrayBuffer();
+		expect([viaWorker.status, viaDo.status, viaDo.webSocket]).toStrictEqual([404, 404, null]);
+	});
 });

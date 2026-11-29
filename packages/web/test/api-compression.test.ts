@@ -1,102 +1,65 @@
 import {describe, expect, it} from "vite-plus/test";
-import {Hono} from "hono";
 import {gunzipSync} from "node:zlib";
-import {apiCompression} from "../src/server/compression.js";
+import {createHttpApp} from "../src/server/http/app.js";
 
-const IDS = Array.from(
+const app = createHttpApp(
 	{
-		length: 200,
+		resolveStore: () =>
+		{
+			throw new Error("unreachable: the OpenAPI document needs no store");
+		},
 	},
-	(_, index) => `1a2b3c4d-0000-4000-8000-${String(index).padStart(12, "0")}`,
 );
 
-function setup()
+async function get(acceptEncoding?: string): Promise<
 {
-	const app = new Hono();
-	app.use("/api/*", apiCompression());
-	app.get("/api/v1/expansion", (c) =>
-		c.json(
+	encoding: string | null;
+	title: unknown;
+}>
+{
+	const res = await app.fetch(
+		new Request(
+			"http://x/api/openapi.json",
 			{
-				expandedIds: IDS,
+				headers:
+					acceptEncoding === undefined
+						? {}
+						:
+							{
+								"accept-encoding": acceptEncoding,
+							},
 			},
 		),
 	);
-	app.get("/api/v1/ladder/events", (c) =>
-		c.json(
-			{
-				expandedIds: IDS,
-			},
-		),
-	);
-	return async (path: string, acceptEncoding?: string) =>
+	const bytes = Buffer.from(await res.arrayBuffer());
+	const encoding = res.headers.get("content-encoding");
+	const body = JSON.parse((encoding === "gzip" ? gunzipSync(bytes) : bytes).toString("utf8")) as
 	{
-		const res = await app.fetch(
-			new Request(
-				`http://x${path}`,
-				{
-					headers:
-						acceptEncoding === undefined
-							? {}
-							:
-								{
-									"accept-encoding": acceptEncoding,
-								},
-				},
-			),
-		);
-		const bytes = Buffer.from(await res.arrayBuffer());
-		const encoding = res.headers.get("content-encoding");
-		return {
-			encoding,
-			body: JSON.parse((encoding === "gzip" ? gunzipSync(bytes) : bytes).toString("utf8")) as unknown,
+		info:
+		{
+			title: unknown;
 		};
+	};
+	return {
+		encoding,
+		title: body.info.title,
 	};
 }
 
-describe("apiCompression", () =>
+describe("API compression", () =>
 {
-	it("gzips a JSON API response when the client accepts gzip", async () =>
+	it("gzips a JSON API response when the client accepts gzip, and sends it as-is otherwise", async () =>
 	{
-		const get = setup();
-
-		await expect(get("/api/v1/expansion", "gzip, deflate, br")).resolves.toStrictEqual(
+		const title = (await get()).title;
+		await expect(Promise.all([get("gzip, deflate, br"), get()])).resolves.toStrictEqual([
 			{
 				encoding: "gzip",
-				body:
-				{
-					expandedIds: IDS,
-				},
+				title,
 			},
-		);
-	});
-
-	it("sends the response as-is when the client does not ask for compression", async () =>
-	{
-		const get = setup();
-
-		await expect(get("/api/v1/expansion")).resolves.toStrictEqual(
 			{
 				encoding: null,
-				body:
-				{
-					expandedIds: IDS,
-				},
+				title,
 			},
-		);
-	});
-
-	it("leaves the ladder WebSocket route alone", async () =>
-	{
-		const get = setup();
-
-		await expect(get("/api/v1/ladder/events", "gzip")).resolves.toStrictEqual(
-			{
-				encoding: null,
-				body:
-				{
-					expandedIds: IDS,
-				},
-			},
-		);
+		]);
 	});
 });

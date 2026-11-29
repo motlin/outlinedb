@@ -12,7 +12,6 @@ import type {AccountState} from "@outlinedb/shared/cache";
 import * as schema from "@outlinedb/shared/db";
 import
 {
-	LadderEventBus,
 	TreeEventBus,
 	accountChangePublisher,
 	bindTreeHost,
@@ -69,8 +68,8 @@ import type {TreeDownloadCounts} from "./tree-downloads";
 import type {WorkflowyImportEnv, WorkflowyImportView} from "./workflowy-import";
 
 /**
- * One user's outline: a SQLite-backed Durable Object answering RPC over its own database, plus the ladder and nodes
- * events WebSocket upgrades.
+ * One user's outline: a SQLite-backed Durable Object answering RPC over its own database, plus the nodes events
+ * WebSocket upgrade.
  */
 export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & WorkflowyImportEnv>
 {
@@ -88,8 +87,6 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 	private mirrorCookie: string | undefined;
 	/** Set when workflowy.com refused the stored session during this alarm; the alarm pauses sync as it ends. */
 	private sessionRefused = false;
-	/** Announces ladder writes; every accepted ladder socket receives each event. */
-	protected readonly ladderEvents = new LadderEventBus();
 	/**
 	 * Announces to every accepted nodes events socket: `tree.changed` after an op, drain or catch-up wrote the tree, and
 	 * `account.changed` after a sync or seed rewrote the account tables.
@@ -156,21 +153,6 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 	{
 		super(ctx, env);
 		// Rebuilt on every wake, so sockets that survived hibernation are fed again.
-		this.ladderEvents.subscribe((event) =>
-		{
-			const frame = this.ladderEvents.format(event);
-			for (const socket of ctx.getWebSockets("ladder"))
-			{
-				try
-				{
-					socket.send(frame);
-				}
-				catch
-				{
-					// A socket that just closed must not stop the others.
-				}
-			}
-		});
 		this.nodeEvents.subscribe((event) =>
 		{
 			const frame = JSON.stringify(event);
@@ -302,7 +284,6 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 			{
 				db,
 				config,
-				ladderEvents: this.ladderEvents,
 				internalAuth,
 				embeddingIndex: embedding && (() => embedding.index),
 				blobs,
@@ -1173,7 +1154,6 @@ function visibilityFrame(message: string | ArrayBuffer): boolean | undefined
 /** The WebSocket paths the Durable Object accepts, by the tag its broadcasts select sockets with. */
 const EVENT_SOCKET_TAGS: Partial<Record<string, string>> =
 {
-	"/api/v1/ladder/events": "ladder",
 	"/api/v1/nodes/events": "nodes",
 };
 

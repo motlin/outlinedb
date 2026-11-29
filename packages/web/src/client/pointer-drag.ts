@@ -244,34 +244,3 @@ export function createEdgeAutoscroller(options: EdgeAutoscrollerOptions)
 		dispose: stop,
 	};
 }
-
-export interface LadderDropTarget
-{
-	tier: string;
-	beforeNodeId: string;
-}
-
-export function dropAtPoint(x: number, y: number, moving: Set<string>): LadderDropTarget | undefined
-{
-	const element = document.elementFromPoint(x, y);
-	const target = element?.closest<HTMLElement>("[data-tier]");
-	if (!target?.dataset.tier)
-	{
-		return undefined;
-	}
-	const zone = target.classList.contains("ladder-zone") ? target : target.nextElementSibling;
-	const rows = [...(zone?.querySelectorAll<HTMLElement>("[data-node-id]") ?? [])];
-	const before = rows.find((row) =>
-	{
-		if (row.dataset.nodeId === undefined || moving.has(row.dataset.nodeId))
-		{
-			return false;
-		}
-		const bounds = row.getBoundingClientRect();
-		return y < bounds.top + bounds.height / 2;
-	});
-	return {
-		tier: target.dataset.tier,
-		beforeNodeId: before?.dataset.nodeId ?? "",
-	};
-}

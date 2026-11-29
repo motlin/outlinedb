@@ -9,7 +9,6 @@ import {expansionGet, expansionLeftBarGet, expansionLeftBarPatch, expansionPatch
 import {filesSignedUrl, filesUpload} from "./files.js";
 import {featuresGet, featuresSet} from "./features.js";
 import {inboxShare} from "./inbox.js";
-import {ladderOps} from "./ladder.js";
 import
 {
 	homeGet,
@@ -67,7 +66,6 @@ export const Ops =
 	"features.set": featuresSet,
 	"home.get": homeGet,
 	"inbox.share": inboxShare,
-	...ladderOps,
 	"nodes.ancestors": nodesAncestors,
 	"nodes.backlinks": nodesBacklinks,
 	"nodes.changes": nodesChanges,

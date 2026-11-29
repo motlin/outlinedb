@@ -7,7 +7,6 @@ import {readNodeConfig} from "../../src/server/config.js";
 import type {ServerMode} from "../../src/server/config.js";
 import {buildServerContext} from "../../src/server/context.js";
 import type {ServerContext} from "../../src/server/context.js";
-import {LadderEventBus} from "../../src/server/ladder-events.js";
 import {migratedMemoryDatabase} from "../../../shared/test/helpers/migrated-memory-database.js";
 
 /** The identity {@link standaloneContext} provisions by default. */
@@ -47,7 +46,6 @@ function contextIn(mode: ServerMode): ServerContext
 					treeSnapshot: false,
 				},
 			},
-			ladderEvents: new LadderEventBus(),
 		},
 	);
 }
@@ -91,7 +89,6 @@ export function mirrorContext(): ServerContext &
 					WORKFLOWY_API_KEY: "test-key",
 				},
 			),
-			ladderEvents: new LadderEventBus(),
 			internalAuth:
 			{
 				sessionStore:

@@ -149,24 +149,21 @@ app.use("/api/*", principal);
 // The OAuth consent page; it resolves its own principal, sending a signed-out browser to /login and back.
 app.on(["GET", "POST"], "/authorize", async (c) => authorize(c.req.raw, c.env, () => authFor(c.env)));
 
-// The DO's only HTTP surfaces: a WebSocket cannot cross RPC, and hibernation needs the DO to accept it.
+// The DO's only HTTP surface: a WebSocket cannot cross RPC, and hibernation needs the DO to accept it.
 // Registered before the HTTP app, so `/api/v1/nodes/events` is not taken by its `GET /api/v1/nodes/:id`.
-for (const path of ["/api/v1/ladder/events", "/api/v1/nodes/events"])
+app.get("/api/v1/nodes/events", async (c) =>
 {
-	app.get(path, async (c) =>
+	if (c.req.header("Upgrade")?.toLowerCase() !== "websocket")
 	{
-		if (c.req.header("Upgrade")?.toLowerCase() !== "websocket")
-		{
-			return new Response(
-				"Expected a WebSocket upgrade",
-				{
-					status: 426,
-				},
-			);
-		}
-		return c.var.stub.fetch(c.req.raw);
-	});
-}
+		return new Response(
+			"Expected a WebSocket upgrade",
+			{
+				status: 426,
+			},
+		);
+	}
+	return c.var.stub.fetch(c.req.raw);
+});
 
 // Any signed-in user's own import progress, which the empty outline shows while the first sync runs.
 app.get("/api/v1/sync-status", async (c) => c.json(await c.var.stub.accountSync()));

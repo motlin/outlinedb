@@ -69,7 +69,6 @@ import {Ops} from "../src/server/ops/index.js";
 import {tmpdir} from "node:os";
 import {z} from "zod";
 import {buildServerContext} from "../src/server/context.js";
-import {LadderEventBus} from "../src/server/ladder-events.js";
 import {defineOp, ok} from "../src/server/ops/define.js";
 import {inProcessStore} from "../src/server/store.js";
 import {and, eq} from "drizzle-orm";
@@ -3418,7 +3417,6 @@ describe("search tree route", () =>
 								treeSnapshot: true,
 							},
 						},
-						ladderEvents: new LadderEventBus(),
 					},
 				),
 				{
@@ -3479,7 +3477,6 @@ describe("search tree route", () =>
 								treeSnapshot: false,
 							},
 						},
-						ladderEvents: new LadderEventBus(),
 					},
 				),
 				{

@@ -24,7 +24,6 @@ import {setTableCellProbe} from "./item-type-select.js";
 import {cachedTableRole} from "./table-cache.js";
 import {CommandPaletteHost} from "./components/command-palette.js";
 import {JumpMenu} from "./components/jump-menu.js";
-import {LadderView} from "./components/ladder-view.js";
 import {LeftBar} from "./components/left-sidebar.js";
 import {LinkPopupHost} from "./components/link-popup-host.js";
 import {LocationPickerHost} from "./components/location-picker-host.js";
@@ -572,15 +571,6 @@ export function App()
 										</>
 									}
 									path="/changes"
-								/>
-								<Route
-									element={
-										<>
-											<NonameTitle />
-											<LadderView />
-										</>
-									}
-									path="/ladder"
 								/>
 								<Route element={<NodeRedirect />} path="/node/:id" />
 							</Routes>

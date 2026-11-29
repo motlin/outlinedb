@@ -2,7 +2,7 @@ import {describe, expect, it} from "vite-plus/test";
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {cssBlock, cssBlockText} from "./helpers/css-block.js";
-import {THEMES, currentTheme, effectiveTheme, isDarkTheme} from "../src/client/themes.js";
+import {THEMES, currentTheme, effectiveTheme} from "../src/client/themes.js";
 
 describe("themes css", () =>
 {
@@ -208,16 +208,6 @@ describe("themes", () =>
 				effectiveTheme("wood", true),
 				effectiveTheme("bogus", true),
 			]).toStrictEqual(["dark", "default", "wood", "default"]);
-		});
-
-		it("knows which themes are dark", () =>
-		{
-			expect([
-				isDarkTheme("one_dark"),
-				isDarkTheme("vintage"),
-				isDarkTheme("default"),
-				isDarkTheme("bogus"),
-			]).toStrictEqual([true, false, false, false]);
 		});
 	});
 });

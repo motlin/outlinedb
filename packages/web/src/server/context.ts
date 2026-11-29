@@ -6,7 +6,6 @@ import type {AppDatabase} from "@outlinedb/shared/db";
 import type {BlobStore} from "./blob-store.js";
 import type {ServerConfig, ServerMode} from "./config.js";
 import type {EmbeddingIndex} from "./embedding-index.js";
-import type {LadderEventBus} from "./ladder-events.js";
 
 type ServerDatabase = AppDatabase;
 
@@ -22,8 +21,6 @@ export interface ServerContext
 	cacheService: CacheService;
 	/** Settings parsed by the host; routers read these instead of `process.env`. */
 	config: ServerConfig;
-	/** Where ladder writes are announced; the ladder socket subscribes to the same instance. */
-	ladderEvents: LadderEventBus;
 	/** Where node writes go; see {@link ServerConfig.mode}. Never inferred from a missing API key. */
 	mode: ServerMode;
 	/** The Workflowy API key, or undefined when write operations are unavailable. */
@@ -77,7 +74,6 @@ export interface ServerContextDeps
 {
 	db: ServerDatabase;
 	config: ServerConfig;
-	ladderEvents: LadderEventBus;
 	/** Undefined when the host has no internal-API credentials. */
 	internalAuth?: InternalAuth;
 	/** Undefined when the host has no vector store; related notes then answer an empty list. */
@@ -89,7 +85,7 @@ export interface ServerContextDeps
 /** Assemble a {@link ServerContext} from host-supplied dependencies, with no process or filesystem access. */
 export function buildServerContext(deps: ServerContextDeps): ServerContext
 {
-	const {db, config, ladderEvents, internalAuth, embeddingIndex, blobs} = deps;
+	const {db, config, internalAuth, embeddingIndex, blobs} = deps;
 	const cacheService = new CacheService(db);
 	const apiKey = config.apiKey;
 	let adapter: WorkflowyInternalAdapter | undefined;
@@ -97,7 +93,6 @@ export function buildServerContext(deps: ServerContextDeps): ServerContext
 		db,
 		cacheService,
 		config,
-		ladderEvents,
 		mode: config.mode,
 		apiKey,
 		internalAuth,

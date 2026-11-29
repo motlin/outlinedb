@@ -27,7 +27,6 @@ import type {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import {readNodeConfig} from "../src/server/config.js";
 import {buildServerContext} from "../src/server/context.js";
 import {changesAfter} from "../src/server/system-changes.js";
-import {LadderEventBus} from "../src/server/ladder-events.js";
 import {inProcessStore} from "../src/server/store.js";
 import type {StoreClient} from "../src/server/store.js";
 import {upstreamExpansionKey} from "@outlinedb/shared/workflowy";
@@ -1196,7 +1195,6 @@ describe("nodes lookup op", () =>
 						WORKFLOWY_API_KEY: "test-api-key",
 					},
 				),
-				ladderEvents: new LadderEventBus(),
 			},
 		);
 		store = inProcessStore(ctx);
@@ -2041,7 +2039,6 @@ describe("nodes standalone op", () =>
 						OUTLINEDB_MODE: "standalone",
 					},
 				),
-				ladderEvents: new LadderEventBus(),
 			},
 		);
 		store = inProcessStore(ctx);

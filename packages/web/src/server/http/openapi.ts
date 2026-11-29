@@ -37,11 +37,6 @@ const ERROR_SCHEMA =
 			type: "string",
 			description: "What went wrong",
 		},
-		reconcile:
-		{
-			type: "boolean",
-			description: "Set by the ladder routes when the client should refetch the ladder before retrying",
-		},
 	},
 	required: ["error"],
 };
@@ -339,18 +334,6 @@ const BINDINGS: Record<string, Binding> =
 	"GET /api/v1/nodes/:id/mirrors":
 	{
 		op: "nodes.mirrors",
-	},
-	"GET /api/v1/ladder":
-	{
-		op: "ladder.read",
-	},
-	"POST /api/v1/ladder/move":
-	{
-		op: "ladder.move",
-	},
-	"POST /api/v1/ladder/complete":
-	{
-		op: "ladder.complete",
 	},
 	"POST /api/related":
 	{

@@ -5,7 +5,6 @@ import {createHttpApp} from "./http/app.js";
 import {inProcessStore} from "./store.js";
 import {httpLoggingEnabled, loggingFetch} from "./http-logger.js";
 import {createServerContext} from "./node-context.js";
-import {ladderSocketHandlers} from "./ladder-socket.js";
 import {accountVersion, expansionVersion, readAccountRows, readExpansion} from "@outlinedb/shared/cache";
 import {TreeEventBus, accountChangePublisher, expansionChangePublisher, withTreeChangePublish} from "./node-events.js";
 import {nodeEventsSocketHandlers} from "./node-events-socket.js";
@@ -68,16 +67,6 @@ const nodeWebSocket = createNodeWebSocket(
 	{
 		app,
 	},
-);
-
-/**
- * Every ladder write, streamed as one frame per write. Monitor's `ws:` source
- * turns each frame into a notification, so a Claude session watching this URL
- * is woken by an edit instead of having to poll for one.
- */
-app.get(
-	"/api/v1/ladder/events",
-	nodeWebSocket.upgradeWebSocket(() => ladderSocketHandlers(serverContext.ladderEvents)),
 );
 
 /** One `{"type":"tree.changed","latest":...}` frame per committed tree write; an open tab answers with one changes read. */

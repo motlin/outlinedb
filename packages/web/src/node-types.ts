@@ -54,7 +54,6 @@ import type
 import type {ChangesSchema} from "./server/ops/changes.js";
 import type {CustomTreeResponseSchema} from "./server/ops/custom-tree.js";
 import type {FeatureSetResponseSchema, FeaturesResponseSchema} from "./server/ops/features.js";
-import type {LadderEventEnvelopeSchema, LadderFailureSchema, LaddersResponseSchema} from "./server/ops/ladder.js";
 import type {PreferencesSchema} from "./server/ops/preferences.js";
 import type {RelatedResponseSchema} from "./server/ops/related.js";
 import type {HelperTagsSchema, LocationResponseSchema} from "./server/ops/search.js";
@@ -119,9 +118,6 @@ export type CalendarDaysResponse = z.output<typeof CalendarDaysResponseSchema>;
 export type CalendarDotsResponse = z.output<typeof CalendarDotsResponseSchema>;
 export type CalendarEnsureResponse = z.output<typeof CalendarEnsureResponseSchema>;
 export type ChangesResponse = z.output<typeof ChangesSchema>;
-export type LaddersResponse = z.output<typeof LaddersResponseSchema>;
-export type LadderEventEnvelope = z.output<typeof LadderEventEnvelopeSchema>;
-export type LadderFailure = z.output<typeof LadderFailureSchema>;
 export type RelatedResponse = z.output<typeof RelatedResponseSchema>;
 export type HelperTags = z.output<typeof HelperTagsSchema>;
 export type LocationResponse = z.output<typeof LocationResponseSchema>;

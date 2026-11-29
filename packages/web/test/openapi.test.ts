@@ -237,12 +237,6 @@ describe("GET /api/openapi.json", () =>
 							type: "string",
 							description: "What went wrong",
 						},
-						reconcile:
-						{
-							type: "boolean",
-							description:
-								"Set by the ladder routes when the client should refetch the ladder before retrying",
-						},
 					},
 					required: ["error"],
 				},
