@@ -1,5 +1,5 @@
-import {beginDividerResize, cancelledDivider, minimumPaneWidth, resizedDivider} from "./pane-widths.js";
-import type {DividerResize} from "./pane-widths.js";
+import {beginDividerResize, finishedDivider, minimumPaneWidth, resizedDivider} from "./pane-widths.js";
+import type {DividerResize, PaneWidth} from "./pane-widths.js";
 
 /** Upstream `pZ`: the edge zone, in pixels, where a divider drag scrolls the workspace sideways. */
 const EDGE_ZONE = 60;
@@ -12,12 +12,12 @@ export interface SeparatorDeps
 {
 	/** The `[data-pane-scroll-container]` the panes sit in. */
 	scroller: HTMLElement;
-	/** Every pane's width in workspace order, main first. */
-	getWidths: () => number[];
+	/** Every pane's width and manual flag in workspace order, main first. */
+	getPanes: () => PaneWidth[];
 	/** Upstream `ch2.available()`. */
 	available: () => number;
-	/** Store every pane's width in workspace order, main first. */
-	setWidths: (widths: number[]) => void;
+	/** Store every pane's width and manual flag in workspace order, main first. */
+	setPanes: (panes: PaneWidth[]) => void;
 	/** Tell the workspace a drag is under way: it shows the trailing spacer and skips persistence. */
 	setResizing: (resizing: boolean) => void;
 }
@@ -37,9 +37,10 @@ interface Drag
 
 /**
  * Upstream `om1`'s separator effect for the pane at workspace `paneIndex`: a primary-button pointer drag on the
- * separator resizes the pane (and its right neighbour, see `resizedDivider`). The drag auto-scrolls the workspace near
- * its edges, commits on pointerup, and cancels (restoring widths and scroll) on Escape, pointercancel or window blur.
- * Returns the unbind, which also cancels a drag in progress.
+ * separator resizes the pane and refits its neighbours (see `resizedDivider`). Once the pointer has moved, the drag
+ * auto-scrolls the workspace near the edge it moves toward (the left one only while the pane is above its minimum). It
+ * commits on pointerup and cancels (restoring widths and scroll) on Escape, pointercancel or window blur, and either
+ * way blurs the separator. Returns the unbind, which also cancels a drag in progress.
  */
 export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, deps: SeparatorDeps): () => void
 {
@@ -54,7 +55,7 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 			scroller.scrollLeft -
 			current.startScrollLeft -
 			(scroller.getBoundingClientRect().left - current.workspaceLeft);
-		deps.setWidths(resizedDivider(deps.getWidths(), current.resize, delta, deps.available()));
+		deps.setPanes(resizedDivider(deps.getPanes(), current.resize, delta));
 	}
 
 	function finish(commit: boolean): void
@@ -66,9 +67,9 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 		}
 		drag = null;
 		cancelAnimationFrame(current.frame);
+		deps.setPanes(finishedDivider(deps.getPanes(), current.resize, commit));
 		if (!commit)
 		{
-			deps.setWidths(cancelledDivider(deps.getWidths(), current.resize));
 			scroller.scrollLeft = current.startScrollLeft;
 		}
 		scroller.style.scrollBehavior = current.previousScrollBehavior;
@@ -80,6 +81,7 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 		{
 			// The capture may already be gone (the element left the document).
 		}
+		separator.blur();
 		deps.setResizing(false);
 		if (commit)
 		{
@@ -94,6 +96,11 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 		{
 			return;
 		}
+		if (current.direction === 0)
+		{
+			current.frame = requestAnimationFrame(step);
+			return;
+		}
 		const rect = scroller.getBoundingClientRect();
 		const fromRight = rect.right - current.pointerX;
 		const fromLeft = current.pointerX - rect.left;
@@ -104,7 +111,7 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 		else if (
 			current.direction < 0 &&
 			fromLeft < EDGE_ZONE &&
-			(deps.getWidths()[paneIndex] ?? 0) > minimumPaneWidth(deps.getWidths().length, deps.available())
+			(deps.getPanes()[paneIndex]?.width ?? 0) > minimumPaneWidth(deps.getPanes().length, deps.available())
 		)
 		{
 			scroller.scrollLeft -= EDGE_SPEED * Math.min(1, 1 - fromLeft / EDGE_ZONE);
@@ -119,7 +126,7 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 		{
 			return;
 		}
-		const resize = beginDividerResize(deps.getWidths(), paneIndex);
+		const resize = beginDividerResize(deps.getPanes(), paneIndex, deps.available());
 		if (resize === null)
 		{
 			return;
@@ -157,6 +164,7 @@ export function bindPaneSeparator(separator: HTMLElement, paneIndex: number, dep
 		drag.direction = Math.sign(event.clientX - drag.pointerX) || drag.direction;
 		drag.pointerX = event.clientX;
 		apply(drag);
+		event.preventDefault();
 	};
 	const onPointerUp = (event: PointerEvent): void =>
 	{
@@ -221,14 +229,14 @@ export interface SeparatorKeyEvent
 
 export interface SeparatorKeyDeps
 {
-	getWidths: () => number[];
+	getPanes: () => PaneWidth[];
 	available: () => number;
-	setWidths: (widths: number[]) => void;
+	setPanes: (panes: PaneWidth[]) => void;
 }
 
 /**
  * Upstream's separator `onKeyDown`: only ArrowLeft and ArrowRight (10px, 50px with Shift) and Home (the pane's
- * minimum) resize; they begin, apply and commit at once, then scroll the separator into view on the next frame and
+ * minimum) resize; they begin, apply and commit at once (marking the pane resized by hand), then scroll the separator into view on the next frame and
  * dispatch a window `resize`. Every other key is left alone.
  */
 export function handleSeparatorKey(event: SeparatorKeyEvent, paneIndex: number, deps: SeparatorKeyDeps): void
@@ -239,21 +247,15 @@ export function handleSeparatorKey(event: SeparatorKeyEvent, paneIndex: number, 
 	}
 	event.preventDefault();
 	event.stopPropagation();
-	const widths = deps.getWidths();
-	const resize = beginDividerResize(widths, paneIndex);
+	const panes = deps.getPanes();
+	const resize = beginDividerResize(panes, paneIndex, deps.available());
 	if (resize === null)
 	{
 		return;
 	}
-	const available = deps.available();
 	const step = event.shiftKey ? KEY_STEP_SHIFT : KEY_STEP;
-	const delta =
-		event.key === "Home"
-			? minimumPaneWidth(widths.length, available) - resize.width
-			: event.key === "ArrowLeft"
-				? -step
-				: step;
-	deps.setWidths(resizedDivider(widths, resize, delta, available));
+	const delta = event.key === "Home" ? resize.minWidth - resize.width : event.key === "ArrowLeft" ? -step : step;
+	deps.setPanes(finishedDivider(resizedDivider(panes, resize, delta), resize, true));
 	const target = event.currentTarget;
 	requestAnimationFrame(() =>
 	{

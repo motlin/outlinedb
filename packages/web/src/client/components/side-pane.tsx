@@ -17,7 +17,7 @@ import type {ReorderView} from "../pane-reorder.js";
 import {bindPaneSeparator, handleSeparatorKey} from "../pane-resize.js";
 import {paneCrumbOptions} from "../breadcrumb-layout.js";
 import {MIN_PANE_WIDTH, NARROW_PANE_WIDTH, minimumPaneWidth} from "../pane-widths.js";
-import {useOutlineStore, workspaceAvailableWidth, workspaceWidths} from "../stores/outline.js";
+import {useOutlineStore, workspaceAvailableWidth, workspacePaneWidths, workspaceWidths} from "../stores/outline.js";
 import {Breadcrumbs} from "./breadcrumbs.js";
 import {FaIcon} from "./fa-icons.js";
 import {POPUP_Z} from "./flyout/popover-box.js";
@@ -294,7 +294,7 @@ function PaneSeparator({index}: {index: number})
 	const paneWidths = useOutlineStore((state) => state.paneWidths);
 	const workspaceWidth = useOutlineStore((state) => state.workspaceWidth);
 	const leftBarOffset = useOutlineStore((state) => state.leftBarOffset);
-	const setPaneWidths = useOutlineStore((state) => state.setPaneWidths);
+	const setWorkspacePaneWidths = useOutlineStore((state) => state.setWorkspacePaneWidths);
 	const setPaneResizing = useOutlineStore((state) => state.setPaneResizing);
 	const ref = useRef<HTMLDivElement>(null);
 	const ids = [MAIN_PANE_ID, ...panes.map((pane) => pane.id)];
@@ -315,9 +315,9 @@ function PaneSeparator({index}: {index: number})
 	const nextWidth = widths[index + 1];
 	const deps =
 	{
-		getWidths: () => workspaceWidths(useOutlineStore.getState()),
+		getPanes: () => workspacePaneWidths(useOutlineStore.getState()),
 		available: () => workspaceAvailableWidth(useOutlineStore.getState()),
-		setWidths: setPaneWidths,
+		setPanes: setWorkspacePaneWidths,
 	};
 	useEffect(() =>
 	{
@@ -334,13 +334,13 @@ function PaneSeparator({index}: {index: number})
 			index,
 			{
 				scroller,
-				getWidths: () => workspaceWidths(useOutlineStore.getState()),
+				getPanes: () => workspacePaneWidths(useOutlineStore.getState()),
 				available: () => workspaceAvailableWidth(useOutlineStore.getState()),
-				setWidths: setPaneWidths,
+				setPanes: setWorkspacePaneWidths,
 				setResizing: setPaneResizing,
 			},
 		);
-	}, [index, setPaneResizing, setPaneWidths]);
+	}, [index, setPaneResizing, setWorkspacePaneWidths]);
 	return (
 		<div
 			aria-controls={nextId === undefined ? `pane-${ids[index]}` : `pane-${ids[index]} pane-${nextId}`}

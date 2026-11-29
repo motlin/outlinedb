@@ -12,7 +12,7 @@ import
 	PANE_GUTTER,
 	availablePaneWidth,
 	beginDividerResize,
-	cancelledDivider,
+	finishedDivider,
 	minimumPaneWidth,
 	paneWidth,
 	resizedDivider,
@@ -2594,39 +2594,59 @@ describe("pane store", () =>
 
 	describe("resizePaneDivider", () =>
 	{
-		it("moves a divider by the delta, growing the right neighbour back to fill the workspace on a shrink", async () =>
+		it("moves a divider by the delta, refits every pane to its right and marks the pane resized by hand", async () =>
 		{
 			const store = await loadStore();
+			store.getState().setWorkspaceWidth(1504);
 			const a = store.getState().openPane("alice");
-			store.getState().setWorkspaceWidth(1416);
-			store.getState().setPaneWidths([716, 716]);
-			store.getState().resizePaneDivider(0, -10);
-			const first = store.getState().paneWidths;
+			const b = store.getState().openPane("bob");
+			const rounded = () =>
+				Object.fromEntries(
+					Object.entries(store.getState().paneWidths).map(([id, width]) => [
+						id,
+						{
+							...width,
+							width: Math.round(width.width * 100) / 100,
+						},
+					]),
+				);
+			const opened = rounded();
 			store.getState().resizePaneDivider(0, -50);
-			const second = store.getState().paneWidths;
-			store.getState().resizePaneDivider(0, 50);
+			const shrunk = rounded();
+			store.getState().resizePaneDivider(0, 150);
 			expect(
 				{
-					first,
-					second,
-					third: store.getState().paneWidths,
+					opened,
+					shrunk,
+					grown: rounded(),
 				},
 			).toStrictEqual(
 				{
-					first:
+					opened:
 					{
-						main: auto(706),
-						[a]: auto(716),
+						main: auto(501.33),
+						[a]: auto(501.33),
+						[b]: auto(501.33),
 					},
-					second:
+					shrunk:
 					{
-						main: auto(656),
-						[a]: auto(760),
+						main:
+						{
+							width: 451.33,
+							manual: true,
+						},
+						[a]: auto(526.33),
+						[b]: auto(526.33),
 					},
-					third:
+					grown:
 					{
-						main: auto(706),
-						[a]: auto(760),
+						main:
+						{
+							width: 601.33,
+							manual: true,
+						},
+						[a]: auto(451.33),
+						[b]: auto(451.33),
 					},
 				},
 			);
@@ -4126,158 +4146,156 @@ describe("pane widths", () =>
 
 	describe("divider resize", () =>
 	{
-		const available = 1416;
+		const available = 1504;
+		const third = available / 3;
+		const thirds = [auto(third), auto(third), auto(third)];
 
-		it("begins on a pane with its right neighbour's width, and refuses an unknown pane", () =>
+		function manual(width: number):
+		{
+			width: number;
+			manual: boolean;
+		}
+		{
+			return {
+				width,
+				manual: true,
+			};
+		}
+
+		function rounded(
+			panes: readonly
+			{
+				width: number;
+				manual: boolean;
+			}[],
+		):
+		{
+			width: number;
+			manual: boolean;
+		}[]
+		{
+			return panes.map((pane) => (
+			{
+				...pane,
+				width: Math.round(pane.width * 100) / 100,
+			}));
+		}
+
+		/** Upstream's keyboard step: begin, resize by `delta` (or to the minimum), commit. */
+		function step(
+			panes: readonly
+			{
+				width: number;
+				manual: boolean;
+			}[],
+			index: number,
+			delta: number | "home",
+			width = available,
+		):
+		{
+			width: number;
+			manual: boolean;
+		}[]
+		{
+			const resize = beginDividerResize(panes, index, width);
+			if (resize === null)
+			{
+				throw new Error("no resize");
+			}
+			const by = delta === "home" ? resize.minWidth - resize.width : delta;
+			return finishedDivider(resizedDivider(panes, resize, by), resize, true);
+		}
+
+		it("begins with the resizable panes to the right, narrowest first, and refuses an unknown pane", () =>
 		{
 			expect([
-				beginDividerResize([716, 716], 0),
-				beginDividerResize([716, 716], 1),
-				beginDividerResize([716, 716], 2),
+				beginDividerResize([auto(600), manual(500), auto(700), auto(450)], 0, 2000),
+				beginDividerResize(thirds, 3, available),
 			]).toStrictEqual([
 				{
 					index: 0,
-					width: 716,
-					rightWidth: 716,
-				},
-				{
-					index: 1,
-					width: 716,
-					rightWidth: null,
+					width: 600,
+					minWidth: 400,
+					neighbours: [
+						{
+							index: 3,
+							width: 450,
+						},
+						{
+							index: 2,
+							width: 700,
+						},
+					],
+					neighboursWidth: 1150,
+					freeWidth: -250,
+					shrinkNeighbours: false,
+					proportional: false,
 				},
 				null,
 			]);
 		});
 
-		it("shrinks the pane and grows the right neighbour to keep the row filling the workspace", () =>
+		it("spreads the freed or taken width over every right neighbour, like upstream's live 1504px row", () =>
 		{
-			const first = resizedDivider(
-				[716, 716],
-				{
-					index: 0,
-					width: 716,
-					rightWidth: 716,
-				},
-				-10,
-				available,
-			);
-			const second = resizedDivider(
-				first,
-				{
-					index: 0,
-					width: 706,
-					rightWidth: 716,
-				},
-				-50,
-				available,
-			);
+			const shrink = step(thirds, 0, -50);
+			const grow = step(shrink, 0, 150);
+			const overflow = step(shrink, 0, 300);
+			const home = step(overflow, 0, "home");
 			expect(
 				{
-					first,
-					second,
+					shrink: rounded(shrink),
+					grow: rounded(grow),
+					overflow: rounded(overflow),
+					home: rounded(home),
 				},
 			).toStrictEqual(
 				{
-					first: [706, 716],
-					second: [656, 760],
+					shrink: [manual(451.33), auto(526.33), auto(526.33)],
+					grow: [manual(601.33), auto(451.33), auto(451.33)],
+					overflow: [manual(751.33), auto(400), auto(400)],
+					home: [manual(400), auto(552), auto(552)],
 				},
 			);
 		});
 
-		it("grows the pane without shrinking its right neighbour, so the workspace overflows", () =>
+		it("never shrinks the neighbours of an overflowing row, takes the last pane's neighbours from its left, and shares in proportion when all were resized by hand", () =>
 		{
 			expect(
-				resizedDivider(
-					[656, 760],
-					{
-						index: 0,
-						width: 656,
-						rightWidth: 760,
-					},
-					50,
-					available,
-				),
-			).toStrictEqual([706, 760]);
+				{
+					overflowGrow: rounded(step([manual(751.33), auto(400), auto(400)], 0, 50)),
+					last: rounded(step(thirds, 2, -50)),
+					proportional: rounded(step([auto(600), manual(800), manual(400)], 0, -100, 1800)),
+				},
+			).toStrictEqual(
+				{
+					overflowGrow: [manual(801.33), auto(400), auto(400)],
+					last: [auto(526.33), auto(526.33), manual(451.33)],
+					proportional: [manual(500), manual(866.67), manual(433.33)],
+				},
+			);
 		});
 
-		it("stops at the pane's minimum", () =>
+		it("restores every start width on cancel, ignores a non-finite delta, and commits an unchanged width as automatic", () =>
 		{
+			const resize = beginDividerResize(thirds, 0, available);
+			if (resize === null)
+			{
+				throw new Error("no resize");
+			}
+			const moved = resizedDivider(thirds, resize, 300);
 			expect(
-				resizedDivider(
-					[706, 760],
-					{
-						index: 0,
-						width: 706,
-						rightWidth: 760,
-					},
-					400 - 706,
-					available,
-				),
-			).toStrictEqual([400, 1016]);
-			expect(
-				resizedDivider(
-					[400, 1016],
-					{
-						index: 1,
-						width: 1016,
-						rightWidth: null,
-					},
-					-700,
-					available,
-				),
-			).toStrictEqual([400, 400]);
-			expect(
-				resizedDivider(
-					[400, 1016],
-					{
-						index: 1,
-						width: 1016,
-						rightWidth: null,
-					},
-					50,
-					available,
-				),
-			).toStrictEqual([400, 1066]);
-		});
-
-		it("ignores a non-finite delta", () =>
-		{
-			expect(
-				resizedDivider(
-					[716, 716],
-					{
-						index: 0,
-						width: 716,
-						rightWidth: 716,
-					},
-					Number.NaN,
-					available,
-				),
-			).toStrictEqual([716, 716]);
-		});
-
-		it("restores both start widths when cancelled", () =>
-		{
-			expect(
-				cancelledDivider(
-					[350, 1066, 400],
-					{
-						index: 0,
-						width: 716,
-						rightWidth: 716,
-					},
-				),
-			).toStrictEqual([716, 716, 400]);
-			expect(
-				cancelledDivider(
-					[350, 1066],
-					{
-						index: 1,
-						width: 900,
-						rightWidth: null,
-					},
-				),
-			).toStrictEqual([350, 900]);
+				{
+					cancelled: finishedDivider(moved, resize, false),
+					nan: resizedDivider(thirds, resize, Number.NaN),
+					unchanged: finishedDivider(resizedDivider(thirds, resize, 0), resize, true),
+				},
+			).toStrictEqual(
+				{
+					cancelled: thirds,
+					nan: thirds,
+					unchanged: thirds,
+				},
+			);
 		});
 	});
 });

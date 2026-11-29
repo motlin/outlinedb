@@ -262,6 +262,7 @@ describe("pane resize", () =>
 	{
 		const scroller = document.createElement("div");
 		const separator = document.createElement("div");
+		separator.tabIndex = 0;
 		document.body.append(scroller, separator);
 		scroller.getBoundingClientRect = () =>
 			(
@@ -274,6 +275,7 @@ describe("pane resize", () =>
 		const state =
 		{
 			widths: [...initial],
+			manual: initial.map(() => false),
 			resizing: [] as boolean[],
 			resizeEvents: 0,
 		};
@@ -293,11 +295,17 @@ describe("pane resize", () =>
 			0,
 			{
 				scroller,
-				getWidths: () => state.widths,
+				getPanes: () =>
+					state.widths.map((width, index) => (
+					{
+						width,
+						manual: state.manual[index] ?? false,
+					})),
 				available: () => AVAILABLE,
-				setWidths: (widths) =>
+				setPanes: (panes) =>
 				{
-					state.widths = widths;
+					state.widths = panes.map((pane) => pane.width);
+					state.manual = panes.map((pane) => pane.manual);
 				},
 				setResizing: (resizing) =>
 				{
@@ -321,14 +329,14 @@ describe("pane resize", () =>
 
 	describe("bindPaneSeparator", () =>
 	{
-		it("drags the divider, then Escape restores the start widths without focusing anything else", () =>
+		it("drags the divider, shrinking the right neighbour while the row fits, then Escape restores the start widths and blurs the separator", () =>
 		{
-			const {separator, state, stop} = setup([350, 1066]);
+			const {separator, state, stop} = setup([500, 916]);
 			separator.dispatchEvent(
 				pointerEvent(
 					"pointerdown",
 					{
-						clientX: 350,
+						clientX: 500,
 					},
 				),
 			);
@@ -336,16 +344,17 @@ describe("pane resize", () =>
 				pointerEvent(
 					"pointermove",
 					{
-						clientX: 450,
+						clientX: 600,
 					},
 				),
 			);
+			const focusedDuring = document.activeElement === separator;
 			const afterFirst = [...state.widths];
 			document.dispatchEvent(
 				pointerEvent(
 					"pointermove",
 					{
-						clientX: 410,
+						clientX: 560,
 					},
 				),
 			);
@@ -359,21 +368,28 @@ describe("pane resize", () =>
 				},
 			);
 			document.dispatchEvent(escape);
+			const focusedAfter = document.activeElement === separator;
 			stop();
 			expect(
 				{
 					afterFirst,
 					afterBack,
 					restored: state.widths,
+					manual: state.manual,
+					focusedDuring,
+					focusedAfter,
 					escapePrevented: escape.defaultPrevented,
 					resizing: state.resizing,
 					resizeEvents: state.resizeEvents,
 				},
 			).toStrictEqual(
 				{
-					afterFirst: [450, 1066],
-					afterBack: [410, 1066],
-					restored: [350, 1066],
+					afterFirst: [600, 816],
+					afterBack: [560, 856],
+					restored: [500, 916],
+					manual: [false, false],
+					focusedDuring: true,
+					focusedAfter: false,
 					escapePrevented: true,
 					resizing: [true, false],
 					resizeEvents: 0,
@@ -381,14 +397,14 @@ describe("pane resize", () =>
 			);
 		});
 
-		it("commits on pointerup with exactly one window resize event", () =>
+		it("commits on pointerup with exactly one window resize event, marking the pane resized by hand", () =>
 		{
-			const {separator, state, stop} = setup([350, 1066]);
+			const {separator, state, stop} = setup([500, 916]);
 			separator.dispatchEvent(
 				pointerEvent(
 					"pointerdown",
 					{
-						clientX: 350,
+						clientX: 500,
 					},
 				),
 			);
@@ -396,7 +412,7 @@ describe("pane resize", () =>
 				pointerEvent(
 					"pointerup",
 					{
-						clientX: 400,
+						clientX: 550,
 					},
 				),
 			);
@@ -412,12 +428,14 @@ describe("pane resize", () =>
 			expect(
 				{
 					widths: state.widths,
+					manual: state.manual,
 					resizing: state.resizing,
 					resizeEvents: state.resizeEvents,
 				},
 			).toStrictEqual(
 				{
-					widths: [400, 1066],
+					widths: [550, 866],
+					manual: [true, false],
 					resizing: [true, false],
 					resizeEvents: 1,
 				},
@@ -426,12 +444,12 @@ describe("pane resize", () =>
 
 		it("scrolls the workspace each frame near its right edge, faster the closer the pointer is", () =>
 		{
-			const {scroller, separator, state, stop} = setup([350, 1066]);
+			const {scroller, separator, state, stop} = setup([500, 916]);
 			separator.dispatchEvent(
 				pointerEvent(
 					"pointerdown",
 					{
-						clientX: 350,
+						clientX: 500,
 					},
 				),
 			);
@@ -473,12 +491,12 @@ describe("pane resize", () =>
 
 		it("restores widths, scroll position and scroll behavior on pointercancel", () =>
 		{
-			const {scroller, separator, state, stop} = setup([350, 1066]);
+			const {scroller, separator, state, stop} = setup([500, 916]);
 			separator.dispatchEvent(
 				pointerEvent(
 					"pointerdown",
 					{
-						clientX: 350,
+						clientX: 500,
 					},
 				),
 			);
@@ -504,7 +522,7 @@ describe("pane resize", () =>
 				{
 					during: "auto",
 					after: "",
-					widths: [350, 1066],
+					widths: [500, 916],
 					scrollLeft: 0,
 				},
 			);
@@ -512,12 +530,12 @@ describe("pane resize", () =>
 
 		it("ignores a non-primary-button press", () =>
 		{
-			const {separator, state, stop} = setup([350, 1066]);
+			const {separator, state, stop} = setup([500, 916]);
 			separator.dispatchEvent(
 				pointerEvent(
 					"pointerdown",
 					{
-						clientX: 350,
+						clientX: 500,
 						button: 2,
 					},
 				),
@@ -538,7 +556,7 @@ describe("pane resize", () =>
 				},
 			).toStrictEqual(
 				{
-					widths: [350, 1066],
+					widths: [500, 916],
 					resizing: [],
 				},
 			);
@@ -546,12 +564,12 @@ describe("pane resize", () =>
 
 		it("cancels a drag when unbound", () =>
 		{
-			const {separator, state, stop} = setup([350, 1066]);
+			const {separator, state, stop} = setup([500, 916]);
 			separator.dispatchEvent(
 				pointerEvent(
 					"pointerdown",
 					{
-						clientX: 350,
+						clientX: 500,
 					},
 				),
 			);
@@ -571,7 +589,7 @@ describe("pane resize", () =>
 				},
 			).toStrictEqual(
 				{
-					widths: [350, 1066],
+					widths: [500, 916],
 					resizing: [true, false],
 				},
 			);
@@ -580,11 +598,18 @@ describe("pane resize", () =>
 
 	describe("handleSeparatorKey", () =>
 	{
-		function press(widths: number[], index: number, key: string, shiftKey = false)
+		function press(
+			widths: number[],
+			index: number,
+			key: string,
+			shiftKey = false,
+			manual = widths.map(() => false),
+		)
 		{
 			const state =
 			{
 				widths,
+				manual,
 				prevented: false,
 				stopped: false,
 				scrolled: 0,
@@ -617,11 +642,17 @@ describe("pane resize", () =>
 				},
 				index,
 				{
-					getWidths: () => state.widths,
+					getPanes: () =>
+						state.widths.map((width, at) => (
+						{
+							width,
+							manual: state.manual[at] ?? false,
+						})),
 					available: () => AVAILABLE,
-					setWidths: (next) =>
+					setPanes: (next) =>
 					{
-						state.widths = next;
+						state.widths = next.map((pane) => pane.width);
+						state.manual = next.map((pane) => pane.manual);
 					},
 				},
 			);
@@ -632,24 +663,26 @@ describe("pane resize", () =>
 
 		it("resizes by 10px, 50px with Shift, or to the minimum with Home, like upstream", () =>
 		{
-			const left = press([716, 716], 0, "ArrowLeft");
-			const shiftLeft = press(left.widths, 0, "ArrowLeft", true);
-			const shiftRight = press(shiftLeft.widths, 0, "ArrowRight", true);
-			const home = press(shiftRight.widths, 0, "Home");
+			const left = press([708, 708], 0, "ArrowLeft");
+			const shiftLeft = press(left.widths, 0, "ArrowLeft", true, left.manual);
+			const shiftRight = press(shiftLeft.widths, 0, "ArrowRight", true, shiftLeft.manual);
+			const home = press(shiftRight.widths, 0, "Home", false, shiftRight.manual);
 			expect(
 				{
 					left: left.widths,
 					shiftLeft: shiftLeft.widths,
 					shiftRight: shiftRight.widths,
 					home: home.widths,
+					manual: home.manual,
 					handled: [left, home].map((s) => [s.prevented, s.stopped, s.scrolled, s.resizeEvents]),
 				},
 			).toStrictEqual(
 				{
-					left: [706, 716],
-					shiftLeft: [656, 760],
-					shiftRight: [706, 760],
+					left: [698, 718],
+					shiftLeft: [648, 768],
+					shiftRight: [698, 718],
 					home: [400, 1016],
+					manual: [true, false],
 					handled: [
 						[true, true, 1, 1],
 						[true, true, 1, 1],

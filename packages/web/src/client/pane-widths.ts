@@ -33,11 +33,6 @@ export function availablePaneWidth(workspaceWidth: number | null, innerWidth: nu
 	return workspaceWidth ?? Math.max(0, innerWidth - leftOffset - PANE_GUTTER);
 }
 
-function sumExcept(widths: readonly number[], skip: number): number
-{
-	return widths.reduce((sum, width, index) => (index === skip ? sum : sum + width), 0);
-}
-
 /** Upstream `ch2.minimum`: 400 with two or more panes, else the whole workspace. */
 export function minimumPaneWidth(paneCount: number, available: number): number
 {
@@ -111,65 +106,135 @@ export function resolveWidths(
 	return next;
 }
 
-/** What a divider resize remembers from its start (upstream `state.resize`): the pane and its right neighbour. */
+/** A pane a divider resize refits, and its width when the resize began. */
+export interface DividerNeighbour
+{
+	index: number;
+	width: number;
+}
+
+/** What a divider resize remembers from its start (upstream `state.resize`). */
 export interface DividerResize
 {
 	index: number;
 	width: number;
-	rightWidth: number | null;
+	minWidth: number;
+	/** The resizable panes to the right (for the last pane, to its left), narrowest first. */
+	neighbours: DividerNeighbour[];
+	neighboursWidth: number;
+	/** `available` less every pane's width at the start; negative when the row overflows. */
+	freeWidth: number;
+	/** The neighbours may shrink (not just grow): the pane has a right neighbour and the row fit the workspace. */
+	shrinkNeighbours: boolean;
+	/** Every neighbour was resized by hand, so they share the free width in proportion to their widths. */
+	proportional: boolean;
 }
 
-/** Upstream `ch2.beginResize`; null for a pane that is not in the workspace. */
-export function beginDividerResize(widths: readonly number[], index: number): DividerResize | null
+/**
+ * Upstream `ch2.beginResize`; null for a pane that is not in the workspace. The neighbours are the panes after `index`,
+ * or before it for the last pane, narrowed to the ones not resized by hand unless every one was.
+ */
+export function beginDividerResize(panes: readonly PaneWidth[], index: number, available: number): DividerResize | null
 {
-	const width = widths[index];
-	if (width === undefined)
+	const pane = panes[index];
+	if (pane === undefined)
 	{
 		return null;
 	}
+	const indexes = panes.map((_pane, at) => at);
+	const right = indexes.slice(index + 1);
+	const candidates = right.length > 0 ? right : indexes.slice(0, index);
+	const automatic = candidates.filter((at) => panes[at]?.manual !== true);
+	const proportional = automatic.length === 0;
+	const neighbours = (proportional ? candidates : automatic)
+		.map((at) => (
+		{
+			index: at,
+			width: panes[at]?.width ?? 0,
+		}))
+		.toSorted((a, b) => a.width - b.width);
+	const total = totalWidth(panes);
 	return {
 		index,
-		width,
-		rightWidth: widths[index + 1] ?? null,
+		width: pane.width,
+		minWidth: minimumPaneWidth(panes.length, available),
+		neighbours,
+		neighboursWidth: neighbours.reduce((sum, neighbour) => sum + neighbour.width, 0),
+		freeWidth: available - total,
+		shrinkNeighbours: right.length > 0 && !proportional && Math.round(total) <= available,
+		proportional,
 	};
 }
 
 /**
- * Upstream `ch2.resizeDivider`: the pane's width is its start width plus `delta`, at least its minimum. Growing
- * changes nothing else, so the workspace overflows; shrinking lets the right neighbour grow to keep the row filling it.
+ * Upstream `ch2.resizeDivider`: the pane's width is its start width plus `delta`, at least its minimum. The free width
+ * left over (floored at 0 unless the neighbours may shrink) is spread over the neighbours, narrowest first, equally or
+ * in proportion when all were resized by hand, each at or above the minimum.
  */
-export function resizedDivider(
-	widths: readonly number[],
-	resize: DividerResize,
-	delta: number,
-	available: number,
-): number[]
+export function resizedDivider(panes: readonly PaneWidth[], resize: DividerResize, delta: number): PaneWidth[]
 {
-	const current = widths[resize.index];
-	if (!Number.isFinite(delta) || current === undefined)
+	const next = panes.map((pane) => (
 	{
-		return [...widths];
-	}
-	const width = Math.max(minimumPaneWidth(widths.length, available), resize.width + delta);
-	const next = [...widths];
-	next[resize.index] = width;
-	const neighbour = widths[resize.index + 1];
-	if (width - current > 0 || resize.rightWidth === null || neighbour === undefined)
+		...pane,
+	}));
+	const pane = next[resize.index];
+	if (!Number.isFinite(delta) || pane === undefined)
 	{
 		return next;
 	}
-	next[resize.index + 1] = Math.max(neighbour, available - sumExcept(next, resize.index + 1));
+	const width = Math.max(resize.minWidth, resize.width + delta);
+	let total = resize.neighboursWidth;
+	let count = resize.neighbours.length;
+	let free = resize.freeWidth - (width - resize.width);
+	if (!resize.shrinkNeighbours)
+	{
+		free = Math.max(0, free);
+	}
+	pane.width = width;
+	for (const neighbour of resize.neighbours)
+	{
+		const target = next[neighbour.index];
+		const share = resize.proportional ? (free * neighbour.width) / total : free / count;
+		const resized = paneWidth(neighbour.width + share);
+		if (target !== undefined)
+		{
+			target.width = resized;
+		}
+		free -= resized - neighbour.width;
+		total -= neighbour.width;
+		count--;
+	}
 	return next;
 }
 
-/** Upstream `finishResize(id, false)`: both start widths back. */
-export function cancelledDivider(widths: readonly number[], resize: DividerResize): number[]
+/**
+ * Upstream `ch2.finishResize`: a commit marks the pane resized by hand when its width changed; a cancel restores the
+ * start width of the pane and every neighbour.
+ */
+export function finishedDivider(panes: readonly PaneWidth[], resize: DividerResize, commit: boolean): PaneWidth[]
 {
-	const next = [...widths];
-	next[resize.index] = resize.width;
-	if (resize.rightWidth !== null)
+	const next = panes.map((pane) => (
 	{
-		next[resize.index + 1] = resize.rightWidth;
+		...pane,
+	}));
+	const pane = next[resize.index];
+	if (pane === undefined)
+	{
+		return next;
+	}
+	if (commit)
+	{
+		pane.manual ||= pane.width !== resize.width;
+		return next;
+	}
+	pane.width = resize.width;
+	for (const neighbour of resize.neighbours)
+	{
+		const target = next[neighbour.index];
+		if (target !== undefined)
+		{
+			target.width = neighbour.width;
+		}
 	}
 	return next;
 }

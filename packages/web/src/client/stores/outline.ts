@@ -25,7 +25,15 @@ import type {SelectionState} from "../item-selection.js";
 import type {DropIndicator} from "../bullet-drag-state.js";
 import {locationUrl, shortId} from "../location.js";
 import {createPaneId, workspaceFragments} from "../pane-url.js";
-import {availablePaneWidth, beginDividerResize, paneWidth, resizedDivider, resolveWidths} from "../pane-widths.js";
+import
+{
+	availablePaneWidth,
+	beginDividerResize,
+	finishedDivider,
+	paneWidth,
+	resizedDivider,
+	resolveWidths,
+} from "../pane-widths.js";
 import type {PaneWidth} from "../pane-widths.js";
 import {caretTextOffset, editorElement, selectionTextRange} from "../caret-dom.js";
 import type {CommandContext} from "../keys/dispatch.js";
@@ -765,13 +773,18 @@ interface OutlineActions
 	 * width per pane.
 	 */
 	setPaneWidths: (widths: readonly number[]) => void;
+	/** Set every pane's width and manual flag in workspace order, main first; ignored unless it names every pane. */
+	setWorkspacePaneWidths: (panes: readonly PaneWidth[]) => void;
 	/**
 	 * Upstream's workspace-width reaction: remember the measured width, and resolve the pane widths against it, refitting
 	 * every pane when they filled the previous width. Does nothing to the panes while a divider drag is under way.
 	 */
 	setWorkspaceWidth: (width: number | null) => void;
 	setPaneResizing: (resizing: boolean) => void;
-	/** Upstream's keyboard divider resize: move the divider on the right of pane `index` by `delta` pixels. */
+	/**
+	 * Upstream's keyboard divider resize: move the divider on the right of pane `index` by `delta` pixels, refit its
+	 * neighbours and commit, marking the pane resized by hand.
+	 */
 	resizePaneDivider: (index: number, delta: number) => void;
 	/** Make `paneId` the active pane; a no-op for a pane that is not open. */
 	setActivePane: (paneId: string) => void;
@@ -901,7 +914,19 @@ function workspacePaneIds(state: Pick<OutlineState, "panes">): string[]
 /** Every pane's width in workspace order, main first; empty with no pane open. */
 export function workspaceWidths(state: Pick<OutlineState, "panes" | "paneWidths">): number[]
 {
-	return state.panes.length === 0 ? [] : workspacePaneIds(state).map((id) => paneWidth(state.paneWidths[id]?.width));
+	return workspacePaneWidths(state).map((pane) => pane.width);
+}
+
+/** Every pane's width and manual flag in workspace order, main first; empty with no pane open. */
+export function workspacePaneWidths(state: Pick<OutlineState, "panes" | "paneWidths">): PaneWidth[]
+{
+	return state.panes.length === 0
+		? []
+		: workspacePaneIds(state).map((id) => (
+			{
+				width: paneWidth(state.paneWidths[id]?.width),
+				manual: state.paneWidths[id]?.manual ?? false,
+			}));
 }
 
 /** Upstream `ch2.available`: the measured workspace width, else the window beside the left bar less the gutter. */
@@ -2705,18 +2730,24 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 	{
 		const state = get();
 		const ids = workspacePaneIds(state);
-		if (state.panes.length > 0 && widths.length === ids.length)
+		state.setWorkspacePaneWidths(
+			widths.map((width, index) => (
+			{
+				width,
+				manual: state.paneWidths[ids[index] ?? ""]?.manual ?? false,
+			})),
+		);
+	},
+
+	setWorkspacePaneWidths: (panes) =>
+	{
+		const state = get();
+		const ids = workspacePaneIds(state);
+		if (state.panes.length > 0 && panes.length === ids.length)
 		{
 			set(
 				{
-					paneWidths: widthsById(
-						ids,
-						widths.map((width, index) => (
-						{
-							width,
-							manual: state.paneWidths[ids[index] ?? ""]?.manual ?? false,
-						})),
-					),
+					paneWidths: widthsById(ids, panes),
 				},
 			);
 		}
@@ -2759,11 +2790,11 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 	resizePaneDivider: (index, delta) =>
 	{
 		const state = get();
-		const widths = workspaceWidths(state);
-		const resize = beginDividerResize(widths, index);
+		const panes = workspacePaneWidths(state);
+		const resize = beginDividerResize(panes, index, workspaceAvailableWidth(state));
 		if (resize !== null)
 		{
-			state.setPaneWidths(resizedDivider(widths, resize, delta, workspaceAvailableWidth(state)));
+			state.setWorkspacePaneWidths(finishedDivider(resizedDivider(panes, resize, delta), resize, true));
 		}
 	},
 
