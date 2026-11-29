@@ -66,7 +66,7 @@ import {pendingCreates} from "../pending-creates.js";
 import {expansionSaved} from "../pending-expansion-saves.js";
 import {pendingMoves} from "../pending-moves.js";
 import {MAIN_PANE_ID} from "../pane-ids.js";
-import {toUndoOps} from "../tree-ops.js";
+import {planDuplicate, toUndoOps} from "../tree-ops.js";
 import {serializeWrite} from "../write-order.js";
 import type {BlockMove, UndoableMutation} from "../tree-ops.js";
 import {toRequestStatusError} from "../request-error.js";
@@ -1088,6 +1088,24 @@ function planEdit(
  */
 /** Saves of each node still in flight; only the last one to answer writes the server's text into the cache. */
 const pendingSaves = new Map<string, number>();
+/** Callers waiting for a node's saves to drain (see `savesSettled`). */
+const saveWaiters = new Map<string, (() => void)[]>();
+
+/** Resolves once no save of any of `ids` is in flight, so a server-side copy reads the text the user just typed. */
+async function savesSettled(ids: readonly string[]): Promise<void>
+{
+	await Promise.all(
+		ids
+			.filter((id) => pendingSaves.has(id))
+			.map(
+				async (id) =>
+					new Promise<void>((resolve) =>
+					{
+						saveWaiters.set(id, [...(saveWaiters.get(id) ?? []), resolve]);
+					}),
+			),
+	);
+}
 
 const preEditSnapshots = new WeakMap<
 	UpdateNodeRequest &
@@ -1255,6 +1273,11 @@ export function useUpdateNode()
 				if (pending === 0)
 				{
 					pendingSaves.delete(nodeId);
+					for (const resolve of saveWaiters.get(nodeId) ?? [])
+					{
+						resolve();
+					}
+					saveWaiters.delete(nodeId);
 				}
 				else
 				{
@@ -2227,6 +2250,44 @@ export async function copyNodesAt(
 	{
 		slot.settle([]);
 		throw error;
+	}
+}
+
+/**
+ * ⇧⌘D and the row menu's Duplicate: deep-copy `node` to the slot right after it, once its siblings are cached (the
+ * zoom root's may not be) and its unsaved text has reached the server. Resolves to the copy's id, or undefined (with an
+ * error notification) when the write fails.
+ */
+export async function duplicateAfter(
+	queryClient: QueryClient,
+	node: Pick<NodeResponse, "id" | "parent_id" | "priority">,
+): Promise<string | undefined>
+{
+	await queryClient.query(
+		{
+			queryKey: nodeKeys.children(node.parent_id),
+			queryFn: async () => fetchChildren(node.parent_id),
+			staleTime: "static",
+		},
+	);
+	const plan = planDuplicate(queryClient, node);
+	if (plan === null)
+	{
+		return undefined;
+	}
+	await savesSettled(plan.ids);
+	try
+	{
+		const [id] = await copyNodesAt(queryClient, "duplicate", plan.ids, plan.parentId, plan.index);
+		await syncNodeChanges(queryClient);
+		return id;
+	}
+	catch (error)
+	{
+		useOutlineStore
+			.getState()
+			.addErrorNotification(`Failed to duplicate: ${error instanceof Error ? error.message : "error"}`);
+		return undefined;
 	}
 }
 

@@ -30,7 +30,7 @@ import
 	planAddSibling,
 	planBlockMove,
 	planDuplicate,
-	planEditedDuplicate,
+	duplicateResumesOnCopy,
 	planIndent,
 	indentChildrenToLoad,
 	isPotentiallyVisible,
@@ -349,7 +349,7 @@ describe("tree ops", () =>
 
 	describe("planDuplicate", () =>
 	{
-		it("carries name and note when duplicating", () =>
+		it("names the whole node for the server's deep copy (upstream duplicateUnder at priority + 1), or nothing while its siblings are uncached", () =>
 		{
 			const qc = seed(
 				{
@@ -361,52 +361,35 @@ describe("tree ops", () =>
 					id: "a",
 					parent_id: "p",
 					priority: 100,
-					name: "Hi",
-					note: "yo",
 				},
 			);
-			expect(planDuplicate(qc, src)).toStrictEqual(
+			const uncached = node(
 				{
-					parent_id: "p",
-					name: "Hi",
-					note: "yo",
+					id: "x",
+					parent_id: "q",
+					priority: 100,
+				},
+			);
+			expect([planDuplicate(qc, src), planDuplicate(qc, uncached)]).toStrictEqual([
+				{
+					ids: ["a"],
+					parentId: "p",
 					index: 1,
 				},
-			);
+				null,
+			]);
 		});
 
 		it("resumes on the copy, except that the zoom root keeps its caret, as upstream zz never moves focus", () =>
 		{
-			const qc = seed(
-				{
-					p: siblings,
-				},
-			);
 			const src = node(
 				{
 					id: "a",
 					parent_id: "p",
 					priority: 100,
-					name: "Hi",
 				},
 			);
-			const create =
-			{
-				parent_id: "p",
-				name: "Hi",
-				note: undefined,
-				index: 1,
-			};
-			expect([planEditedDuplicate(qc, src, null), planEditedDuplicate(qc, src, "a")]).toStrictEqual([
-				{
-					create,
-					resumeOnCopy: true,
-				},
-				{
-					create,
-					resumeOnCopy: false,
-				},
-			]);
+			expect([duplicateResumesOnCopy(src, null), duplicateResumesOnCopy(src, "a")]).toStrictEqual([true, false]);
 		});
 	});
 

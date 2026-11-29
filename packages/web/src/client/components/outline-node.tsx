@@ -24,6 +24,7 @@ import {useDetachMirror, useMirrorCopy, useMirrorTo} from "../hooks/use-mirror-t
 import {useQueryClient} from "@tanstack/react-query";
 import
 {
+	duplicateAfter,
 	toggleComplete,
 	useCreateNode,
 	useDeleteNode,
@@ -84,7 +85,7 @@ import {useRowEmbed} from "../hooks/use-preferences.js";
 import {nodeBullet} from "./node-bullet.js";
 import {hasMirrorsClass, isMirrorRoot, nameClassName, projectClassName} from "./row-classes.js";
 import {rowClickResumesEditing} from "./row-click.js";
-import {planDuplicate, rowHasChildren} from "../tree-ops.js";
+import {rowHasChildren} from "../tree-ops.js";
 
 interface NodeItemMenuProps
 {
@@ -169,8 +170,8 @@ export function NodeItemMenu({node, left, onComplete, onOpenChange}: NodeItemMen
 				},
 				onDuplicate: () =>
 				{
-					// Same mutation as ⇧⌘D, without moving focus into the copy.
-					createNode.mutate(planDuplicate(queryClient, node));
+					// Same deep copy as ⇧⌘D, without moving focus into the copy.
+					void duplicateAfter(queryClient, node);
 				},
 				onDuplicateColumn: () =>
 				{

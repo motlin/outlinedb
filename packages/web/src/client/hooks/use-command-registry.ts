@@ -38,8 +38,7 @@ import
 	rowHasChildren,
 	nextPotentiallyVisibleSibling,
 	planBlockMove,
-	planDuplicate,
-	planEditedDuplicate,
+	duplicateResumesOnCopy,
 	planFocusParent,
 	planFocusSibling,
 	planIndent,
@@ -53,6 +52,7 @@ import
 	fetchChildren,
 	sendBlockMoves,
 	useChildren,
+	duplicateAfter,
 	useCreateNode,
 	useDeleteNode,
 	useMoveNode,
@@ -1814,14 +1814,14 @@ export function useCommandRegistry(): CommandRegistry
 				}
 				if (hasItemSelection())
 				{
-					void runInUndoBatch(captureOutlineView, () =>
+					void runInUndoBatch(captureOutlineView, async () =>
 					{
 						for (const id of ctx.items)
 						{
 							const selected = readNode(queryClient, id);
 							if (selected !== undefined)
 							{
-								createNodeMutation.mutate(planDuplicate(queryClient, selected));
+								await duplicateAfter(queryClient, selected);
 							}
 						}
 					});
@@ -1832,37 +1832,20 @@ export function useCommandRegistry(): CommandRegistry
 				{
 					return;
 				}
-				// Copy the unsaved text too
-				const editor = editorElement(node.id);
-				const name = editor === null ? node.name : serializeEditorHtml(editor.innerHTML);
-				const caret = editor === null ? 0 : caretTextOffset(editor);
-				const {create, resumeOnCopy} = planEditedDuplicate(
-					queryClient,
-					{
-						...node,
-						name,
-					},
-					activePaneView().zoomedNodeId,
-				);
+				const resumeOnCopy = duplicateResumesOnCopy(node, activePaneView().zoomedNodeId);
+				// Save the unsaved text first: the server copies the subtree as stored.
 				flushEditing();
-				void runInUndoBatch(captureOutlineView, () =>
+				void runInUndoBatch(captureOutlineView, async () =>
 				{
-					commitEdit();
-					createNodeMutation.mutate(
-						create,
-						{
-							onSuccess(createdNode)
-							{
-								if (resumeOnCopy)
-								{
-									resumeEditing(createdNode.id, Number.MAX_SAFE_INTEGER);
-								}
-							},
-						},
-					);
-					if (!resumeOnCopy)
+					// Staying put never blurs: the caret stays where it is, as upstream's zz leaves focus alone.
+					if (resumeOnCopy)
 					{
-						resumeEditing(node.id, caret);
+						commitEdit();
+					}
+					const copyId = await duplicateAfter(queryClient, node);
+					if (resumeOnCopy && copyId !== undefined)
+					{
+						resumeEditing(copyId, Number.MAX_SAFE_INTEGER);
 					}
 				});
 			},

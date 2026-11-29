@@ -56,31 +56,32 @@ describe("undo caret after command", () =>
 	}
 
 	/** A server that accepts every write; the assertions read the editor state the undo restores, not the rows. */
-	function answer(url: string, init: RequestInit | undefined): Response
+	function answer(url: string): Response
 	{
 		if (url.endsWith("/api/v1/nodes"))
 		{
-			return init?.method === "POST"
-				? Response.json(
-						{
-							node:
-							{
-								...row("B2", 2),
-								name: "B text",
-							},
-						},
-					)
-				: Response.json(
-						{
-							nodes: ROWS,
-						},
-					);
+			return Response.json(
+				{
+					nodes: ROWS,
+				},
+			);
 		}
 		if (url.endsWith("/api/v1/nodes/children"))
 		{
 			return Response.json(
 				{
 					children: {},
+				},
+			);
+		}
+		if (url.endsWith("/api/v1/nodes/duplicate"))
+		{
+			return Response.json(
+				{
+					ids: ["B2"],
+				},
+				{
+					status: 201,
 				},
 			);
 		}
@@ -193,10 +194,10 @@ describe("undo caret after command", () =>
 		undoHistory.clear();
 		vi.stubGlobal(
 			"fetch",
-			vi.fn<typeof fetch>(async (input, init) =>
+			vi.fn<typeof fetch>(async (input) =>
 			{
 				const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-				return Promise.resolve(answer(url, init));
+				return Promise.resolve(answer(url));
 			}),
 		);
 	});

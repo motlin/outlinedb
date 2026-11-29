@@ -21,15 +21,6 @@ import type {UndoOp} from "./undo-history.js";
  * QueryClient and asserting the emitted payload — no DOM, no key events.
  */
 
-/** Payload accepted by the create-node mutation. */
-export interface CreateNodePayload
-{
-	parent_id?: string;
-	name: string;
-	note?: string;
-	index?: number;
-}
-
 /** Payload accepted by the move-node mutation. */
 export interface MoveNodePayload
 {
@@ -573,38 +564,38 @@ export function planDeleteAtEnd({current, nextSibling}: {current: MergeRow; next
 		: planMerge(current, nextSibling, current, nextSibling);
 }
 
-/** Duplicate `node`'s name/note as a sibling immediately after it. */
-export function planDuplicate(
-	queryClient: QueryClient,
-	node: PlanNode & Pick<NodeResponse, "name" | "note">,
-): CreateNodePayload
+/** A deep copy for the server's duplicate route: `ids` land under `parentId` at consecutive slots from `index`. */
+export interface DuplicatePlan
 {
-	return {
-		parent_id: node.parent_id ?? undefined,
-		name: node.name ?? "",
-		note: node.note ?? undefined,
-		...indexAfter(queryClient, node.parent_id, node.id),
-	};
+	ids: string[];
+	parentId: string | null;
+	index: number;
 }
 
 /**
- * Duplicating the edited row: the copy's create payload, and whether editing moves to the copy. The zoom root's copy
- * lands beside it, off the page, so the caret stays in the title, as upstream's `zz` leaves focus alone.
+ * Duplicate `node` with its whole subtree as the sibling right after it (upstream `zz` calls `duplicateUnder` at
+ * priority + 1, a deep copy). Null while its siblings are uncached, since the slot is unknown.
  */
-export function planEditedDuplicate(
-	queryClient: QueryClient,
-	node: PlanNode & Pick<NodeResponse, "name" | "note">,
-	zoomedNodeId: string | null,
-):
+export function planDuplicate(queryClient: QueryClient, node: PlanNode): DuplicatePlan | null
 {
-	create: CreateNodePayload;
-	resumeOnCopy: boolean;
+	const {index} = indexAfter(queryClient, node.parent_id, node.id);
+	return index === undefined
+		? null
+		:
+			{
+				ids: [node.id],
+				parentId: node.parent_id,
+				index,
+			};
 }
+
+/**
+ * Whether duplicating the edited row moves editing to the copy. The zoom root's copy lands beside it, off the page, so
+ * the caret stays in the title, as upstream's `zz` leaves focus alone.
+ */
+export function duplicateResumesOnCopy(node: PlanNode, zoomedNodeId: string | null): boolean
 {
-	return {
-		create: planDuplicate(queryClient, node),
-		resumeOnCopy: node.id !== zoomedNodeId,
-	};
+	return node.id !== zoomedNodeId;
 }
 
 /** Tab plan: the move payload, plus the new parent to expand when it is collapsed (or null). */
