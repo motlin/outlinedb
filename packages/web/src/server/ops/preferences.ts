@@ -87,6 +87,8 @@ const PreferencesPatchSchema = z
 			showCompleted: z.boolean(),
 			showKeyboardShortcuts: z.boolean(),
 			sameColorForLinks: z.boolean(),
+			/** Upstream's `strike_through_completed_todos`: completed to-dos strike through like completed bullets, not just dim. */
+			strikeThroughCompletedTodos: z.boolean(),
 			theme: z.string(),
 			/** Upstream's account `font` (`system`, `helvetica`, `etBook`, ...), applied as body class `font-<name>`. */
 			font: z.string(),
@@ -219,6 +221,7 @@ const SETTINGS =
 	showCompleted: "show_completed",
 	showKeyboardShortcuts: "show_keyboard_shortcuts",
 	sameColorForLinks: "same_color_for_links",
+	strikeThroughCompletedTodos: "strike_through_completed_todos",
 	displayImagePreviewsAsThumbnails: "display_image_previews_as_thumbnails",
 	ignoreYoutube: "ignore_youtube",
 	ignoreYtShort: "ignore_yt_short",
@@ -233,6 +236,7 @@ const FLAG_KEYS = [
 	"showCompleted",
 	"showKeyboardShortcuts",
 	"sameColorForLinks",
+	"strikeThroughCompletedTodos",
 	"displayImagePreviewsAsThumbnails",
 	"ignoreYoutube",
 	"ignoreYtShort",
@@ -321,6 +325,7 @@ async function readPreferences(adapter: AccountState): Promise<Preferences>
 		showCompleted: flag("showCompleted"),
 		showKeyboardShortcuts: flag("showKeyboardShortcuts"),
 		sameColorForLinks: flag("sameColorForLinks"),
+		strikeThroughCompletedTodos: flag("strikeThroughCompletedTodos"),
 		displayImagePreviewsAsThumbnails: flag("displayImagePreviewsAsThumbnails"),
 		ignoreYoutube: flag("ignoreYoutube"),
 		ignoreYtShort: flag("ignoreYtShort"),

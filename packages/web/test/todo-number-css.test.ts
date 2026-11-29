@@ -1,7 +1,7 @@
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {describe, expect, it} from "vite-plus/test";
-import {cssBlock} from "./helpers/css-block.js";
+import {cssBlock, hasSelector} from "./helpers/css-block.js";
 
 const styles = readFileSync(fileURLToPath(new URL("../src/client/styles.css", import.meta.url)), "utf8");
 
@@ -73,6 +73,6 @@ describe("prefix slot and checkbox CSS", () =>
 
 	it("no longer hides the bullet of a to-do row", () =>
 	{
-		expect(styles.includes(".checkmark")).toBe(false);
+		expect(hasSelector(styles, /\.checkmark\s*>\s*\.name\s+\.bulletHalo/u)).toBe(false);
 	});
 });

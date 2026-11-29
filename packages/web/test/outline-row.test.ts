@@ -547,7 +547,7 @@ describe("name and content CSS", () =>
 			".name{position:relative;display:flex;margin-left:calc(-1 * var(--name-left-overhang));padding-left:calc(var(--name-left-overhang) + 24px);font-size:var(--font-default-font-size);--line-height:var(--font-default-line-height)}",
 			".name>.content{flex:1 1 auto;padding-right:10px;display:flex;line-height:var(--line-height);padding-top:var(--wf-content-padding-top);padding-bottom:var(--wf-content-padding-bottom);min-height:var(--font-default-line-height)}",
 			".content .innerContentContainer{width:-moz-available}",
-			".done>.name>.content{text-decoration:line-through}",
+			".done:not(.checkmark)>.name>.content,[data-strike-through-completed-todos] .done.checkmark>.name>.content{text-decoration:line-through}",
 			".done .name>.content,.name>.content.done{opacity:37%}",
 			".nameButtons{display:flex;position:absolute;left:100%;min-height:28px;flex-direction:row;align-items:center;top:0;gap:var(--wf-space-m);padding:0 var(--wf-space-s)}",
 			".nameButtons:empty{display:none}",

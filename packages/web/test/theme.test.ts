@@ -2,7 +2,13 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {readFileSync} from "node:fs";
 import {join} from "node:path";
-import {applyTheme, clearPrepaintBackground, storedTheme} from "../src/client/theme-apply.js";
+import
+{
+	applyStrikeThroughCompletedTodos,
+	applyTheme,
+	clearPrepaintBackground,
+	storedTheme,
+} from "../src/client/theme-apply.js";
 import {fileURLToPath} from "node:url";
 import {themeFromAccount} from "../src/client/hooks/use-right-bar-sync.js";
 import {cssBlock} from "./helpers/css-block.js";
@@ -86,6 +92,27 @@ describe("theme apply", () =>
 		{
 			applyTheme("space", false);
 			expect(document.documentElement.dataset.theme).toBe("dark");
+		});
+	});
+
+	describe("applyStrikeThroughCompletedTodos", () =>
+	{
+		it("sets upstream's html attribute when on and removes it when off", () =>
+		{
+			applyStrikeThroughCompletedTodos(true);
+			const on = document.documentElement.getAttribute("data-strike-through-completed-todos");
+			applyStrikeThroughCompletedTodos(false);
+			expect(
+				{
+					on,
+					off: document.documentElement.hasAttribute("data-strike-through-completed-todos"),
+				},
+			).toStrictEqual(
+				{
+					on: "",
+					off: false,
+				},
+			);
 		});
 	});
 

@@ -223,6 +223,11 @@ const ACCOUNT_SETTING_FIELDS: readonly ScalarField[] = [
 		kind: "flag",
 	},
 	{
+		property: "strikeThroughCompletedTodos",
+		path: ["strike_through_completed_todos"],
+		kind: "flag",
+	},
+	{
 		property: "displayImagePreviewsAsThumbnails",
 		path: ["display_image_previews_as_thumbnails"],
 		kind: "flag",

@@ -578,6 +578,7 @@ export const accountSettings = sqliteTable(
 		showCompleted: integer("show_completed"),
 		showKeyboardShortcuts: integer("show_keyboard_shortcuts"),
 		sameColorForLinks: integer("same_color_for_links"),
+		strikeThroughCompletedTodos: integer("strike_through_completed_todos"),
 		displayImagePreviewsAsThumbnails: integer("display_image_previews_as_thumbnails"),
 		ignoreYoutube: integer("ignore_youtube"),
 		ignoreYtShort: integer("ignore_yt_short"),

@@ -53,6 +53,7 @@ const preferences =
 	showCompleted: false,
 	showKeyboardShortcuts: false,
 	sameColorForLinks: false,
+	strikeThroughCompletedTodos: false,
 	displayImagePreviewsAsThumbnails: false,
 	ignoreYoutube: false,
 	ignoreYtShort: false,

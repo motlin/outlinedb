@@ -46,6 +46,7 @@ export const EMPTY_PREFERENCES: Preferences =
 	showCompleted: false,
 	showKeyboardShortcuts: false,
 	sameColorForLinks: false,
+	strikeThroughCompletedTodos: false,
 	theme: null,
 	font: null,
 	displayImagePreviewsAsThumbnails: false,

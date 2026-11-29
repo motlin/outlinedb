@@ -102,6 +102,13 @@ export const journal =
 			tag: "0013_outbox_left_out",
 			breakpoints: true,
 		},
+		{
+			idx: 14,
+			version: "6",
+			when: 1_795_975_682_847,
+			tag: "0014_account_settings_strike_through_completed_todos",
+			breakpoints: true,
+		},
 	],
 } as const;
 
@@ -121,4 +128,5 @@ export const migrations: Record<string, string> =
 	m0011: "CREATE TABLE `pane_expanded_nodes` (\n\t`pane_id` text NOT NULL,\n\t`short_key` text NOT NULL,\n\t`system_from` integer NOT NULL,\n\t`system_to` integer NOT NULL,\n\tPRIMARY KEY(`pane_id`, `short_key`, `system_from`)\n);\n--> statement-breakpoint\nCREATE UNIQUE INDEX `pane_expanded_nodes_system_to_idx` ON `pane_expanded_nodes` (`pane_id`,`short_key`,`system_to`);--> statement-breakpoint\nCREATE INDEX `pane_expanded_nodes_closed_at_idx` ON `pane_expanded_nodes` (`system_to`) WHERE system_to < 9007199254740991;\n",
 	m0012: "CREATE INDEX `account_outbox_pending_idx` ON `account_outbox` (`enqueued_at`,`subject`,`key`) WHERE system_to = 9007199254740991;--> statement-breakpoint\nCREATE INDEX `outbox_pending_idx` ON `outbox` (`enqueued_at`,`node_id`,`aspect`) WHERE system_to = 9007199254740991;\n",
 	m0013: "ALTER TABLE `outbox` ADD `left_out_op` text;--> statement-breakpoint\nCREATE INDEX `outbox_left_out_idx` ON `outbox` (`node_id`,`aspect`) WHERE system_to = 9007199254740991 AND left_out_op IS NOT NULL;\n",
+	m0014: "ALTER TABLE `account_settings` ADD `strike_through_completed_todos` integer;\n",
 };

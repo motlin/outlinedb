@@ -1399,7 +1399,8 @@ body.item-selection--dragging *
 	-webkit-line-clamp: inherit;
 }
 
-.done > .name > .content
+.done:not(.checkmark) > .name > .content,
+[data-strike-through-completed-todos] .done.checkmark > .name > .content
 {
 	text-decoration: line-through;
 }
@@ -2145,7 +2146,8 @@ time > .bc-pink.bc-pink
 	line-height: 15px;
 }
 
-.done > .name > .content .monolith-pill .content-wrapper
+.done:not(.checkmark) > .name > .content .monolith-pill .content-wrapper,
+[data-strike-through-completed-todos] .done.checkmark > .name > .content .monolith-pill .content-wrapper
 {
 	text-decoration: line-through;
 }

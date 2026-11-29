@@ -58,6 +58,12 @@ export function applyTheme(selected: string, prefersDark: boolean): ThemeName
 	return effective;
 }
 
+/** Upstream's reaction `e_0`: the `strike_through_completed_todos` setting marks `<html>` so completed to-dos strike through. */
+export function applyStrikeThroughCompletedTodos(on: boolean): void
+{
+	document.documentElement.toggleAttribute("data-strike-through-completed-todos", on);
+}
+
 /** Upstream's `kr1()`: once the app is ready the inline pre-paint background gives way to the theme's. */
 export function clearPrepaintBackground(): void
 {

@@ -1031,7 +1031,7 @@ describe("date pills", () =>
 				".monolith-pill .content-wrapper{font-size:.8em;line-height:1.5;display:inline-block;color:var(--wf-text-primary);border-radius:16px;background:var(--wf-background-tertiary);padding:0 var(--wf-space-m)}",
 				".monolith-pill:hover .content-wrapper{text-decoration:underline}",
 				".notes .monolith-pill .content-wrapper{line-height:15px}",
-				".done>.name>.content .monolith-pill .content-wrapper{text-decoration:line-through}",
+				".done:not(.checkmark)>.name>.content .monolith-pill .content-wrapper,[data-strike-through-completed-todos] .done.checkmark>.name>.content .monolith-pill .content-wrapper{text-decoration:line-through}",
 				".content time{cursor:pointer}",
 			];
 			expect(rules.filter((rule) => !normalized.includes(rule))).toStrictEqual([]);

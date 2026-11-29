@@ -1,7 +1,7 @@
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {describe, expect, it} from "vite-plus/test";
-import {cssBlock} from "./helpers/css-block.js";
+import {cssBlock, hasSelector} from "./helpers/css-block.js";
 
 const styles = readFileSync(fileURLToPath(new URL("../src/client/styles.css", import.meta.url)), "utf8");
 
@@ -20,9 +20,15 @@ describe("done styling CSS", () =>
 	{
 		expect(
 			{
-				content: cssBlock(styles, ".done > .name > .content"),
+				content: cssBlock(
+					styles,
+					".done:not(.checkmark) > .name > .content, [data-strike-through-completed-todos] .done.checkmark > .name > .content",
+				),
 				dimmed: cssBlock(styles, ".done .name > .content, .name > .content.done"),
-				pill: cssBlock(styles, ".done > .name > .content .monolith-pill .content-wrapper"),
+				pill: cssBlock(
+					styles,
+					".done:not(.checkmark) > .name > .content .monolith-pill .content-wrapper, [data-strike-through-completed-todos] .done.checkmark > .name > .content .monolith-pill .content-wrapper",
+				),
 				checkbox: cssBlock(
 					styles,
 					".item-checkbox.checked, .done .item-checkbox, .done .image-viewer, .done .embed, .done .twitter-tweet",
@@ -49,5 +55,6 @@ describe("done styling CSS", () =>
 			},
 		);
 		expect(styles.includes(".todo-checkbox")).toBe(false);
+		expect(hasSelector(styles, /(^|,)\s*\.done > \.name > \.content(\s*\{|\s*,|\s+\.monolith-pill)/u)).toBe(false);
 	});
 });

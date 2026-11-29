@@ -158,6 +158,7 @@ describe("preferences route", () =>
 		showCompleted: false,
 		showKeyboardShortcuts: false,
 		sameColorForLinks: false,
+		strikeThroughCompletedTodos: false,
 		theme: null,
 		font: null,
 		displayImagePreviewsAsThumbnails: false,
@@ -296,6 +297,7 @@ describe("preferences route", () =>
 				{
 					show_completed: "yes",
 					show_keyboard_shortcuts: "no",
+					strike_through_completed_todos: "no",
 				},
 			);
 
@@ -307,17 +309,19 @@ describe("preferences route", () =>
 						...EMPTY,
 						showCompleted: true,
 						showKeyboardShortcuts: false,
+						strikeThroughCompletedTodos: false,
 					},
 				},
 			);
 		});
 
-		it("round-trips same_color_for_links as sameColorForLinks", async () =>
+		it("round-trips same_color_for_links and strike_through_completed_todos", async () =>
 		{
 			const {local, request} = setup(
 				{},
 				{
 					same_color_for_links: "yes",
+					strike_through_completed_todos: "yes",
 				},
 			);
 
@@ -327,6 +331,7 @@ describe("preferences route", () =>
 				"/preferences",
 				{
 					sameColorForLinks: false,
+					strikeThroughCompletedTodos: false,
 				},
 			);
 
@@ -345,6 +350,7 @@ describe("preferences route", () =>
 						{
 							...EMPTY,
 							sameColorForLinks: true,
+							strikeThroughCompletedTodos: true,
 						},
 					},
 					written:
@@ -352,7 +358,10 @@ describe("preferences route", () =>
 						status: 200,
 						body: EMPTY,
 					},
-					settings: [["same_color_for_links", false]],
+					settings: [
+						["same_color_for_links", false],
+						["strike_through_completed_todos", false],
+					],
 				},
 			);
 		});

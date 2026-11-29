@@ -99,6 +99,13 @@
 			"when": 1795475612823,
 			"tag": "0013_outbox_left_out",
 			"breakpoints": true
+		},
+		{
+			"idx": 14,
+			"version": "6",
+			"when": 1795975682847,
+			"tag": "0014_account_settings_strike_through_completed_todos",
+			"breakpoints": true
 		}
 	]
 }

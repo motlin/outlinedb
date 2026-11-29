@@ -79,6 +79,7 @@ import {installCoalescingTimeoutProvider} from "./coalescing-timers.js";
 import {nodeUrl, useEmptyDayCleanup} from "./navigation.js";
 import {installLinkStatusBar} from "./link-status-bar.js";
 import {linkColorCss} from "./link-color-style.js";
+import {applyStrikeThroughCompletedTodos} from "./theme-apply.js";
 import {buildTagColorCss} from "./tag-color-styles.js";
 import {useOutlineViewState} from "./hooks/use-outline-view-state.js";
 import {useOutlineStore} from "./stores/outline.js";
@@ -445,6 +446,18 @@ function LinkColorStyles()
 	return createPortal(<style id="link-colors">{linkColorCss(preferences.sameColorForLinks)}</style>, document.head);
 }
 
+/** Upstream's reaction `e_0`: mirrors the account's `strike_through_completed_todos` onto `<html>`. */
+function StrikeThroughCompletedTodos(): null
+{
+	const {preferences} = usePreferences();
+	const on = preferences.strikeThroughCompletedTodos;
+	useEffect(() =>
+	{
+		applyStrikeThroughCompletedTodos(on);
+	}, [on]);
+	return null;
+}
+
 /** Keeps the toolbar's latest color in step with the account's `latestColor`. */
 function LatestColorSync()
 {
@@ -527,6 +540,7 @@ export function App()
 			<QueryClientProvider client={queryClient}>
 				<TagColorStyles />
 				<LinkColorStyles />
+				<StrikeThroughCompletedTodos />
 				<WindowBlurredClass />
 				<ImportFromUrl />
 				<ShowCompletedSync />

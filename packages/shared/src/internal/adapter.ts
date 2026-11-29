@@ -66,6 +66,7 @@ export type ServerSetting =
 	| "show_completed"
 	| "show_keyboard_shortcuts"
 	| "same_color_for_links"
+	| "strike_through_completed_todos"
 	| "display_image_previews_as_thumbnails"
 	| "ignore_youtube"
 	| "ignore_yt_short"
@@ -81,6 +82,7 @@ const FLAG_SETTINGS = new Set<ServerSetting>([
 	"show_completed",
 	"show_keyboard_shortcuts",
 	"same_color_for_links",
+	"strike_through_completed_todos",
 	"display_image_previews_as_thumbnails",
 	"ignore_youtube",
 	"ignore_yt_short",
