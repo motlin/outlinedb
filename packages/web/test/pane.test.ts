@@ -48,6 +48,19 @@ function auto(width: number):
 	};
 }
 
+/** A pane width the user resized by hand. */
+function manual(width: number):
+{
+	width: number;
+	manual: boolean;
+}
+{
+	return {
+		width,
+		manual: true,
+	};
+}
+
 describe("pane click routing", () =>
 {
 	const none =
@@ -2334,7 +2347,7 @@ describe("pane store", () =>
 			expect(workspaceWidths(store.getState())).toStrictEqual([400, 500, 600]);
 		});
 
-		it("restores stored pane widths, starting a pane with none at 600 when the stored ones fill the workspace", async () =>
+		it("restores stored pane widths and manual flags, starting a pane with none at 600 when the stored ones fill the workspace", async () =>
 		{
 			const store = await loadStore();
 			store.getState().restorePanes(
@@ -2353,12 +2366,12 @@ describe("pane store", () =>
 						},
 					],
 					activePaneId: null,
-					widths: [700, 600, null],
+					widths: [manual(700), auto(600), null],
 				},
 			);
 			expect(store.getState().paneWidths).toStrictEqual(
 				{
-					main: auto(700),
+					main: manual(700),
 					[b]: auto(600),
 					[c]: auto(600),
 				},
@@ -2465,13 +2478,13 @@ describe("pane store", () =>
 					{
 						ids: [main, a],
 						activePaneId: a,
-						widths: [400, 600],
+						widths: [auto(400), auto(600)],
 					},
 					mainActive:
 					{
 						ids: [main, a],
 						activePaneId: main,
-						widths: [400, 600],
+						widths: [auto(400), auto(600)],
 					},
 				},
 			);
@@ -3693,51 +3706,50 @@ describe("pane url", () =>
 
 	describe("paneStorageUpdate", () =>
 	{
-		it("writes the active pane and a width key per pane, like pane-workspace-runtime:v2", () =>
+		const NOW = 1_800_000_000_000;
+		const DAY = 24 * 60 * 60 * 1000;
+		const runtime = (activePaneId: string) =>
+			JSON.stringify(
+				{
+					activePaneId,
+				},
+			);
+		const record = (width: number, manuallyResized: boolean, lastUsed: number) =>
+			JSON.stringify(
+				{
+					width,
+					manuallyResized,
+					lastUsed,
+				},
+			);
+
+		it("writes the active pane and a {width, manuallyResized, lastUsed} key per pane, like upstream after New pane", () =>
 		{
 			expect(
 				paneStorageUpdate(
 					{
 						previousIds: [],
-						ids: [MAIN, SIDE, THIRD],
+						ids: [MAIN, SIDE],
 						activePaneId: SIDE,
-						widths: [716, 716, 472],
+						widths: [auto(752), manual(752)],
+						now: NOW,
+						storedWidths: {},
 					},
 				),
 			).toStrictEqual(
 				{
 					set:
 					{
-						"pane-workspace-runtime:v2": JSON.stringify(
-							{
-								activePaneId: SIDE,
-							},
-						),
-						[`pane-width:${MAIN}`]: JSON.stringify(
-							{
-								type: "item-tree",
-								width: 716,
-							},
-						),
-						[`pane-width:${SIDE}`]: JSON.stringify(
-							{
-								type: "item-tree",
-								width: 716,
-							},
-						),
-						[`pane-width:${THIRD}`]: JSON.stringify(
-							{
-								type: "item-tree",
-								width: 472,
-							},
-						),
+						[`pane-width:${MAIN}`]: '{"width":752,"manuallyResized":false,"lastUsed":1800000000000}',
+						[`pane-width:${SIDE}`]: '{"width":752,"manuallyResized":true,"lastUsed":1800000000000}',
+						"pane-workspace-runtime:v2": runtime(SIDE),
 					},
 					remove: [],
 				},
 			);
 		});
 
-		it("removes the width key of a pane that closed", () =>
+		it("on an id-set change removes closed panes' keys and prunes keys unused for 30 days, skipping keys without a finite lastUsed", () =>
 		{
 			expect(
 				paneStorageUpdate(
@@ -3745,63 +3757,64 @@ describe("pane url", () =>
 						previousIds: [MAIN, SIDE, THIRD],
 						ids: [MAIN, SIDE],
 						activePaneId: MAIN,
-						widths: [800, 616],
+						widths: [auto(800), auto(616)],
+						now: NOW,
+						storedWidths:
+						{
+							[`pane-width:${MAIN}`]: record(800, false, NOW - 31 * DAY),
+							[`pane-width:${THIRD}`]: record(472, false, NOW),
+							"pane-width:old": record(500, true, NOW - 31 * DAY),
+							"pane-width:recent": record(500, false, NOW - 29 * DAY),
+							"pane-width:undated": JSON.stringify(
+								{
+									width: 500,
+								},
+							),
+							"pane-width:garbage": "{",
+						},
 					},
 				),
 			).toStrictEqual(
 				{
 					set:
 					{
-						"pane-workspace-runtime:v2": JSON.stringify(
-							{
-								activePaneId: MAIN,
-							},
-						),
-						[`pane-width:${MAIN}`]: JSON.stringify(
-							{
-								type: "item-tree",
-								width: 800,
-							},
-						),
-						[`pane-width:${SIDE}`]: JSON.stringify(
-							{
-								type: "item-tree",
-								width: 616,
-							},
-						),
+						[`pane-width:${MAIN}`]: record(800, false, NOW),
+						[`pane-width:${SIDE}`]: record(616, false, NOW),
+						"pane-workspace-runtime:v2": runtime(MAIN),
 					},
-					remove: [`pane-width:${THIRD}`],
+					remove: [`pane-width:${THIRD}`, "pane-width:old"],
 				},
 			);
 		});
 
-		it("writes no width key for an unusable width", () =>
+		it("prunes nothing while the id set stays the same, and writes no width key for an unusable width", () =>
 		{
 			expect(
 				paneStorageUpdate(
 					{
-						previousIds: [],
+						previousIds: [MAIN, SIDE],
 						ids: [MAIN, SIDE],
 						activePaneId: MAIN,
-						widths: [Number.NaN, 0],
+						widths: [auto(Number.NaN), auto(0)],
+						now: NOW,
+						storedWidths:
+						{
+							"pane-width:old": record(500, false, NOW - 31 * DAY),
+						},
 					},
 				),
 			).toStrictEqual(
 				{
 					set:
 					{
-						"pane-workspace-runtime:v2": JSON.stringify(
-							{
-								activePaneId: MAIN,
-							},
-						),
+						"pane-workspace-runtime:v2": runtime(MAIN),
 					},
-					remove: [`pane-width:${MAIN}`, `pane-width:${SIDE}`],
+					remove: [],
 				},
 			);
 		});
 
-		it("removes every key once no pane is left", () =>
+		it("removes the runtime key and every closed pane's key once no pane is left", () =>
 		{
 			expect(
 				paneStorageUpdate(
@@ -3810,6 +3823,8 @@ describe("pane url", () =>
 						ids: [],
 						activePaneId: MAIN,
 						widths: [],
+						now: NOW,
+						storedWidths: {},
 					},
 				),
 			).toStrictEqual(
@@ -3850,7 +3865,9 @@ describe("pane url", () =>
 						previousIds: [],
 						ids,
 						activePaneId: MAIN,
-						widths: [716, 716, 472],
+						widths: [auto(716), auto(716), manual(472)],
+						now: 5,
+						storedWidths: {},
 					},
 				),
 			);
@@ -3863,6 +3880,8 @@ describe("pane url", () =>
 						ids: [],
 						activePaneId: MAIN,
 						widths: [],
+						now: 6,
+						storedWidths: Object.fromEntries(storage.entries),
 					},
 				),
 			);
@@ -3875,27 +3894,12 @@ describe("pane url", () =>
 				{
 					open:
 					{
+						[`pane-width:${MAIN}`]: '{"width":716,"manuallyResized":false,"lastUsed":5}',
+						[`pane-width:${SIDE}`]: '{"width":716,"manuallyResized":false,"lastUsed":5}',
+						[`pane-width:${THIRD}`]: '{"width":472,"manuallyResized":true,"lastUsed":5}',
 						"pane-workspace-runtime:v2": JSON.stringify(
 							{
 								activePaneId: MAIN,
-							},
-						),
-						[`pane-width:${MAIN}`]: JSON.stringify(
-							{
-								type: "item-tree",
-								width: 716,
-							},
-						),
-						[`pane-width:${SIDE}`]: JSON.stringify(
-							{
-								type: "item-tree",
-								width: 716,
-							},
-						),
-						[`pane-width:${THIRD}`]: JSON.stringify(
-							{
-								type: "item-tree",
-								width: 472,
 							},
 						),
 					},
@@ -3943,44 +3947,66 @@ describe("pane url", () =>
 			);
 		});
 
-		it("restores a pane's width only for an item-tree record with a positive width", () =>
+		it("restores a positive width and its manual flag unless the record went unused for 30 days, like upstream", () =>
 		{
-			expect([
-				restoredPaneWidth(
-					JSON.stringify(
+			const now = 1_800_000_000_000;
+			const day = 24 * 60 * 60 * 1000;
+			const stored = (fields: Record<string, unknown>) => restoredPaneWidth(JSON.stringify(fields), now);
+			expect(
+				{
+					fresh: stored(
 						{
-							type: "item-tree",
 							width: 716.5,
+							manuallyResized: false,
+							lastUsed: now - day,
 						},
 					),
-				),
-				restoredPaneWidth(
-					JSON.stringify(
+					manual: stored(
 						{
-							type: "inbox",
-							width: 716,
+							width: 752,
+							manuallyResized: true,
+							lastUsed: now - 29 * day,
 						},
 					),
-				),
-				restoredPaneWidth(
-					JSON.stringify(
+					expired: stored(
 						{
-							type: "item-tree",
+							width: 752,
+							manuallyResized: true,
+							lastUsed: now - 31 * day,
+						},
+					),
+					undated: stored(
+						{
+							width: 600,
+						},
+					),
+					zero: stored(
+						{
 							width: 0,
+							lastUsed: now,
 						},
 					),
-				),
-				restoredPaneWidth(
-					JSON.stringify(
+					text: stored(
 						{
-							type: "item-tree",
 							width: "wide",
+							lastUsed: now,
 						},
 					),
-				),
-				restoredPaneWidth(null),
-				restoredPaneWidth("{"),
-			]).toStrictEqual([716.5, null, null, null, null, null]);
+					missing: restoredPaneWidth(null, now),
+					garbage: restoredPaneWidth("{", now),
+				},
+			).toStrictEqual(
+				{
+					fresh: auto(716.5),
+					manual: manual(752),
+					expired: null,
+					undated: auto(600),
+					zero: null,
+					text: null,
+					missing: null,
+					garbage: null,
+				},
+			);
 		});
 	});
 
@@ -4072,12 +4098,6 @@ describe("pane widths", () =>
 
 	describe("resolveWidths", () =>
 	{
-		const manual = (width: number) => (
-		{
-			width,
-			manual: true,
-		});
-
 		it("splits the workspace equally among the panes when a third pane fits, like upstream's 752, 752 to 501.3 x3", () =>
 		{
 			expect(resolveWidths([auto(752), auto(752), auto(0)], [2], 1504, false)).toStrictEqual([
@@ -4149,18 +4169,6 @@ describe("pane widths", () =>
 		const available = 1504;
 		const third = available / 3;
 		const thirds = [auto(third), auto(third), auto(third)];
-
-		function manual(width: number):
-		{
-			width: number;
-			manual: boolean;
-		}
-		{
-			return {
-				width,
-				manual: true,
-			};
-		}
 
 		function rounded(
 			panes: readonly

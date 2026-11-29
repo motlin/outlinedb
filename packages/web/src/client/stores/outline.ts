@@ -765,8 +765,11 @@ interface OutlineActions
 		mainPaneId: string;
 		panes: RestoredPane[];
 		activePaneId: string | null;
-		/** Each pane's stored `pane-width:<id>`, main first; null where none, which makes the pane new to `resolveWidths`. */
-		widths?: readonly (number | null)[] | null;
+		/**
+		 * Each pane's stored `pane-width:<id>` width and manual flag, main first; null where none, which makes the pane
+		 * new to `resolveWidths`.
+		 */
+		widths?: readonly (PaneWidth | null)[] | null;
 	}) => void;
 	/**
 	 * Set every pane's width in workspace order, main first, keeping each one's manual flag; ignored unless it names one
@@ -941,7 +944,7 @@ export interface WorkspaceRuntimeState
 	/** The panes' URL ids, main first. */
 	ids: string[];
 	activePaneId: string;
-	widths: number[];
+	widths: PaneWidth[];
 }
 
 /** The runtime persistence's view of the workspace; null in the single-document layout, which removes the keys. */
@@ -957,7 +960,7 @@ export function workspaceRuntimeState(
 	return {
 		ids: [mainPaneUrlId, ...panes.map((pane) => pane.id)],
 		activePaneId: activePaneId === MAIN_PANE_ID ? mainPaneUrlId : activePaneId,
-		widths: workspaceWidths(state),
+		widths: workspacePaneWidths(state),
 	};
 }
 
@@ -2692,15 +2695,15 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 			const stored = Object.fromEntries(
 				ids.flatMap((id, index) =>
 				{
-					const width = widths[index];
-					return width === null || width === undefined
+					const record = widths[index];
+					return record === null || record === undefined
 						? []
 						: [
 								[
 									id,
 									{
-										width: paneWidth(width),
-										manual: false,
+										width: paneWidth(record.width),
+										manual: record.manual,
 									},
 								],
 							];

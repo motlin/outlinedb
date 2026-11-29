@@ -1,12 +1,15 @@
 import {z} from "zod";
 import {locationUrl, parseLocationHash, shortId} from "./location.js";
+import type {PaneWidth} from "./pane-widths.js";
 
 /** The hash fragment key upstream stores the pane workspace under (`#/<id>?panes=v2.…`). */
 export const PANES_FRAGMENT = "panes";
 /** Upstream's `localStorage` key for the active pane. */
 export const PANE_RUNTIME_KEY = "pane-workspace-runtime:v2";
 /** Upstream's per-pane `localStorage` key prefix for a pane's width: `pane-width:<id>`. */
-const PANE_WIDTH_KEY_PREFIX = "pane-width:";
+export const PANE_WIDTH_KEY_PREFIX = "pane-width:";
+/** Upstream `Bp2`: a `pane-width:<id>` record unused for longer than 30 days is ignored on restore and pruned. */
+const PANE_WIDTH_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000;
 
 const VERSION_PREFIX = "v2.";
 const MAX_LENGTH = 65_536;
@@ -392,61 +395,99 @@ export interface PaneStorageUpdate
 }
 
 /**
- * Upstream `startRuntimePersistence`: `pane-workspace-runtime:v2` holds the active pane's URL id, and each pane keeps
- * `pane-width:<id>` = `{type, width}` (only for a finite positive width). `ids` are the panes' URL ids, main first,
- * with `widths` in the same order. A pane in `previousIds` that is gone loses its width key; with no pane left every
- * key goes.
+ * Upstream `startRuntimePersistence`: `pane-workspace-runtime:v2` holds the active pane's URL id, and each pane with a
+ * finite positive width keeps `pane-width:<id>` = `{width, manuallyResized, lastUsed: now}`. `ids` are the panes' URL
+ * ids, main first, with `widths` in the same order. When the id set changes, the panes in `previousIds` that are gone
+ * lose their width key and every record in `storedWidths` (all `pane-width:*` entries in storage) unused for 30 days is
+ * pruned. With no pane left the runtime key goes too.
  */
 export function paneStorageUpdate({
 	previousIds,
 	ids,
 	activePaneId,
 	widths,
+	now,
+	storedWidths,
 }: {
 	previousIds: readonly string[];
 	ids: readonly string[];
 	activePaneId: string;
-	widths: readonly number[];
+	widths: readonly PaneWidth[];
+	now: number;
+	storedWidths: Readonly<Record<string, string>>;
 }): PaneStorageUpdate
 {
-	const gone = previousIds.filter((id) => !ids.includes(id)).map(paneWidthKey);
-	if (ids.length === 0)
-	{
-		return {
-			set: {},
-			remove: [PANE_RUNTIME_KEY, ...gone],
-		};
-	}
-	const set: Record<string, string> =
-	{
-		[PANE_RUNTIME_KEY]: JSON.stringify(
-			{
-				activePaneId,
-			},
-		),
-	};
-	const remove = [...gone];
+	const set: Record<string, string> = {};
 	for (const [index, id] of ids.entries())
 	{
-		const width = widths[index];
-		if (width !== undefined && Number.isFinite(width) && width > 0)
+		const pane = widths[index];
+		if (pane !== undefined && Number.isFinite(pane.width) && pane.width > 0)
 		{
 			set[paneWidthKey(id)] = JSON.stringify(
 				{
-					type: ITEM_TREE,
-					width,
+					width: pane.width,
+					manuallyResized: pane.manual,
+					lastUsed: now,
 				},
 			);
 		}
-		else
+	}
+	const remove: string[] = [];
+	if (ids.length === 0)
+	{
+		remove.push(PANE_RUNTIME_KEY);
+	}
+	else
+	{
+		set[PANE_RUNTIME_KEY] = JSON.stringify(
+			{
+				activePaneId,
+			},
+		);
+	}
+	const previous = new Set(previousIds);
+	if (previous.size !== new Set(ids).size || ids.some((id) => !previous.has(id)))
+	{
+		remove.push(...previousIds.filter((id) => !ids.includes(id)).map(paneWidthKey));
+		const cutoff = now - PANE_WIDTH_EXPIRY_MS;
+		for (const [key, value] of Object.entries(storedWidths))
 		{
-			remove.push(paneWidthKey(id));
+			const lastUsed = storedLastUsed(value);
+			if (
+				key.startsWith(PANE_WIDTH_KEY_PREFIX) &&
+				lastUsed !== null &&
+				lastUsed < cutoff &&
+				!remove.includes(key)
+			)
+			{
+				remove.push(key);
+			}
 		}
 	}
 	return {
 		set,
-		remove,
+		remove: remove.filter((key) => !(key in set)),
 	};
+}
+
+const lastUsedSchema = z.object(
+	{
+		lastUsed: z.number(),
+	},
+);
+
+/** A stored width record's `lastUsed`, or null when it has no finite one. */
+function storedLastUsed(stored: string): number | null
+{
+	try
+	{
+		const parsed = lastUsedSchema.safeParse(JSON.parse(stored));
+		return parsed.success && Number.isFinite(parsed.data.lastUsed) ? parsed.data.lastUsed : null;
+	}
+	catch
+	{
+		return null;
+	}
 }
 
 /** Write a `paneStorageUpdate` to `storage`. */
@@ -473,8 +514,9 @@ const runtimeStateSchema = z.object(
 
 const paneWidthSchema = z.object(
 	{
-		type: z.string(),
 		width: z.number(),
+		manuallyResized: z.unknown().optional(),
+		lastUsed: z.unknown().optional(),
 	},
 );
 
@@ -506,17 +548,28 @@ export function restoredRuntime(stored: string | null, paneIds: readonly string[
 	}
 }
 
-/** Upstream's stored `pane-width:<id>`: its width when the type is an item-tree and the width is finite and positive. */
-export function restoredPaneWidth(stored: string | null): number | null
+/**
+ * Upstream `restoreRuntimeState` for one `pane-width:<id>`: its width and manual flag when the width is finite and
+ * positive and the record was used in the 30 days before `now` (a record without a finite `lastUsed` counts as used).
+ */
+export function restoredPaneWidth(stored: string | null, now: number): PaneWidth | null
 {
 	try
 	{
 		const parsed = paneWidthSchema.safeParse(JSON.parse(stored ?? "null"));
-		return parsed.success &&
-			parsed.data.type === ITEM_TREE &&
-			Number.isFinite(parsed.data.width) &&
-			parsed.data.width > 0
-			? parsed.data.width
+		if (!parsed.success)
+		{
+			return null;
+		}
+		const {width, manuallyResized, lastUsed} = parsed.data;
+		const expired =
+			typeof lastUsed === "number" && Number.isFinite(lastUsed) && lastUsed < now - PANE_WIDTH_EXPIRY_MS;
+		return Number.isFinite(width) && width > 0 && !expired
+			?
+				{
+					width,
+					manual: manuallyResized === true,
+				}
 			: null;
 	}
 	catch

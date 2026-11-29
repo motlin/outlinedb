@@ -7,6 +7,7 @@ import {RESOLVED_ID_STALE_TIME, nodeKeys} from "../node-cache.js";
 import
 {
 	PANE_RUNTIME_KEY,
+	PANE_WIDTH_KEY_PREFIX,
 	PANES_FRAGMENT,
 	applyPaneStorageUpdate,
 	decodeWorkspace,
@@ -35,6 +36,22 @@ function readStorage(key: string): string | null
 	{
 		return null;
 	}
+}
+
+/** Every `pane-width:*` entry in `localStorage`, for the 30-day pruning. */
+function storedPaneWidths(): Record<string, string>
+{
+	const entries: Record<string, string> = {};
+	for (let index = 0; index < localStorage.length; index++)
+	{
+		const key = localStorage.key(index);
+		const value = key?.startsWith(PANE_WIDTH_KEY_PREFIX) ? localStorage.getItem(key) : null;
+		if (key !== null && value !== null)
+		{
+			entries[key] = value;
+		}
+	}
+	return entries;
 }
 
 /**
@@ -128,7 +145,7 @@ export function usePaneUrlSync(resolveId: (locationId: string) => Promise<string
 							query: pane.query,
 						})),
 						activePaneId: active === url.mainPaneId ? null : active,
-						widths: paneIds.map((id) => restoredPaneWidth(readStorage(paneWidthKey(id)))),
+						widths: paneIds.map((id) => restoredPaneWidth(readStorage(paneWidthKey(id)), Date.now())),
 					},
 				);
 				return;
@@ -206,6 +223,8 @@ export function usePaneUrlSync(resolveId: (locationId: string) => Promise<string
 							ids: record?.ids ?? [],
 							activePaneId: record?.activePaneId ?? "",
 							widths: record?.widths ?? [],
+							now: Date.now(),
+							storedWidths: storedPaneWidths(),
 						},
 					),
 				);
