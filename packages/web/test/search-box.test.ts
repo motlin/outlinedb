@@ -230,8 +230,10 @@ describe("compact search input CSS", () =>
 	it("uses a 2px right padding", async () =>
 	{
 		const {readFileSync} = await import("node:fs");
-		const {cssBlock} = await import("./helpers/css-block.js");
+		const {cssBlock, hasSelector} = await import("./helpers/css-block.js");
 		const styles = readFileSync(new URL("../src/client/styles.css", import.meta.url), "utf8");
 		expect(cssBlock(styles, ".searchBoxInput").padding).toBe("7px 2px 7px 30px");
+		// Upstream has no .searchBox rule; the label's utilities supply position, shrink, max-width and transition.
+		expect(hasSelector(styles, /^\s*\.searchBox\s*$/u)).toBe(false);
 	});
 });

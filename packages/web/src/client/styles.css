@@ -909,16 +909,6 @@ input[type="time"]::-webkit-calendar-picker-indicator
 	}
 }
 
-/* Upstream header search box (label.searchBox); the upstream utility classes on it are not all in
-   the wf-tailwind subset, so the computed values are pinned here. */
-.searchBox
-{
-	position: relative;
-	flex-shrink: 0;
-	max-width: 60vw;
-	transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
 .searchBox > div
 {
 	display: flex;
