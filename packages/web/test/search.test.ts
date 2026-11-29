@@ -15,6 +15,7 @@ import
 	shouldRenderAddChildButton,
 } from "../src/client/search-classes.js";
 import {searchFilter} from "../src/client/search-filter.js";
+import {projectClassName} from "../src/client/components/row-classes.js";
 import {cssBlock} from "./helpers/css-block.js";
 import {EMPTY_PREFERENCES} from "../src/client/hooks/use-preferences.js";
 import type {PreferencesState} from "../src/client/hooks/use-preferences.js";
@@ -555,7 +556,7 @@ describe("search classes", () =>
 				),
 			).toStrictEqual(
 				{
-					project: ["matches", "halfExpanded", "half-open"],
+					project: ["half-open", "matches", "halfExpanded"],
 					name: ["fullMatch", "matches"],
 					note: [],
 				},
@@ -760,9 +761,24 @@ describe("search classes", () =>
 						),
 					),
 					none: rootSearchClasses(null),
+					rootClassName: projectClassName(
+						{
+							hasChildren: true,
+							expanded: true,
+							completed: false,
+							hasNote: false,
+							noteFocused: false,
+							isZoomRoot: true,
+							hasMirrors: false,
+							highlighted: false,
+							addedToSelection: false,
+							searchClasses: rootSearchClasses(apple),
+						},
+					),
 				},
 			).toStrictEqual(
 				{
+					rootClassName: "font-custom project half-open selected root halfExpanded",
 					half: ["half-open", "halfExpanded"],
 					whole: [],
 					none: [],

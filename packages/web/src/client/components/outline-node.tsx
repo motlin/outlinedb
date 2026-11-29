@@ -575,6 +575,7 @@ function rowProjectClassName(
 	boardRenders = false,
 	dashboardCard = false,
 	dashboardRenders = false,
+	searchProjectClasses: readonly string[] = [],
 ): string
 {
 	const flagOn = dashboardsOn();
@@ -602,6 +603,7 @@ function rowProjectClassName(
 			hasMirrors: hasMirrorsClass(node),
 			highlighted,
 			addedToSelection: addedToSelection || tableCell?.rowSelected === true,
+			searchClasses: searchProjectClasses,
 			withImage: isPreviewable(node.attachment),
 			layoutClasses: [
 				...resolveLayoutMode(node.data.layoutMode, flagOn).projectClasses.flatMap((layoutClass) =>
@@ -826,28 +828,26 @@ export const OutlineRow = memo(function OutlineRow({
 	return (
 		<div
 			projectid={node.id}
-			className={withClasses(
-				rowProjectClassName(
-					node,
-					hasChildren,
-					isExpanded,
-					isEditingNote,
-					isSlidingUp,
-					isSlidingDown,
-					isMoving,
-					childrenSlide === "down",
-					childrenSlide === "up",
-					isAddedToSelection,
-					isHighlighted,
-					dragHover,
-					boardRole,
-					boardZoomed,
-					tableCell,
-					tableRenders,
-					boardRenders,
-					dashboardCard,
-					dashboardRenders,
-				),
+			className={rowProjectClassName(
+				node,
+				hasChildren,
+				isExpanded,
+				isEditingNote,
+				isSlidingUp,
+				isSlidingDown,
+				isMoving,
+				childrenSlide === "down",
+				childrenSlide === "up",
+				isAddedToSelection,
+				isHighlighted,
+				dragHover,
+				boardRole,
+				boardZoomed,
+				tableCell,
+				tableRenders,
+				boardRenders,
+				dashboardCard,
+				dashboardRenders,
 				rowSearchClasses.project,
 			)}
 			onTransitionEnd={handleTransitionEnd}

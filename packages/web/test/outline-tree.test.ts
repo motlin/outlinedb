@@ -391,7 +391,7 @@ describe("OutlineTree zoom root row", () =>
 			const html = render("refs");
 			const start = html.indexOf('<div projectid="refs"');
 			expect(html.slice(start, html.indexOf('<div class="wf-menu nameButtons"', start))).toBe(
-				'<div projectid="refs" class="font-custom project selected root references"><div tabindex="-1" class="name name--main empty"><div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer">2 Backlinks</span></div>',
+				'<div projectid="refs" class="font-custom project references selected root"><div tabindex="-1" class="name name--main empty"><div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer">2 Backlinks</span></div>',
 			);
 		}
 		finally

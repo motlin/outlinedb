@@ -27,6 +27,10 @@ export interface ProjectClassState
 	hasMirrors: boolean;
 	highlighted: boolean;
 	addedToSelection: boolean;
+	/** The unzoomed home root: upstream's `mainTreeRoot`, right after `root`. */
+	mainTreeRoot?: boolean;
+	/** A search's project classes; `half-open` lands after `open`, the rest after `addedToSelection`. */
+	searchClasses?: readonly string[];
 	layoutClasses?: readonly string[];
 	/** The row's attachment is previewable (an image or video): upstream's `item--with-image`. */
 	withImage?: boolean;
@@ -60,9 +64,10 @@ export interface NameClassState
 	withEmbedder?: boolean;
 }
 
-// Mirrors upstream's `.project` class order; layout classes come last.
+// Mirrors upstream's `.project` builder order: search classes follow `addedToSelection`, layout classes come last.
 export function projectClassName(state: ProjectClassState): string
 {
+	const search = state.searchClasses ?? [];
 	const branch = state.hasChildren && !state.isZoomRoot && state.collapsingChildren !== true;
 	const open =
 		(state.hasChildren || state.hasAnyChildren === true) &&
@@ -71,18 +76,21 @@ export function projectClassName(state: ProjectClassState): string
 		state.expanded;
 	return [
 		"font-custom project",
-		state.references && "references",
 		state.hasMirrors && "hasMirrors",
+		state.references && "references",
 		!state.hasChildren && "task",
 		state.completed && "done",
 		(state.hasNote || state.noteFocused) && "noted",
 		open && "open",
+		search.includes("half-open") && "half-open",
 		open && state.animatingShowChildren && "animatingShowChildren",
 		branch && !state.expanded && "collapsed",
 		state.isZoomRoot && "selected root",
+		state.mainTreeRoot && "mainTreeRoot",
 		state.selectedColumn && "selected",
 		state.highlighted && "highlighted",
 		state.addedToSelection && "addedToSelection",
+		...search.filter((name) => name !== "half-open"),
 		state.moving && "moving",
 		state.dragHoveredIn && "drag-hovered-in",
 		state.dragHoveredAt && "drag-hovered-at",

@@ -143,16 +143,40 @@ describe("row classes", () =>
 			).toBe("font-custom project selected root");
 		});
 
-		it("appends the layout class last", () =>
+		it("appends the layout class last, after the search classes", () =>
 		{
 			expect(
-				projectClassName(
-					{
-						...LEAF,
-						layoutClasses: ["checkmark"],
-					},
-				),
-			).toBe("font-custom project task checkmark");
+				{
+					plain: projectClassName(
+						{
+							...LEAF,
+							layoutClasses: ["checkmark"],
+						},
+					),
+					doneSearchMatch: projectClassName(
+						{
+							...LEAF,
+							completed: true,
+							layoutClasses: ["checkmark"],
+							searchClasses: ["matches", "terminalMatch", "metaMatches"],
+						},
+					),
+					halfOpenParent: projectClassName(
+						{
+							...LEAF,
+							hasChildren: true,
+							expanded: true,
+							searchClasses: ["half-open", "matches", "halfExpanded"],
+						},
+					),
+				},
+			).toStrictEqual(
+				{
+					plain: "font-custom project task checkmark",
+					doneSearchMatch: "font-custom project task done matches terminalMatch metaMatches checkmark",
+					halfOpenParent: "font-custom project open half-open matches halfExpanded",
+				},
+			);
 		});
 
 		it("adds item--with-image after the layout classes for a previewable attachment", () =>

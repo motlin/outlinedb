@@ -344,29 +344,25 @@ function ZoomRootRow({nodeId, children}: {nodeId: string | null; children: React
 		<div
 			projectid={node?.id}
 			className={
-				[
-					projectClassName(
-						{
-							hasChildren: node === undefined || rowHasChildren(node, showCompleted),
-							expanded: true,
-							completed: node !== undefined && node.completedAt !== null,
-							hasNote: Boolean(node?.note),
-							noteFocused: isEditingNote,
-							isZoomRoot: true,
-							hasMirrors: node !== undefined && hasMirrorsClass(node),
-							highlighted: false,
-							addedToSelection: isAddedToSelection,
-							layoutClasses: layout.projectClasses,
-							withImage: isPreviewable(node?.attachment),
-							dragHoveredIn: isDragHoveredIn,
-						},
-					),
-					isMainTreeRoot && "mainTreeRoot",
-					isReferencesRoot && "references",
-					...searchRootClasses,
-				]
-					.filter(Boolean)
-					.join(" ") +
+				projectClassName(
+					{
+						hasChildren: node === undefined || rowHasChildren(node, showCompleted),
+						expanded: true,
+						completed: node !== undefined && node.completedAt !== null,
+						hasNote: Boolean(node?.note),
+						noteFocused: isEditingNote,
+						isZoomRoot: true,
+						hasMirrors: node !== undefined && hasMirrorsClass(node),
+						highlighted: false,
+						addedToSelection: isAddedToSelection,
+						layoutClasses: layout.projectClasses,
+						withImage: isPreviewable(node?.attachment),
+						dragHoveredIn: isDragHoveredIn,
+						mainTreeRoot: isMainTreeRoot,
+						references: isReferencesRoot,
+						searchClasses: searchRootClasses,
+					},
+				) +
 				(isBoard(node?.data.layoutMode)
 					? BOARD_ROOT_ZOOMED_SUFFIX
 					: isTable(node?.data.layoutMode)

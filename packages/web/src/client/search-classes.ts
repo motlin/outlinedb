@@ -50,10 +50,10 @@ export function searchClasses(
 	const noteMatches = search.noteMatchIds.has(id);
 	return {
 		project: [
+			halfExpanded && "half-open",
 			isShownAsMatch && "matches",
 			isShownAsMatch && (isCreatedForSearch || !search.ancestorIds.has(id)) && "terminalMatch",
 			halfExpanded && "halfExpanded",
-			halfExpanded && "half-open",
 			search.metaMatchIds.has(id) && !nameMatches && !noteMatches && "metaMatches",
 		].filter((name) => name !== false),
 		name: [isMatch && "fullMatch", nameMatches && "matches"].filter((name) => name !== false),
