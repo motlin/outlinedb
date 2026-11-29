@@ -375,7 +375,10 @@ export class WorkflowyImportJob
 		return `imports/${this.deps.keyPrefix}/`;
 	}
 
-	/** Where the run parks what it fetched: every key under it is the run's, and the finish drops them all. */
+	/**
+	 * Where the run parks what it fetched: every key under it is the run's, dropped once the tree is applied and again at
+	 * the finish.
+	 */
 	private prefix(runId: string): string
 	{
 		return `${this.parkedRoot}${runId}/`;
@@ -498,6 +501,12 @@ export class WorkflowyImportJob
 		await this.abandoned();
 		if (current?.status !== "running")
 		{
+			// No run is in progress, so nothing parked is still needed: this drops what any earlier run's own cleanup
+			// failed to delete, before the new run parks anything.
+			await this.dropAllParked().catch((error: unknown) =>
+			{
+				console.error("dropping what earlier imports parked failed", error);
+			});
 			this.beginTick();
 			this.writeJob(
 				{
@@ -865,6 +874,12 @@ export class WorkflowyImportJob
 			},
 		};
 		this.writeJob(next);
+		// Copying the attachments never reads the tree, so it leaves R2 now rather than at the finish, which drops it
+		// again should this fail.
+		await this.dropParked(job.runId).catch((error: unknown) =>
+		{
+			console.error("dropping the applied tree failed", error);
+		});
 		return next;
 	}
 

@@ -197,6 +197,8 @@ describe("importing an account from workflowy.com over its stored session", () =
 	let stalledTree: ReadableStreamDefaultController<Uint8Array> | undefined;
 	/** The size of the last `/get_tree_data/` body the fake workflowy.com sent. */
 	let treeBytesSent = 0;
+	/** What R2 held when the run first downloaded an attachment, once the whole tree was applied. */
+	let parkedWhileCopyingFiles: string[] | undefined;
 	/** Ops made on workflowy.com by another client, sent as one concurrent remote transaction by the next poll. */
 	let remoteOps: unknown[] = [];
 	/** The nodes pushes with {@link serverRunDropped} created, as `/get_tree_data/` items. */
@@ -314,6 +316,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 					upstreamCalls.push(url.host === "s3.test" ? `s3:${url.pathname}` : url.pathname);
 					if (url.host === "s3.test")
 					{
+						parkedWhileCopyingFiles ??= await parkedObjects();
 						if (url.pathname === `/${PHOTO}`)
 						{
 							return new Response(PHOTO_BYTES);
@@ -608,11 +611,17 @@ describe("importing an account from workflowy.com over its stored session", () =
 		throw new Error("the import did not finish");
 	}
 
-	async function parkedObjects(): Promise<string[]>
+	async function snapshots(): Promise<R2Bucket>
 	{
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Miniflare types its bucket with undici classes
-		const bucket = (await harness.mf.getR2Bucket("SNAPSHOTS")) as unknown as R2Bucket;
-		const listed = await bucket.list(
+		return (await harness.mf.getR2Bucket("SNAPSHOTS")) as unknown as R2Bucket;
+	}
+
+	async function parkedObjects(): Promise<string[]>
+	{
+		const listed = await (
+			await snapshots()
+		).list(
 			{
 				prefix: "imports/",
 			},
@@ -703,6 +712,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 					theme: state.rows.accountSettings.map((row) => row.theme),
 					expandedKeys: state.expandedKeys,
 				},
+				parkedWhileCopyingFiles,
 				parked: await parkedObjects(),
 				connection: (await send("workflowy-connection", "GET")).body,
 				photo:
@@ -926,7 +936,8 @@ describe("importing an account from workflowy.com over its stored session", () =
 					theme: ["dark"],
 					expandedKeys: EXPANDED,
 				},
-				// The fetched tree waits in R2 only while the import runs.
+				// The fetched tree waits in R2 only until it is applied: copying the attachments never reads it.
+				parkedWhileCopyingFiles: [],
 				parked: [],
 				connection:
 				{
@@ -965,6 +976,8 @@ describe("importing an account from workflowy.com over its stored session", () =
 	{
 		scanAvailable = true;
 		upstreamCalls.length = 0;
+		// What an earlier run left in R2 when its own cleanup failed.
+		await (await snapshots()).put(`imports/${(await store()).id.toString()}/earlier-run/tree.json`, "{}");
 		await send("workflowy-import", "POST");
 		const run = await importFinished();
 		const scan = await harness.mf.dispatchFetch(`http://localhost/api/v1/files/${SCAN}/original`);
@@ -973,6 +986,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 				status: run.status,
 				files: run.files,
 				upstreamCalls,
+				parked: await parkedObjects(),
 				scan:
 				{
 					status: scan.status,
@@ -997,6 +1011,8 @@ describe("importing an account from workflowy.com over its stored session", () =
 					`/file-proxy/signed-original/123/${SCAN}/`,
 					`s3:/${SCAN}`,
 				],
+				// A new run drops what every earlier run parked: only one run is ever in progress.
+				parked: [],
 				scan:
 				{
 					status: 200,
