@@ -1221,7 +1221,6 @@ input[type="time"]::-webkit-calendar-picker-indicator
 
 .project
 {
-	box-sizing: border-box;
 	position: relative;
 }
 

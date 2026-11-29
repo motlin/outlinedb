@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
-import {cssPreludes} from "./helpers/css-block.js";
+import {cssBlock, cssPreludes} from "./helpers/css-block.js";
 
 function readSource(relative: string): string
 {
@@ -67,6 +67,15 @@ describe("global box-sizing reset (upstream has none: every element is content-b
 			.filter((match) => /box-sizing:\s*content-box/u.test(match[2]))
 			.map((match) => match[1].trim());
 		expect(bodies).toStrictEqual([]);
+	});
+
+	it("leaves .project content-box like upstream", () =>
+	{
+		expect(cssBlock(styles, ".project")).toStrictEqual(
+			{
+				position: "relative",
+			},
+		);
 	});
 
 	it("keeps ladder.css free of box-sizing so the scope above owns it", () =>
