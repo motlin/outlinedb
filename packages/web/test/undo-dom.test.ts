@@ -212,6 +212,177 @@ describe("undo caret after command", () =>
 		vi.unstubAllGlobals();
 	});
 
+	describe("complete that moves the caret to the zoom title, hidden mode", () =>
+	{
+		const ZOOM = "00000000-0000-4000-8000-00000000000a";
+		const ONLY = "00000000-0000-4000-8000-00000000000b";
+		const OTHER = "00000000-0000-4000-8000-00000000000c";
+
+		/** Zooms into ZOOM, whose children are `childIds`, with completed rows hidden and `editing` open at offset 2. */
+		async function mountZoomed(childIds: readonly string[], editing: string): Promise<void>
+		{
+			const zoom =
+			{
+				...row(ZOOM, 0),
+				hasChildren: true,
+			};
+			const children = childIds.map((id, index) => (
+			{
+				...row(id, index),
+				parent_id: ZOOM,
+			}));
+			const queryClient = new QueryClient(
+				{
+					defaultOptions:
+					{
+						queries:
+						{
+							retry: false,
+							staleTime: Number.POSITIVE_INFINITY,
+						},
+					},
+				},
+			);
+			queryClient.setQueryData(nodeKeys.children(null), [zoom]);
+			queryClient.setQueryData(nodeKeys.children(ZOOM), children);
+			queryClient.setQueryData(nodeKeys.ancestors(ZOOM), [zoom]);
+			for (const node of [zoom, ...children])
+			{
+				queryClient.setQueryData(nodeKeys.detail(node.id), node);
+			}
+			useOutlineStore.setState(useOutlineStore.getInitialState(), true);
+			useOutlineStore.setState(
+				{
+					zoomedNodeId: ZOOM,
+					showCompleted: false,
+				},
+			);
+			const container = document.createElement("div");
+			document.body.append(container);
+			root = createRoot(container);
+			act(() =>
+			{
+				root?.render(
+					createElement(
+						QueryClientProvider,
+						{
+							client: queryClient,
+						},
+						createElement(MemoryRouter, null, createElement(OutlineView)),
+					),
+				);
+			});
+			await settle();
+			act(() =>
+			{
+				useOutlineStore.getState().resumeEditing(editing, 2);
+			});
+			await settle();
+		}
+
+		function titleHasFocus(): boolean
+		{
+			const title = document.querySelector(".project.selected.root > .name > .content");
+			return title?.contains(document.activeElement) === true;
+		}
+
+		it("puts the caret at the title's start and keeps it there through the hide", async () =>
+		{
+			await mountZoomed([ONLY], ONLY);
+			vi.useFakeTimers(
+				{
+					toFake: ["setTimeout", "clearTimeout"],
+				},
+			);
+			act(() =>
+			{
+				activeCommandRegistry().complete.execute(
+					{
+						items: [ONLY],
+						zoomedId: ZOOM,
+					},
+				);
+			});
+			const afterCommand =
+			{
+				...edited(),
+				titleFocused: titleHasFocus(),
+			};
+			act(() =>
+			{
+				vi.advanceTimersByTime(1300);
+			});
+			vi.useRealTimers();
+
+			expect(
+				{
+					afterCommand,
+					afterHide:
+					{
+						...edited(),
+						titleFocused: titleHasFocus(),
+					},
+				},
+			).toStrictEqual(
+				{
+					afterCommand:
+					{
+						editingId: ZOOM,
+						offset: 0,
+						titleFocused: true,
+					},
+					afterHide:
+					{
+						editingId: ZOOM,
+						offset: 0,
+						titleFocused: true,
+					},
+				},
+			);
+		});
+
+		it("does the same for a two-row selection with nothing after it", async () =>
+		{
+			await mountZoomed([ONLY, OTHER], ONLY);
+			act(() =>
+			{
+				useOutlineStore.getState().restoreItemSelection([ONLY, OTHER]);
+			});
+			vi.useFakeTimers(
+				{
+					toFake: ["setTimeout", "clearTimeout"],
+				},
+			);
+			act(() =>
+			{
+				activeCommandRegistry().complete.execute(
+					{
+						items: [ONLY, OTHER],
+						zoomedId: ZOOM,
+					},
+				);
+			});
+			act(() =>
+			{
+				vi.advanceTimersByTime(1300);
+			});
+			vi.useRealTimers();
+
+			expect(
+				{
+					...edited(),
+					titleFocused: titleHasFocus(),
+				},
+			).toStrictEqual(
+				{
+					editingId: ZOOM,
+					offset: 0,
+					titleFocused: true,
+				},
+			);
+		});
+	});
+
 	describe("⌘Z after a command that moves the caret", () =>
 	{
 		it("returns the caret to the completed row at its old offset", async () =>
