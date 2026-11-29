@@ -32,6 +32,27 @@ describe("worker /health", () =>
 		);
 	});
 
+	it("redirects plain HTTP on a public host to HTTPS instead of crashing the OAuth provider", async () =>
+	{
+		const response = await harness.mf.dispatchFetch(
+			"http://app.outlinedb.com/.well-known/security.txt",
+			{
+				redirect: "manual",
+			},
+		);
+		expect(
+			{
+				status: response.status,
+				location: response.headers.get("location"),
+			},
+		).toStrictEqual(
+			{
+				status: 308,
+				location: "https://app.outlinedb.com/.well-known/security.txt",
+			},
+		);
+	});
+
 	it("returns 200 with status ok", async () =>
 	{
 		const response = await harness.mf.dispatchFetch("http://localhost/health");

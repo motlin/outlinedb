@@ -267,6 +267,8 @@ app.all(
 
 app.all("*", async (c) => c.env.ASSETS.fetch(c.req.raw));
 
+const LOOPBACK_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
+
 /**
  * The OAuth provider answers discovery, `/oauth/register`, `/oauth/token` and bearer-checked `/mcp` itself (outside
  * `createHttpApp`, so the API's compression never touches MCP's JSON-RPC responses), and passes the rest to `app`.
@@ -275,7 +277,14 @@ export default
 {
 	async fetch(request, env, ctx)
 	{
-		return oauthProviderFor(new URL(request.url).origin, app).fetch(request, env, ctx);
+		const url = new URL(request.url);
+		// The OAuth provider throws on an http resource origin unless the host is loopback, so plain HTTP never reaches it.
+		if (url.protocol === "http:" && !LOOPBACK_HOSTS.has(url.hostname))
+		{
+			url.protocol = "https:";
+			return Response.redirect(url.toString(), 308);
+		}
+		return oauthProviderFor(url.origin, app).fetch(request, env, ctx);
 	},
 } satisfies ExportedHandler<WorkerEnv>;
 
