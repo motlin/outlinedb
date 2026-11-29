@@ -53,10 +53,10 @@ export const BOARD_CARD_BULLET_CLASS =
 	"group/bullet absolute z-1 top-0 !left-auto -right-[1px] ml-ml h-[var(--line-height)] !pt-0 flex items-center transition-opacity duration-200 !opacity-0 group-hover/card:!opacity-100 hover:bg-inherit";
 
 export const BOARD_COLUMN_EXPAND_CLASS =
-	"hover:text-icon-secondary !transition-opacity !duration-200 !opacity-0 !left-[10px] group-hover/column:!opacity-100";
+	"!transition-opacity !duration-200 !opacity-0 !left-[10px] group-hover/column:!opacity-100";
 
 export const BOARD_CARD_EXPAND_CLASS =
-	"hover:text-icon-secondary [.task_&]:hidden transition-opacity duration-200 !left-m !pt-0 opacity-0 group-hover/card:opacity-100";
+	"[.task_&]:hidden transition-opacity duration-200 !left-m !pt-0 opacity-0 group-hover/card:opacity-100";
 
 /** A column's vertical card scroller. */
 export const BOARD_COLUMN_CHILDREN_CLASS =

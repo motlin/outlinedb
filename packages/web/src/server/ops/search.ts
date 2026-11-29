@@ -163,7 +163,7 @@ const TreeSearchResultSchema = z.strictObject(
 		matchIds: z.array(z.string()),
 		nameMatchIds: z.array(z.string()),
 		noteMatchIds: z.array(z.string()),
-		/** Operator-only matches: matched without a name or note text match. */
+		/** Rows a meta operator matched (is:, has:, ...), whether or not a text term matched them too: upstream's `metaMatches`. */
 		metaMatchIds: z.array(z.string()),
 		/** Nodes (excluding the root) with at least one matching descendant. */
 		ancestorIds: z.array(z.string()),

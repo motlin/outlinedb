@@ -33,7 +33,7 @@ export interface TreeSearchResult
 	matchIds: string[];
 	nameMatchIds: string[];
 	noteMatchIds: string[];
-	/** Operator-only matches: matched without a name or note text match. */
+	/** Rows a meta operator matched (is:, has:, ...), whether or not a text term matched them too: upstream's `metaMatches`. */
 	metaMatchIds: string[];
 	/** Nodes (excluding the root) with at least one matching descendant. */
 	ancestorIds: string[];
@@ -273,7 +273,7 @@ function summarize(
 			{
 				result.noteMatchIds.push(visit.id);
 			}
-			if (visit.metaMatches && !visit.nameMatches && !visit.noteMatches)
+			if (visit.metaMatches)
 			{
 				result.metaMatchIds.push(visit.id);
 			}

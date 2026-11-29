@@ -54,7 +54,7 @@ export function searchClasses(
 			isShownAsMatch && "matches",
 			isShownAsMatch && (isCreatedForSearch || !search.ancestorIds.has(id)) && "terminalMatch",
 			halfExpanded && "halfExpanded",
-			search.metaMatchIds.has(id) && !nameMatches && !noteMatches && "metaMatches",
+			search.metaMatchIds.has(id) && "metaMatches",
 		].filter((name) => name !== false),
 		name: [isMatch && "fullMatch", nameMatches && "matches"].filter((name) => name !== false),
 		note: noteMatches ? ["matches", "fullMatch"] : [],

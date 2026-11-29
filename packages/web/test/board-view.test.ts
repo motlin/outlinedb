@@ -357,6 +357,7 @@ describe("zoomed board renderer", () =>
 				addColumn: classes(html, 'grow-0 shrink-0 "').length,
 				addChildButton: html.includes("addChildButton"),
 				plainChildren: html.includes("mt-m mobile:ml-[-6px]"),
+				arrows: [...new Set([...html.matchAll(/<a[^>]*class="(expand [^"]*)"/gu)].map((match) => match[1]))],
 			},
 		).toStrictEqual(
 			{
@@ -381,6 +382,11 @@ describe("zoomed board renderer", () =>
 				addColumn: 1,
 				addChildButton: false,
 				plainChildren: false,
+				// Measured live 2026-11-29 (dumps/board-arrows-upstream-2026-11-29.json), whitespace collapsed.
+				arrows: [
+					"expand absolute top-0 w-[20px] h-[var(--line-height)] pt-[var(--wf-content-padding-top)] flex items-center justify-center cursor-pointer print:hidden [body.moving_&amp;]:hidden left-[calc(var(--name-left-overhang)_-_22px)] hover:text-icon-secondary !transition-opacity !duration-200 !opacity-0 !left-[10px] group-hover/column:!opacity-100",
+					"expand absolute top-0 w-[20px] h-[var(--line-height)] pt-[var(--wf-content-padding-top)] flex items-center justify-center cursor-pointer print:hidden [body.moving_&amp;]:hidden left-[calc(var(--name-left-overhang)_-_22px)] hover:text-icon-secondary [.task_&amp;]:hidden transition-opacity duration-200 !left-m !pt-0 opacity-0 group-hover/card:opacity-100",
+				],
 			},
 		);
 	});

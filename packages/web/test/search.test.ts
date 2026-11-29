@@ -662,34 +662,37 @@ describe("search classes", () =>
 			);
 		});
 
-		it("marks an operator-only match as metaMatches", () =>
+		it("marks a meta match as metaMatches, even when the name matches too", () =>
 		{
-			const hasNote = searchFilter(
-				{
-					...appleResult,
-					matchIds: ["noted"],
-					nameMatchIds: [],
-					metaMatchIds: ["noted"],
-					ancestorIds: [],
-				},
-				new Set(),
-				new Map(),
-			);
-			expect(
-				searchClasses(
+			const metaFilter = (nameMatchIds: string[]) =>
+				searchFilter(
 					{
-						id: "noted",
-						parentId: "root",
+						...appleResult,
+						matchIds: ["noted"],
+						nameMatchIds,
+						metaMatchIds: ["noted"],
+						ancestorIds: [],
 					},
-					hasNote,
-				),
-			).toStrictEqual(
+					new Set(),
+					new Map(),
+				);
+			const row =
+			{
+				id: "noted",
+				parentId: "root",
+			};
+			expect([searchClasses(row, metaFilter([])), searchClasses(row, metaFilter(["noted"]))]).toStrictEqual([
 				{
 					project: ["matches", "terminalMatch", "metaMatches"],
 					name: ["fullMatch"],
 					note: [],
 				},
-			);
+				{
+					project: ["matches", "terminalMatch", "metaMatches"],
+					name: ["fullMatch", "matches"],
+					note: [],
+				},
+			]);
 		});
 
 		it("marks a note match on the note", () =>
@@ -4076,9 +4079,12 @@ describe("search tree", () =>
 			expect(computeTreeSearch(rows, "root", "span", NOW)).toStrictEqual(EMPTY);
 		});
 
-		it("has:note is an operator-only meta match", () =>
+		it("has:note is a meta match, alone or beside a text term (upstream keeps metaMatches when the name matches too)", () =>
 		{
-			expect(computeTreeSearch(ROWS, "root", "has:note", NOW)).toStrictEqual(
+			expect([
+				computeTreeSearch(ROWS, "root", "has:note", NOW),
+				computeTreeSearch(ROWS, "root", "apple has:note", NOW),
+			]).toStrictEqual([
 				{
 					...EMPTY,
 					matchIds: ["fruit"],
@@ -4086,7 +4092,15 @@ describe("search tree", () =>
 					rootHalfExpanded: true,
 					matchCount: 1,
 				},
-			);
+				{
+					...EMPTY,
+					matchIds: ["fruit"],
+					nameMatchIds: ["fruit"],
+					metaMatchIds: ["fruit"],
+					rootHalfExpanded: true,
+					matchCount: 1,
+				},
+			]);
 		});
 
 		it("has:image and has:file match rows by their live attachment's mime type", () =>
