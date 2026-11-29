@@ -56,6 +56,7 @@ describe("cloudflare usage alert", () =>
 							namespaceId: "ns1",
 							objectId: "a",
 							scriptName: "outlinedb",
+							status: "exceededMemory",
 						},
 						sum:
 						{
@@ -66,9 +67,38 @@ describe("cloudflare usage alert", () =>
 					{
 						dimensions:
 						{
+							namespaceId: "ns1",
+							objectId: "a",
+							scriptName: "outlinedb",
+							status: "clientDisconnected",
+						},
+						sum:
+						{
+							requests: 4,
+							errors: 4,
+						},
+					},
+					{
+						dimensions:
+						{
+							namespaceId: "ns1",
+							objectId: "a",
+							scriptName: "outlinedb",
+							status: "responseStreamDisconnected",
+						},
+						sum:
+						{
+							requests: 2,
+							errors: 2,
+						},
+					},
+					{
+						dimensions:
+						{
 							namespaceId: "ns3",
 							objectId: "c",
 							scriptName: "other",
+							status: "success",
 						},
 						sum:
 						{
@@ -107,6 +137,19 @@ describe("cloudflare usage alert", () =>
 					{
 						dimensions:
 						{
+							scriptName: "outlinedb",
+							status: "clientDisconnected",
+						},
+						sum:
+						{
+							requests: 3,
+							errors: 3,
+							cpuTimeUs: 0,
+						},
+					},
+					{
+						dimensions:
+						{
 							scriptName: "other",
 							status: "success",
 						},
@@ -122,17 +165,18 @@ describe("cloudflare usage alert", () =>
 			"outlinedb",
 			3,
 		);
-		// ns2 has storage rows but no outlinedb invocation, and ns3 belongs to another script, so neither counts.
+		// ns2 has storage rows but no outlinedb invocation, and ns3 belongs to another script, so neither counts. A client
+		// that hangs up (a closed tab's socket) is a request but not an error.
 		expect(summary).toStrictEqual(
 			{
 				totals:
 				{
 					doRowsRead: 900,
 					doRowsWritten: 40,
-					doRequests: 30,
+					doRequests: 36,
 					doErrors: 1,
 					doCpuMs: 6,
-					workerRequests: 62,
+					workerRequests: 65,
 					workerErrors: 2,
 					workerCpuMs: 12,
 					treeDownloads: 3,
@@ -144,7 +188,7 @@ describe("cloudflare usage alert", () =>
 						rowsRead: 900,
 						rowsWritten: 40,
 						cpuMs: 6,
-						requests: 30,
+						requests: 36,
 						errors: 1,
 					},
 				],
@@ -160,7 +204,7 @@ describe("cloudflare usage alert", () =>
 			},
 			{
 				metric: "workerRequests",
-				value: 62,
+				value: 65,
 				budget: 50,
 			},
 			{

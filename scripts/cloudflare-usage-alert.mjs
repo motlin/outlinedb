@@ -28,7 +28,7 @@ import {appendFileSync} from "node:fs";
  * }} ObjectUsage
  * @typedef {{
  * 	periodic: {dimensions: {namespaceId: string, objectId: string}, sum: {rowsRead: number, rowsWritten: number, cpuTime: number}}[],
- * 	invocations: {dimensions: {namespaceId: string, objectId: string, scriptName: string}, sum: {requests: number, errors: number}}[],
+ * 	invocations: {dimensions: {namespaceId: string, objectId: string, scriptName: string, status: string}, sum: {requests: number, errors: number}}[],
  * 	workers: {dimensions: {scriptName: string, status: string}, sum: {requests: number, errors: number, cpuTimeUs: number}}[],
  * }} UsageResponse
  * @typedef {{data?: {viewer: {accounts: UsageResponse[]}} | null, errors?: {message: string}[] | null}} GraphqlResponse
@@ -84,7 +84,7 @@ const query = `query($account: String!, $date: Date!, $script: String!) { viewer
 		sum { rowsRead rowsWritten cpuTime }
 	}
 	invocations: durableObjectsInvocationsAdaptiveGroups(limit: 10000, filter: {date: $date, scriptName: $script}) {
-		dimensions { namespaceId objectId scriptName }
+		dimensions { namespaceId objectId scriptName status }
 		sum { requests errors }
 	}
 	workers: workersInvocationsAdaptive(limit: 10000, filter: {date: $date, scriptName: $script}) {
@@ -92,6 +92,12 @@ const query = `query($account: String!, $date: Date!, $script: String!) { viewer
 		sum { requests errors cpuTimeUs }
 	}
 } } }`;
+
+// The client hung up (a tab closed, a socket dropped) before the response finished. Common and harmless for a held
+// WebSocket, so these count as requests but not errors; exceededMemory, exceptions and the rest still do.
+const disconnectStatuses = new Set(["clientDisconnected", "responseStreamDisconnected"]);
+/** @param {{dimensions: {status: string}, sum: {errors: number}}} row */
+const errorsOf = ({dimensions, sum}) => (disconnectStatuses.has(dimensions.status) ? 0 : sum.errors);
 
 /**
  * Storage rows carry no script name, so a Durable Object counts only when its namespace has an invocation by `scriptName`.
@@ -137,11 +143,11 @@ export function summarizeUsage(usage, scriptName, treeDownloads)
 		object.rowsWritten += sum.rowsWritten;
 		object.cpuMs += sum.cpuTime / 1000;
 	}
-	for (const {dimensions, sum} of usage.invocations)
+	for (const row of usage.invocations)
 	{
-		const object = objectFor(dimensions.namespaceId, dimensions.objectId);
-		object.requests += sum.requests;
-		object.errors += sum.errors;
+		const object = objectFor(row.dimensions.namespaceId, row.dimensions.objectId);
+		object.requests += row.sum.requests;
+		object.errors += errorsOf(row);
 	}
 	const namespaces = new Set(
 		usage.invocations
@@ -161,7 +167,7 @@ export function summarizeUsage(usage, scriptName, treeDownloads)
 			doErrors: total((object) => object.errors),
 			doCpuMs: total((object) => object.cpuMs),
 			workerRequests: workers.reduce((acc, {sum}) => acc + sum.requests, 0),
-			workerErrors: workers.reduce((acc, {sum}) => acc + sum.errors, 0),
+			workerErrors: workers.reduce((acc, row) => acc + errorsOf(row), 0),
 			workerCpuMs: workers.reduce((acc, {sum}) => acc + sum.cpuTimeUs, 0) / 1000,
 			treeDownloads,
 		},
