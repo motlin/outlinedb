@@ -171,7 +171,15 @@ describe("triggerSuggest", () =>
 		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async () => Promise.resolve(Response.json({}))),
+			vi.fn(async () =>
+				Promise.resolve(
+					Response.json(
+						{
+							days: [],
+						},
+					),
+				),
+			),
 		);
 	});
 	afterEach(() =>

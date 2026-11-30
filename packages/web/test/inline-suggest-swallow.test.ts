@@ -59,7 +59,13 @@ beforeEach(() =>
 					),
 				);
 			}
-			return Promise.resolve(Response.json({}));
+			return Promise.resolve(
+				Response.json(
+					{
+						days: [],
+					},
+				),
+			);
 		}),
 	);
 });

@@ -25,7 +25,15 @@ describe("editable text resting", () =>
 		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async () => Promise.resolve(Response.json({}))),
+			vi.fn(async () =>
+				Promise.resolve(
+					Response.json(
+						{
+							days: [],
+						},
+					),
+				),
+			),
 		);
 	});
 
@@ -240,7 +248,15 @@ describe("editable text tag teaser", () =>
 		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async () => Promise.resolve(Response.json({}))),
+			vi.fn(async () =>
+				Promise.resolve(
+					Response.json(
+						{
+							days: [],
+						},
+					),
+				),
+			),
 		);
 	});
 
@@ -549,7 +565,15 @@ describe("editable text vertical", () =>
 		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
 		vi.stubGlobal(
 			"fetch",
-			vi.fn(async () => Promise.resolve(Response.json({}))),
+			vi.fn(async () =>
+				Promise.resolve(
+					Response.json(
+						{
+							days: [],
+						},
+					),
+				),
+			),
 		);
 	});
 

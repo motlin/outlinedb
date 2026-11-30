@@ -528,7 +528,11 @@ describe("undo edited note", () =>
 			server.set(updated.id, updated);
 			return Response.json(updated);
 		}
-		return Response.json(node);
+		return Response.json(
+			{
+				node,
+			},
+		);
 	}
 
 	/** Mounts the outline over `rows` with `noteId`'s note focused. */
@@ -815,7 +819,11 @@ describe("undo edited row", () =>
 			server.set(updated.id, updated);
 			return Response.json(updated);
 		}
-		return Response.json(node);
+		return Response.json(
+			{
+				node,
+			},
+		);
 	}
 
 	/** Mounts the outline over `rows` with `editingId`'s name editor open and its caret at `caret`. */

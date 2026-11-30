@@ -62,7 +62,11 @@ beforeEach(() =>
 								],
 							},
 						)
-					: Response.json({}),
+					: Response.json(
+							{
+								days: [],
+							},
+						),
 			),
 		),
 	);

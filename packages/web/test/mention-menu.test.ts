@@ -90,7 +90,13 @@ beforeEach(() =>
 		{
 			if (!url.includes("/tags/autocomplete"))
 			{
-				return Promise.resolve(Response.json({}));
+				return Promise.resolve(
+					Response.json(
+						{
+							days: [],
+						},
+					),
+				);
 			}
 			const prefix = decodeURIComponent(/prefix=([^&]*)/u.exec(url)?.[1] ?? "").toLowerCase();
 			return Promise.resolve(
