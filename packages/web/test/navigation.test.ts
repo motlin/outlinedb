@@ -86,9 +86,12 @@ describe("resolveZoomTarget", () =>
 		expect(resolveZoomTarget(null, lookup)).toBe("home");
 	});
 
-	it("returns a full uuid as is", () =>
+	it("resolves a full uuid through the lookup", () =>
 	{
-		expect(resolveZoomTarget(FULL_ID, () => null)).toBe(FULL_ID);
+		expect([
+			resolveZoomTarget(FULL_ID, () => null),
+			resolveZoomTarget(FULL_ID, (id) => (id === FULL_ID ? FULL_ID : null)),
+		]).toStrictEqual([null, FULL_ID]);
 	});
 
 	it("resolves a 12-hex short id through the lookup", () =>

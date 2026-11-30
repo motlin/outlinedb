@@ -1,4 +1,4 @@
-import {isShortId, parseVirtualShortId, virtualShortId} from "@outlinedb/shared/workflowy";
+import {parseVirtualShortId, virtualShortId} from "@outlinedb/shared/workflowy";
 import type {MirrorInstance} from "../mirror-path.js";
 import {useQueryClient} from "@tanstack/react-query";
 import {useEffect, useRef} from "react";
@@ -80,7 +80,8 @@ export function resolveZoomTarget(param: string | null, lookup: (id: string) => 
 	{
 		return "home";
 	}
-	return isShortId(param) || parseVirtualShortId(param) !== null ? lookup(param) : param;
+	// Like upstream `WF.Id.resolve`, a full uuid resolves too: an unknown one goes Home without zooming first.
+	return lookup(param);
 }
 
 export type ZoomFocus = "first_child" | "last_selected";

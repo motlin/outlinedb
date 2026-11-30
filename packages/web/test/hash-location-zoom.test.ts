@@ -155,6 +155,58 @@ describe("useHashLocationZoom", () =>
 		);
 	});
 
+	it("pushes / once when the hash becomes a bare #, leaving no # in the URL", () =>
+	{
+		globalThis.history.replaceState(null, "", "/#/aaaaaaaaaaaa");
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(nodeKeys.children(null), [treeRow(ALICE), treeRow(BOB)]);
+		function Probe()
+		{
+			useHashLocationZoom();
+			return null;
+		}
+		root = createRoot(document.createElement("div"));
+		act(() =>
+		{
+			root?.render(
+				createElement(
+					QueryClientProvider,
+					{
+						client: queryClient,
+					},
+					createElement(BrowserRouter, null, createElement(Probe)),
+				),
+			);
+		});
+		const pushes: string[] = [];
+		const realPush = globalThis.history.pushState.bind(globalThis.history);
+		const pushState = vi.spyOn(globalThis.history, "pushState").mockImplementation((data, unused, url) =>
+		{
+			pushes.push(String(url));
+			realPush(data, unused, url);
+		});
+		act(() =>
+		{
+			globalThis.location.hash = "#";
+			// happy-dom does not fire the popstate a browser fires for a hash change.
+			globalThis.dispatchEvent(new PopStateEvent("popstate"));
+		});
+		pushState.mockRestore();
+		expect(
+			{
+				pushes,
+				href: globalThis.location.href,
+				zoomed: useOutlineStore.getState().zoomedNodeId,
+			},
+		).toStrictEqual(
+			{
+				pushes: ["/"],
+				href: `${globalThis.location.origin}/`,
+				zoomed: null,
+			},
+		);
+	});
+
 	it.each([
 		{
 			url: `/#/${ALICE}?flag&present=1`,

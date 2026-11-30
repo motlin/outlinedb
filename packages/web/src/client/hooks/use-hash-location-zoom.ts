@@ -172,8 +172,13 @@ export function useHashLocationZoom(): void
 			},
 		);
 		// Also compared with the live URL, not just the render's: a re-run effect (StrictMode) or a second render before
-		// the router commits must not push the same canonical URL again.
-		if (canonical !== currentUrl && canonical !== globalThis.location.pathname + globalThis.location.hash)
+		// the router commits must not push the same canonical URL again. A bare `#` reads as Home but leaves `/#` in the
+		// address bar, so it pushes `/` as upstream does.
+		const bareHash = fullId === null && globalThis.location.href.endsWith("#");
+		if (
+			bareHash ||
+			(canonical !== currentUrl && canonical !== globalThis.location.pathname + globalThis.location.hash)
+		)
 		{
 			void navigate(canonical);
 		}
