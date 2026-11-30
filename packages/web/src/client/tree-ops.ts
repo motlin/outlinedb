@@ -1,6 +1,6 @@
 import type {QueryClient} from "@tanstack/react-query";
 import type {NodeResponse} from "../node-types.js";
-import {normalizeLayoutMode} from "./layout-types.js";
+import {normalizeLayoutMode, storedLayoutMode} from "./layout-types.js";
 import {readChildren, readNode, spliceBlock} from "./node-cache.js";
 import {concatHtml, plainLength, plainText, splitHtml, trimmedPlainLength} from "./rich-text.js";
 import {sortByPriority} from "./tree-position.js";
@@ -1333,12 +1333,6 @@ function moveOps(
 		);
 	}
 	return ops;
-}
-
-/** A layout mode as stored: bullets are the absence of one. */
-function storedLayoutMode(layoutMode: string | null | undefined): string | null
-{
-	return layoutMode === undefined || layoutMode === "bullets" ? null : layoutMode;
 }
 
 /**

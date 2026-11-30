@@ -177,6 +177,12 @@ export function normalizeLayoutMode(layoutMode: string | null | undefined): stri
 	return layoutMode ? (LEGACY_LAYOUT_ALIASES[layoutMode] ?? layoutMode) : null;
 }
 
+/** A layout mode as stored: bullets are the absence of one. */
+export function storedLayoutMode(layoutMode: string | null | undefined): string | null
+{
+	return layoutMode === undefined || layoutMode === "bullets" ? null : layoutMode;
+}
+
 /** Upstream's divider has no note, so its note editor never opens (Shift+Enter, Add note). */
 export function canHaveNote(layoutMode: string | null | undefined): boolean
 {

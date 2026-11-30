@@ -76,6 +76,7 @@ import {holdUndoSlot, recordOp} from "../undo-batch.js";
 import {swapMoveOps} from "../../swap-origin.js";
 import {sortByPriority} from "../tree-position.js";
 import {applyTableSet} from "../table.js";
+import {storedLayoutMode} from "../layout-types.js";
 import type {UndoAdapter, UndoSlot} from "../undo-batch.js";
 import type {UndoOp} from "../undo-history.js";
 
@@ -287,12 +288,6 @@ async function updateNode(nodeId: string, request: UpdateNodeRequest): Promise<U
 		throw await toRequestStatusError("Failed to update node", response);
 	}
 	return readJson<UpdateNodeResponse>(response);
-}
-
-/** A layout mode as an undo step stores it: bullets are the absence of one. */
-function storedLayout(layoutMode: string | undefined): string | null
-{
-	return layoutMode === undefined || layoutMode === "bullets" ? null : layoutMode;
 }
 
 async function fetchHome(): Promise<HomeResponse>
@@ -1373,8 +1368,10 @@ export function useUpdateNode()
 			{
 				if (variables.layoutMode !== undefined)
 				{
-					const before = storedLayout(queryClient.getQueryData<HomeResponse>(nodeKeys.home())?.layoutMode);
-					const after = storedLayout(variables.layoutMode);
+					const before = storedLayoutMode(
+						queryClient.getQueryData<HomeResponse>(nodeKeys.home())?.layoutMode,
+					);
+					const after = storedLayoutMode(variables.layoutMode);
 					if (before !== after)
 					{
 						recordOp(
