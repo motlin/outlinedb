@@ -54,6 +54,33 @@ describe("Structural Eval: No Personal Vocabulary", () =>
 		expect(scanTracked(EXERCISE_PROGRAMS)).toStrictEqual([]);
 	});
 
+	it("plugins/workflowy points at the hosted app, never the retired Node host on 5176", () =>
+	{
+		const retiredHost = /localhost:5176|127\.0\.0\.1:5176|dev-node|just web\b/u;
+		const violations = trackedFiles("plugins/workflowy").flatMap((relativePath) =>
+			readFileSync(join(PROJECT_ROOT, relativePath), "utf8")
+				.split("\n")
+				.flatMap((line, index) =>
+				{
+					const match = retiredHost.exec(line);
+					return match ? [`${relativePath}:${index + 1}: ${match[0]}`] : [];
+				}),
+		);
+		const uiDiff = readFileSync(join(PROJECT_ROOT, "plugins/workflowy/commands/ui-diff.md"), "utf8");
+
+		expect(
+			{
+				violations,
+				uiDiffNamesHostedApp: uiDiff.includes("https://app.outlinedb.com"),
+			},
+		).toStrictEqual(
+			{
+				violations: [],
+				uiDiffNamesHostedApp: true,
+			},
+		);
+	});
+
 	it("OutlineDB ships only the workflowy plugin, since the personal GTD plugin lives in its own repo", () =>
 	{
 		const marketplace = z

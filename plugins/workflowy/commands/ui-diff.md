@@ -4,7 +4,7 @@ description: UI Diff Deep-Dive: Production vs Local
 
 # UI Diff Deep-Dive: Production vs Local
 
-Compare UI components between production workflowy.com and 127.0.0.1:5175 using Chrome DevTools MCP.
+Compare UI components between production workflowy.com and the hosted OutlineDB app at `https://app.outlinedb.com` using Chrome DevTools MCP. For local-only DOM and CSS work on unpushed changes, compare against `just dev` on `http://127.0.0.1:5175` instead.
 
 ## Goal: Exact Replication
 
@@ -23,7 +23,7 @@ This is not "inspired by" - this is an exact clone for personal use.
 
 Ensure both sites are open in Chrome:
 
-- Tab 1: `http://127.0.0.1:5175` (local replica)
+- Tab 1: `https://app.outlinedb.com` (the OutlineDB replica; use `just dev` on `http://127.0.0.1:5175` only for local CSS work)
 - Tab 2: `https://workflowy.com` (production)
 
 ## Workflow
