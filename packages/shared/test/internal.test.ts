@@ -5,7 +5,9 @@ import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import
 {
 	MissingCredentialsError,
+	REQUEST_TIMEOUT_MS,
 	WorkflowyInternalClient,
+	WorkflowyTimeoutError,
 	loginReplyDetail,
 	SessionRejectedError,
 } from "../src/api/workflowy-internal-client.js";
@@ -6824,6 +6826,67 @@ describe("internal client session store", () =>
 					],
 					txId: "42",
 					expandedKeys: ["k1"],
+				},
+			);
+		});
+
+		it("fails a GET, a tree read and a POST with a typed deadline error when workflowy.com never answers, sending each once", async () =>
+		{
+			const sent: string[] = [];
+			const neverAnswers: typeof fetch = async (input, init) =>
+				new Promise((_resolve, reject) =>
+				{
+					sent.push(typeof input === "string" ? input : "");
+					const signal = init?.signal;
+					signal?.addEventListener("abort", () =>
+					{
+						reject(signal.reason instanceof Error ? signal.reason : new Error("aborted"));
+					});
+				});
+			const client = new WorkflowyInternalClient(
+				{
+					sessionStore: memoryStore(SAVED_COOKIE),
+					fetch: neverAnswers,
+					baseUrl: BASE_URL,
+					requestTimeoutMs: 5,
+				},
+			);
+
+			const errors = await Promise.all(
+				[
+					client.bootstrap(),
+					client.getTreeSnapshot(),
+					client.postForm("/push_and_poll", new URLSearchParams()),
+				].map(async (request) =>
+					request.then(
+						() => null,
+						(thrown: unknown) => thrown,
+					),
+				),
+			);
+
+			expect(
+				{
+					defaultMs: REQUEST_TIMEOUT_MS,
+					errors: errors.map((error) => [error instanceof WorkflowyTimeoutError, String(error)]),
+					sent,
+				},
+			).toStrictEqual(
+				{
+					defaultMs: 30_000,
+					errors: [
+						[
+							true,
+							"Error: workflowy.com did not answer within 0.005s (GET /get_initialization_data?client_version=21&client_version_v2=28&no_root_children=1)",
+						],
+						[true, "Error: workflowy.com did not answer within 0.005s (GET /get_tree_data/)"],
+						[true, "Error: workflowy.com did not answer within 0.005s (POST /push_and_poll)"],
+					],
+					sent: [
+						`${BASE_URL}/get_initialization_data?client_version=21&client_version_v2=28&no_root_children=1`,
+						`${BASE_URL}/get_tree_data/`,
+						`${BASE_URL}/push_and_poll`,
+					],
 				},
 			);
 		});

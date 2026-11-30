@@ -202,6 +202,20 @@ export interface WorkflowyInternalClientOptions
 	baseUrl?: string;
 	/** The `WF-TRANSIENT-ID` header value; defaults to a random UUID per client instance. */
 	transientId?: string;
+	/** How long one request waits for workflowy.com; defaults to {@link REQUEST_TIMEOUT_MS}. */
+	requestTimeoutMs?: number;
+}
+
+/** How long one request waits for workflowy.com before failing with {@link WorkflowyTimeoutError}. Never retried. */
+export const REQUEST_TIMEOUT_MS = 30_000;
+
+/** workflowy.com did not answer one request within the client's deadline. */
+export class WorkflowyTimeoutError extends Error
+{
+	constructor(timeoutMs: number, request: string)
+	{
+		super(`workflowy.com did not answer within ${String(timeoutMs / 1000)}s (${request})`);
+	}
 }
 
 /** Everything a write path needs from `/get_initialization_data`, parsed once per bootstrap. */
@@ -321,6 +335,7 @@ export class WorkflowyInternalClient
 	private readonly fetchImpl: typeof fetch;
 	private readonly baseUrl: string;
 	private readonly transientId: string;
+	private readonly requestTimeoutMs: number;
 	private currentSession: InternalSession | undefined;
 
 	constructor(options: WorkflowyInternalClientOptions)
@@ -329,6 +344,27 @@ export class WorkflowyInternalClient
 		this.fetchImpl = options.fetch ?? (async (input, init) => fetch(input, init));
 		this.baseUrl = options.baseUrl ?? WORKFLOWY_URL;
 		this.transientId = options.transientId ?? crypto.randomUUID();
+		this.requestTimeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
+	}
+
+	/**
+	 * Send one request under the deadline, translating its timeout into {@link WorkflowyTimeoutError}. `run` gets the
+	 * signal to pass to fetch and to any body read it does, so a stalled body fails too.
+	 */
+	private async withDeadline<T>(request: string, signal: AbortSignal, run: () => Promise<T>): Promise<T>
+	{
+		try
+		{
+			return await run();
+		}
+		catch (error)
+		{
+			if (signal.aborted && signal.reason instanceof DOMException && signal.reason.name === "TimeoutError")
+			{
+				throw new WorkflowyTimeoutError(this.requestTimeoutMs, request);
+			}
+			throw error;
+		}
 	}
 
 	/** The session parsed by the most recent `bootstrap()`, if any. */
@@ -477,7 +513,16 @@ export class WorkflowyInternalClient
 	{
 		return this.withSession(async () =>
 		{
-			const response = await this.get("/get_tree_data/");
+			// The deadline covers the reply's headers only: the whole-tree body can take longer than it to arrive.
+			const deadline = new AbortController();
+			const timer = setTimeout(() =>
+			{
+				deadline.abort(new DOMException("workflowy.com did not answer", "TimeoutError"));
+			}, this.requestTimeoutMs);
+			const response = await this.get("/get_tree_data/", true, deadline.signal).finally(() =>
+			{
+				clearTimeout(timer);
+			});
 			if (response.body === null)
 			{
 				throw new InternalApiError("get_tree_data answered with no body");
@@ -532,24 +577,32 @@ export class WorkflowyInternalClient
 	 * An authenticated GET, its body unread; throws `SessionRejectedError` on a login redirect or, unless
 	 * `notFoundRefuses` is false, workflowy.com's HTML 404 page.
 	 */
-	private async get(pathAndQuery: string, notFoundRefuses = true): Promise<Response>
+	private async get(
+		pathAndQuery: string,
+		notFoundRefuses = true,
+		signal = AbortSignal.timeout(this.requestTimeoutMs),
+	): Promise<Response>
 	{
-		if (!this.sessionCookie)
+		const cookie = this.sessionCookie;
+		if (!cookie)
 		{
 			throw new MissingCredentialsError();
 		}
-		const response = await this.fetchImpl(
-			`${this.baseUrl}${pathAndQuery}`,
-			{
-				headers:
+		const response = await this.withDeadline(`GET ${pathAndQuery}`, signal, async () =>
+			this.fetchImpl(
+				`${this.baseUrl}${pathAndQuery}`,
 				{
-					Cookie: this.sessionCookie,
-					Accept: "application/json",
-					"X-Requested-With": "XMLHttpRequest",
-					"WF-TRANSIENT-ID": this.transientId,
+					headers:
+					{
+						Cookie: cookie,
+						Accept: "application/json",
+						"X-Requested-With": "XMLHttpRequest",
+						"WF-TRANSIENT-ID": this.transientId,
+					},
+					redirect: "manual",
+					signal,
 				},
-				redirect: "manual",
-			},
+			),
 		);
 		if (response.status >= 300 && response.status < 400)
 		{
@@ -576,8 +629,11 @@ export class WorkflowyInternalClient
 		body: unknown;
 	}>
 	{
-		const response = await this.get(pathAndQuery, notFoundRefuses);
-		const body: unknown = await response.json();
+		const signal = AbortSignal.timeout(this.requestTimeoutMs);
+		const response = await this.get(pathAndQuery, notFoundRefuses, signal);
+		const body: unknown = await this.withDeadline(`GET ${pathAndQuery}`, signal, async (): Promise<unknown> =>
+			response.json(),
+		);
 		if (isLoggedOutReply(body))
 		{
 			throw new SessionRejectedError("logged_out");
@@ -604,21 +660,26 @@ export class WorkflowyInternalClient
 		{
 			body.append("crosscheck_user_id", String(this.currentSession.userId));
 		}
-		return this.fetchImpl(
-			`${this.baseUrl}${pathAndQuery}`,
-			{
-				method: "POST",
-				headers:
+		const cookie = this.sessionCookie;
+		const signal = AbortSignal.timeout(this.requestTimeoutMs);
+		return this.withDeadline(`POST ${pathAndQuery}`, signal, async () =>
+			this.fetchImpl(
+				`${this.baseUrl}${pathAndQuery}`,
 				{
-					Cookie: this.sessionCookie,
-					Accept: "application/json",
-					"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-					"X-Requested-With": "XMLHttpRequest",
-					"WF-TRANSIENT-ID": this.transientId,
+					method: "POST",
+					headers:
+					{
+						Cookie: cookie,
+						Accept: "application/json",
+						"Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+						"X-Requested-With": "XMLHttpRequest",
+						"WF-TRANSIENT-ID": this.transientId,
+					},
+					body: body.toString(),
+					redirect: "manual",
+					signal,
 				},
-				body: body.toString(),
-				redirect: "manual",
-			},
+			),
 		);
 	}
 }
