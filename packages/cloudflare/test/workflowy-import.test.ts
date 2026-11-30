@@ -214,7 +214,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 	{
 		const data: unknown = JSON.parse(new URLSearchParams(body).get("push_poll_data") ?? "[]");
 		const tree: unknown = Array.isArray(data) ? data[0] : undefined;
-		const from =
+		const from: unknown =
 			typeof tree === "object" && tree !== null ? Reflect.get(tree, "most_recent_operation_transaction_id") : "";
 		const operations: unknown =
 			typeof tree === "object" && tree !== null ? Reflect.get(tree, "operations") : undefined;
@@ -579,7 +579,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 			"workflowy-connection",
 			"POST",
 			{
-				attemptId: Reflect.get(started.body as object, "attemptId"),
+				attemptId: field(started.body, "attemptId"),
 				values:
 				{
 					password: PASSWORD,
@@ -1038,7 +1038,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 
 	async function alarmDue(job: "outbox" | "sync" | "import"): Promise<unknown>
 	{
-		return Reflect.get((await probe(`/__alarm-due?job=${job}`)) as object, "due");
+		return field(await probe(`/__alarm-due?job=${job}`), "due");
 	}
 
 	async function outbox(): Promise<
@@ -1058,7 +1058,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 
 	async function connectionStatus(): Promise<unknown>
 	{
-		return Reflect.get((await send("workflowy-connection", "GET")).body as object, "status");
+		return field((await send("workflowy-connection", "GET")).body, "status");
 	}
 
 	it("keeps syncing once turned on: catches up from the imported transaction id and delivers writes over the stored session", async () =>
@@ -1089,7 +1089,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 				pushes,
 				upstreamCalls,
 				outbox: await outbox(),
-				txId: Reflect.get((await probe("/__tree-log")) as object, "txId"),
+				txId: field(await probe("/__tree-log"), "txId"),
 				// Every request rode the cookie the connect stored; nothing logged in again.
 				logins,
 				syncScheduled: typeof (await alarmDue("sync")),
@@ -1200,9 +1200,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 		const frames: unknown[] = [];
 		ws.addEventListener("message", (event) =>
 		{
-			frames.push(
-				typeof event.data === "string" ? Reflect.get(JSON.parse(event.data) as object, "type") : event.data,
-			);
+			frames.push(typeof event.data === "string" ? field(JSON.parse(event.data), "type") : event.data);
 		});
 		return {
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Miniflare types its socket with undici's class
@@ -1368,9 +1366,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 		const before = await send("sync-status", "GET");
 		refreshNeeded = true;
 		const due = await (await store()).fetch("http://localhost/__sync-due-now");
-		await until(
-			async () => Reflect.get((await send("sync-status", "GET")).body as object, "phase") === "needs_seed",
-		);
+		await until(async () => field((await send("sync-status", "GET")).body, "phase") === "needs_seed");
 		const stopped =
 		{
 			syncStatus: await send("sync-status", "GET"),
@@ -1392,7 +1388,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 				mirror: true,
 			},
 		);
-		await until(async () => Reflect.get((await send("sync-status", "GET")).body as object, "phase") === "idle");
+		await until(async () => field((await send("sync-status", "GET")).body, "phase") === "idle");
 		expect(
 			{
 				before,
@@ -1590,7 +1586,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 		};
 		expect(
 			{
-				started: Reflect.get(started.body as object, "run") !== null,
+				started: field(started.body, "run") !== null,
 				parkedMidDownload,
 				run:
 				{
@@ -1674,6 +1670,16 @@ describe("importing an account from workflowy.com over its stored session", () =
 		);
 	}, 60_000);
 });
+
+/** A field of a parsed JSON body, which must be an object, as `Reflect.get` requires. */
+function field(body: unknown, key: string): unknown
+{
+	if (typeof body !== "object" || body === null)
+	{
+		throw new TypeError(`expected an object to read ${key} from, got ${JSON.stringify(body)}`);
+	}
+	return Reflect.get(body, key);
+}
 
 /** A connection body with its `lastSyncAt` timestamp replaced by its type, so expectations stay exact. */
 function typedSyncTime(body: unknown): unknown
