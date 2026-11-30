@@ -1700,3 +1700,115 @@ describe("outline view renders", () =>
 		});
 	});
 });
+
+describe("outline blank-space click", () =>
+{
+	it("edits the end of the last rendered row, not the last row of the outline, like upstream's WB4", async () =>
+	{
+		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+		const innerHeight = Object.getOwnPropertyDescriptor(globalThis, "innerHeight");
+		Object.defineProperty(
+			globalThis,
+			"innerHeight",
+			{
+				value: 900,
+				configurable: true,
+			},
+		);
+		const flat = Array.from(
+			{
+				length: 67,
+			},
+			(_, index): NodeResponse => (
+			{
+				id: `flat-${index}`,
+				parent_id: null,
+				name: `Flat ${index}`,
+				note: null,
+				priority: index,
+				data:
+				{
+					layoutMode: null,
+				},
+				completedAt: null,
+				createdAt: 0,
+				modifiedAt: 0,
+				hasChildren: false,
+			}),
+		);
+		vi.stubGlobal(
+			"fetch",
+			vi.fn<typeof fetch>(async (input) =>
+			{
+				const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+				return Promise.resolve(
+					url.includes("/children")
+						? Response.json(flat)
+						: Response.json(
+								{},
+								{
+									status: 404,
+								},
+							),
+				);
+			}),
+		);
+		const queryClient = new QueryClient(
+			{
+				defaultOptions:
+				{
+					queries:
+					{
+						retry: false,
+						staleTime: Number.POSITIVE_INFINITY,
+					},
+				},
+			},
+		);
+		queryClient.setQueryData(nodeKeys.children(null), flat);
+		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
+		const container = document.createElement("div");
+		document.body.append(container);
+		const root = createRoot(container);
+		try
+		{
+			act(() =>
+			{
+				root.render(
+					createElement(
+						QueryClientProvider,
+						{
+							client: queryClient,
+						},
+						createElement(MemoryRouter, null, createElement(OutlineView)),
+					),
+				);
+			});
+			await act(async () =>
+			{
+				await new Promise((resolve) =>
+				{
+					setTimeout(resolve, 20);
+				});
+			});
+			act(() =>
+			{
+				container.querySelector<HTMLElement>(".document-end")?.click();
+			});
+			expect(useOutlineStore.getState().editingId).toBe("flat-37");
+		}
+		finally
+		{
+			act(() =>
+			{
+				root.unmount();
+			});
+			container.remove();
+			vi.unstubAllGlobals();
+			if (innerHeight)
+			{
+				Object.defineProperty(globalThis, "innerHeight", innerHeight);
+			}
+		}
+	});
+});

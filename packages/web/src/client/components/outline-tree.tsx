@@ -25,6 +25,7 @@ import {nodeUrl} from "../navigation.js";
 import {outlineRootToShow} from "../show-zoom.js";
 import {isEntry} from "../item-selection.js";
 import {currentSelectionView, HOME_ROOT} from "../hooks/use-selection-keymap.js";
+import {ROW_BULLET_SELECTOR} from "../hooks/use-drag-select.js";
 import {dropHoverOf} from "../bullet-drag-state.js";
 import {minimalDocumentHeight, rendersInstanceRow, rowLimit} from "../render-window.js";
 import {childInstance, instanceKey} from "../../mirror-path.js";
@@ -1140,12 +1141,14 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 		}
 	};
 
-	// Upstream's `xy4`, wired to `.document-end` only.
+	// Upstream's `WB4`, wired to the page's `.document-end` and spacer: it edits the last RENDERED row of the active
+	// pane (`.selected .project:visible:last`), so rows past the row budget are never the target.
 	const handleDocumentEndClick = () =>
 	{
-		const {itemSelection, resumeEditing} = useOutlineStore.getState();
-		const view = currentSelectionView(queryClient);
-		const rows = view.rows.filter((row) => row.id !== parentId);
+		const {itemSelection, resumeEditing, activePaneId} = useOutlineStore.getState();
+		const pane = document.querySelector(`[data-pane-id="${CSS.escape(activePaneId)}"]`) ?? document;
+		const lastRendered =
+			[...pane.querySelectorAll(ROW_BULLET_SELECTOR)].at(-1)?.getAttribute("data-item-id") ?? null;
 		const store = useOutlineStore.getState();
 		const visibleChildCount = (children.data ?? []).filter(
 			(node) => store.showCompleted || node.completedAt === null,
@@ -1153,7 +1156,7 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 		const plan = planBlankSpaceClick(
 			{
 				selectionActive: itemSelection.entries.length > 0,
-				lastVisibleRowId: rows.at(-1)?.id ?? null,
+				lastVisibleRowId: lastRendered,
 				searching: search !== null,
 				visibleChildCount,
 			},
