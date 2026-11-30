@@ -6,7 +6,7 @@ import type {Root} from "react-dom/client";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {editableText} from "../src/client/components/editable-text.js";
 import {useOutlineStore} from "../src/client/stores/outline.js";
-import {is, pop, resetPopupsForTests} from "../src/client/popups.js";
+import {is, pop, resetPopupsForTests, snapshot} from "../src/client/popups.js";
 import {nodeKeys} from "../src/client/node-cache.js";
 import type {NodeResponse} from "../src/node-types.js";
 
@@ -262,7 +262,7 @@ describe("editable text tag teaser", () =>
 		vi.unstubAllGlobals();
 	});
 
-	function mountRow(): HTMLElement
+	function mountRows(rows: readonly (readonly [nodeId: string, initialValue: string])[]): HTMLElement[]
 	{
 		host = document.createElement("div");
 		document.body.append(host);
@@ -275,24 +275,33 @@ describe("editable text tag teaser", () =>
 					{
 						client: new QueryClient(),
 					},
-					createElement(
-						editableText,
-						{
-							nodeId: "alice",
-							initialValue: "Alice #todo later",
-							parentId: null,
-							priority: 0,
-							isEditing: false,
-						},
+					...rows.map(([nodeId, initialValue]) =>
+						createElement(
+							editableText,
+							{
+								key: nodeId,
+								nodeId,
+								initialValue,
+								parentId: null,
+								priority: 0,
+								isEditing: false,
+							},
+						),
 					),
 				),
 			);
 		});
-		const content = host.querySelector<HTMLElement>(".innerContentContainer");
-		if (!content)
+		const contents = [...host.querySelectorAll<HTMLElement>(".innerContentContainer")];
+		if (contents.length !== rows.length)
 		{
-			throw new Error("no resting content");
+			throw new Error("missing resting content");
 		}
+		return contents;
+	}
+
+	function mountRow(): HTMLElement
+	{
+		const [content] = mountRows([["alice", "Alice #todo later"]]);
 		return content;
 	}
 
@@ -469,6 +478,51 @@ describe("editable text tag teaser", () =>
 				document.dispatchEvent(new Event("selectionchange"));
 			});
 			expect(is("TAG_COLOR_TEASER_POPUP")).toBe(false);
+		});
+
+		it("keeps its slot when another row's pointer leave fires while it is shown", () =>
+		{
+			const [contentA, contentB] = mountRows([
+				["alice", "Alice #todo later"],
+				["bob", "second row plain text"],
+			]);
+			hover(tagOf(contentA));
+			act(() =>
+			{
+				contentB.dispatchEvent(
+					new MouseEvent(
+						"mouseout",
+						{
+							bubbles: true,
+							relatedTarget: tagOf(contentA),
+						},
+					),
+				);
+			});
+			advance(200);
+			expect(
+				{
+					teaser: teaserOpen(),
+					id: snapshot().id,
+				},
+			).toStrictEqual(
+				{
+					teaser: true,
+					id: "TAG_COLOR_TEASER_POPUP",
+				},
+			);
+		});
+
+		it("releases its slot when the row unmounts while the teaser is shown", () =>
+		{
+			const content = mountRow();
+			hover(tagOf(content));
+			act(() =>
+			{
+				root?.unmount();
+			});
+			root = undefined;
+			expect(snapshot().id).toBeUndefined();
 		});
 
 		it("does not open while a modal is open", () =>

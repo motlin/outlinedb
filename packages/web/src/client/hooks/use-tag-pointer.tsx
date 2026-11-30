@@ -8,7 +8,7 @@ import {isMacPlatform} from "../editable-text-keys.js";
 import {renderLinks} from "../link-render.js";
 import {closeOnEscape} from "../menu-escape.js";
 import {otherPopupOpen} from "./use-selection-toolbar.js";
-import {pop, unpop} from "../popups.js";
+import {currentTarget, pop, unpop} from "../popups.js";
 import {isModalOpen} from "../stores/outline.js";
 import {isTagDeleteClick, removeTagFromHtml, renderedTagStarts, tagCaretUnits, teaserPosition} from "../tag-render.js";
 import {captureOutlineView, runInUndoBatch} from "../undo-batch.js";
@@ -161,6 +161,8 @@ export function useTagPointer({getHtml, save}: TagPointerOptions): TagPointer
 		left: number;
 	} | null>(null);
 	const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+	// The tag this row's teaser registered with; every row has its own teaser, so a row only clears the slot it owns.
+	const ownTarget = useRef<Element | null>(null);
 
 	/** Upstream tag explode: drop the clicked tag and its following spaces in one undo step. */
 	const explodeTag = useCallback(
@@ -265,15 +267,39 @@ export function useTagPointer({getHtml, save}: TagPointerOptions): TagPointer
 		}
 	}, []);
 
+	const releaseTeaser = useCallback(() =>
+	{
+		if (ownTarget.current !== null && currentTarget() === ownTarget.current)
+		{
+			unpop("TAG_COLOR_TEASER_POPUP");
+		}
+		ownTarget.current = null;
+	}, []);
+
+	// Upstream: only the open teaser requests its own close, so a row without one never arms a hide.
 	const scheduleHide = useCallback(() =>
 	{
 		cancelHide();
+		if (ownTarget.current === null)
+		{
+			return;
+		}
 		hideTimer.current = globalThis.setTimeout(() =>
 		{
-			unpop("TAG_COLOR_TEASER_POPUP");
+			hideTimer.current = null;
+			releaseTeaser();
 			setTagHover(null);
 		}, 150);
-	}, [cancelHide]);
+	}, [cancelHide, releaseTeaser]);
+
+	useEffect(
+		() => () =>
+		{
+			cancelHide();
+			releaseTeaser();
+		},
+		[cancelHide, releaseTeaser],
+	);
 
 	// Upstream: leaving the tag (even onto plain text in the same row) requests the close,
 	// and the teaser never opens over another popup (openGently).
@@ -298,6 +324,7 @@ export function useTagPointer({getHtml, save}: TagPointerOptions): TagPointer
 			markTagDeleteHover(tagEl, event);
 			const rect = tagEl.getBoundingClientRect();
 			pop("TAG_COLOR_TEASER_POPUP", tagEl);
+			ownTarget.current = tagEl;
 			setTagHover(
 				{
 					tag: tagEl.textContent,
@@ -323,7 +350,7 @@ export function useTagPointer({getHtml, save}: TagPointerOptions): TagPointer
 		const close = () =>
 		{
 			cancelHide();
-			unpop("TAG_COLOR_TEASER_POPUP");
+			releaseTeaser();
 			setTagHover(null);
 		};
 		document.addEventListener("selectionchange", close);
@@ -333,7 +360,7 @@ export function useTagPointer({getHtml, save}: TagPointerOptions): TagPointer
 			document.removeEventListener("selectionchange", close);
 			document.removeEventListener("focusout", close);
 		};
-	}, [teaserShown, cancelHide]);
+	}, [teaserShown, cancelHide, releaseTeaser]);
 
 	const openPicker = useCallback(
 		(event: React.MouseEvent<HTMLDivElement>) =>
@@ -345,6 +372,7 @@ export function useTagPointer({getHtml, save}: TagPointerOptions): TagPointer
 				return;
 			}
 			cancelHide();
+			ownTarget.current = null;
 			pop("TAG_COLORS_POPUP");
 			setColorPicker(
 				{
