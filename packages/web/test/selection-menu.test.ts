@@ -71,15 +71,42 @@ vi.mock("../src/client/hooks/use-selection-keymap.js", () => (
 	}),
 }));
 const completed = new Set<string>();
+/** A table under R: Table > Row > Cell. Every other id is a plain child of R. */
+const tableTree: Partial<
+	Record<
+		string,
+		{
+			parent_id: string;
+			layoutMode: string | null;
+		}
+	>
+> =
+{
+	Table:
+	{
+		parent_id: "R",
+		layoutMode: "table",
+	},
+	Row:
+	{
+		parent_id: "Table",
+		layoutMode: null,
+	},
+	Cell:
+	{
+		parent_id: "Row",
+		layoutMode: null,
+	},
+};
 vi.mock("../src/client/node-cache.js", () => (
 {
 	readNode: (_client: unknown, id: string) => (
 	{
 		id,
-		parent_id: "R",
+		parent_id: id === "R" ? null : (tableTree[id]?.parent_id ?? "R"),
 		data:
 		{
-			layoutMode: null,
+			layoutMode: tableTree[id]?.layoutMode ?? null,
 		},
 		completedAt: completed.has(id) ? 1 : null,
 	}),
@@ -492,6 +519,45 @@ describe("SelectionMenu", () =>
 		const messages = errors.mock.calls.map((call) => String(call[0]));
 		errors.mockRestore();
 		expect(messages.filter((message) => message.includes("Cannot update a component"))).toStrictEqual([]);
+	});
+
+	it("shows the table-cell rows for a cell only while its table renders, not while zoomed into its row", () =>
+	{
+		addRow("Cell");
+		mount(createElement(SelectionMenu));
+		act(() =>
+		{
+			useOutlineStore.getState().restoreItemSelection(["Cell"]);
+		});
+		const inTable = rowLabels();
+		act(() =>
+		{
+			useOutlineStore.setState(
+				{
+					zoomedNodeId: "Row",
+				},
+			);
+		});
+		const zoomedIntoRow = rowLabels();
+		act(() =>
+		{
+			useOutlineStore.setState(
+				{
+					zoomedNodeId: null,
+				},
+			);
+		});
+		expect(
+			{
+				inTable,
+				zoomedIntoRow,
+			},
+		).toStrictEqual(
+			{
+				inTable: ["toggle_bullet", "complete", "move_to", "show_export", "delete"],
+				zoomedIntoRow: LOCAL_ORDER,
+			},
+		);
 	});
 
 	it("renders nothing when the selected row is not rendered", () =>

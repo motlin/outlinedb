@@ -13,6 +13,7 @@ import {buildSelectionMenu} from "../selection-menu-model.js";
 import {qualifyMultiSelect} from "../app-menu.js";
 import type {SelectionMenuEntry} from "../selection-menu-model.js";
 import {activeZoomedId, useOutlineStore} from "../stores/outline.js";
+import {cachedTableRole} from "../table-cache.js";
 import {currentSelectionView} from "../hooks/use-selection-keymap.js";
 import {maintainFocus} from "../focus-maintain.js";
 import {liveFocusEnv} from "../focus-maintain-env.js";
@@ -296,13 +297,7 @@ function selectionMenuModel(
 			items,
 			{
 				inSidePane: (id) => projectElement(id)?.closest("[data-pane-id]") != null,
-				isTableCell: (id) =>
-				{
-					const parentId = readNode(queryClient, id)?.parent_id ?? null;
-					const grandparentId =
-						parentId === null ? null : (readNode(queryClient, parentId)?.parent_id ?? null);
-					return grandparentId !== null && readNode(queryClient, grandparentId)?.data.layoutMode === "table";
-				},
+				isTableCell: (id) => cachedTableRole(queryClient, id, zoomedId) === "cell",
 			},
 		),
 	);

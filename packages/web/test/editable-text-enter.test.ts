@@ -1,0 +1,184 @@
+// @vitest-environment happy-dom
+import {afterEach, beforeAll, describe, expect, it, vi} from "vite-plus/test";
+import type {Root} from "react-dom/client";
+import type {NodeResponse} from "../src/node-types.js";
+
+declare global
+{
+	// React reads this to know act() wraps every update.
+	var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
+}
+
+const calls:
+{
+	kind: string;
+	args: unknown;
+}[] = [];
+const record = (kind: string) => (
+{
+	mutate: (args: unknown): void =>
+	{
+		calls.push(
+			{
+				kind,
+				args,
+			},
+		);
+	},
+});
+const createMutation = record("create");
+const moveMutation = record("move");
+const updateMutation = record("update");
+const noop =
+{
+	mutate: (): void =>
+	{
+	},
+};
+
+vi.mock("../src/client/hooks/use-nodes.js", () => (
+{
+	useCreateNode: () => createMutation,
+	useDeleteNode: () => noop,
+	useMoveNode: () => moveMutation,
+	useUpdateNode: () => updateMutation,
+}));
+vi.mock("../src/client/hooks/use-commit-search.js", () => (
+{
+	usePaneTagSearch: () => () =>
+	{
+	},
+}));
+vi.mock("../src/client/hooks/use-tag-colors.js", () => (
+{
+	useRemoveTagColor: () => noop,
+	useSetTagColor: () => noop,
+	useTagColors: () => ({}),
+}));
+
+const {act, createElement} = await import("react");
+const {createRoot} = await import("react-dom/client");
+const {QueryClient, QueryClientProvider} = await import("@tanstack/react-query");
+const {editableText} = await import("../src/client/components/editable-text.js");
+const {nodeKeys} = await import("../src/client/node-cache.js");
+const {useOutlineStore} = await import("../src/client/stores/outline.js");
+
+let root: Root | undefined;
+
+beforeAll(() =>
+{
+	globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+	// The editors load calendar days, the account and preferences; answer them so no request reaches the network.
+	vi.stubGlobal("fetch", async () =>
+		Promise.resolve(
+			Response.json(
+				{
+					days: [],
+				},
+			),
+		),
+	);
+});
+
+afterEach(() =>
+{
+	act(() =>
+	{
+		root?.unmount();
+	});
+	document.body.innerHTML = "";
+	calls.length = 0;
+});
+
+function node(id: string, parentId: string | null, layoutMode: string | null = null): NodeResponse
+{
+	return {
+		id,
+		parent_id: parentId,
+		name: id,
+		note: null,
+		priority: 0,
+		data:
+		{
+			layoutMode,
+		},
+		createdAt: null,
+		modifiedAt: null,
+		completedAt: null,
+		hasChildren: true,
+	};
+}
+
+describe("EditableText Enter", () =>
+{
+	it("outdents an empty last cell like a plain row when its table cannot render (inside a board)", () =>
+	{
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(nodeKeys.children(null), [node("board", null, "board")]);
+		queryClient.setQueryData(nodeKeys.children("board"), [node("column", "board")]);
+		queryClient.setQueryData(nodeKeys.children("column"), [node("table", "column", "table")]);
+		queryClient.setQueryData(nodeKeys.children("table"), [node("row", "table")]);
+		queryClient.setQueryData(nodeKeys.children("row"), [
+			{
+				...node("cell", "row"),
+				name: "",
+				hasChildren: false,
+			},
+		]);
+		useOutlineStore.setState(
+			{
+				zoomedNodeId: null,
+				expandedIds: new Set(["board", "column", "table", "row"]),
+			},
+		);
+		const container = document.createElement("div");
+		document.body.append(container);
+		root = createRoot(container);
+		act(() =>
+		{
+			root?.render(
+				createElement(
+					QueryClientProvider,
+					{
+						client: queryClient,
+					},
+					createElement(
+						editableText,
+						{
+							nodeId: "cell",
+							initialValue: "",
+							parentId: "row",
+							priority: 0,
+							isEditing: true,
+						},
+					),
+				),
+			);
+		});
+		const editor = container.querySelector<HTMLElement>(".innerContentContainer.editing");
+		act(() =>
+		{
+			editor?.dispatchEvent(
+				new KeyboardEvent(
+					"keydown",
+					{
+						key: "Enter",
+						bubbles: true,
+						cancelable: true,
+					},
+				),
+			);
+		});
+		expect(calls).toStrictEqual([
+			{
+				kind: "move",
+				args:
+				{
+					nodeId: "cell",
+					parent_id: "table",
+					index: 1,
+				},
+			},
+		]);
+	});
+});

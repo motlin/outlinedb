@@ -12,7 +12,7 @@ import
 import {rowEnterRole} from "../board.js";
 import {cachedCanRender} from "../layouts-cache.js";
 import {cellBackspace, cellEnter} from "../table-actions.js";
-import {locateCell} from "../table-cache.js";
+import {cachedTableRole, locateCell} from "../table-cache.js";
 import {planCellKey} from "../table.js";
 import {makeTableDeps} from "../hooks/use-table-actions.js";
 import
@@ -1286,7 +1286,6 @@ function EditingText({
 		const listed = allSiblings.find((sibling) => sibling.id === nodeId);
 		const visibleSiblings = allSiblings.filter((sibling) => sibling.id === nodeId || visible.has(sibling.id));
 		const children = readChildren(queryClient, nodeId);
-		const grandparent = parentId === null ? undefined : readNode(queryClient, parentId)?.parent_id;
 		const html = serializeEditorHtml(content.innerHTML);
 		const outdent = planOutdent(
 			queryClient,
@@ -1316,10 +1315,7 @@ function EditingText({
 							layoutMode: listed?.data.layoutMode,
 							hasFile: Boolean(listed?.attachment),
 							isCalendarContainer: Boolean(listed?.calendar),
-							isTableCell:
-								grandparent !== null &&
-								grandparent !== undefined &&
-								readNode(queryClient, grandparent)?.data.layoutMode === "table",
+							isTableCell: cachedTableRole(queryClient, nodeId) === "cell",
 						},
 					),
 					hasNextSibling: visibleSiblings.at(-1)?.id !== nodeId,

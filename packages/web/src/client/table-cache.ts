@@ -4,13 +4,19 @@ import type {NodeResponse} from "../node-types.js";
 import {readChildren, readNode} from "./node-cache.js";
 import {dashboardsOn} from "./dashboard.js";
 import {cachedAncestorLayouts} from "./layouts-cache.js";
+import {activePaneView} from "./stores/outline.js";
 import {tableRole} from "./table.js";
 import type {TableRole, TableTreeNode} from "./table.js";
 import {sortByPriority} from "./tree-position.js";
 
-export function cachedTableRole(queryClient: QueryClient, nodeId: string): TableRole | null
+/** The node's role in the table it renders in, below `zoomedId` (the active pane's zoom root by default), or null. */
+export function cachedTableRole(
+	queryClient: QueryClient,
+	nodeId: string,
+	zoomedId: string | null = activePaneView().zoomedNodeId,
+): TableRole | null
 {
-	return tableRole(cachedAncestorLayouts(queryClient, nodeId).layouts, dashboardsOn());
+	return tableRole(cachedAncestorLayouts(queryClient, nodeId, zoomedId).layouts, dashboardsOn());
 }
 
 export interface TableGrid
