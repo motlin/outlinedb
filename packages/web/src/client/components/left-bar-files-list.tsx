@@ -7,7 +7,7 @@ import {isValidLeftBarParent, planLeftBarDrop, rowMovingStyle} from "../left-bar
 import {readChildren, readNode} from "../node-cache.js";
 import {useStableNavigate} from "../hooks/use-stable-navigate.js";
 import type {NodeResponse} from "../../node-types.js";
-import {friendlyPrefix} from "@outlinedb/shared";
+import {friendlyDayPrefix} from "../calendar-page-date.js";
 import {useDayPrefix} from "../hooks/use-calendar-settings.js";
 import {useChildren} from "../hooks/use-nodes.js";
 import {useDateSettings} from "../hooks/use-preferences.js";
@@ -105,12 +105,6 @@ export function rowName({
 	);
 }
 
-/** The local-midnight date a `YYYYMMDD` dateId names. */
-function dateOfId(dateId: number): Date
-{
-	return new Date(Math.floor(dateId / 10_000), (Math.floor(dateId / 100) % 100) - 1, dateId % 100);
-}
-
 /**
  * A node's left-bar label: its rich name with date pills, after upstream's `item:icon` (a divider's ruler, or `Today, `
  * on a calendar day node). An empty name reads "Untitled" only without an icon, as upstream's tj4.
@@ -121,7 +115,7 @@ export function useNodeRowName(node: Pick<NodeResponse, "name" | "calendar" | "d
 	const dayPrefix = useDayPrefix(undefined);
 	const [now] = useState(() => new Date());
 	const dateId = node?.calendar?.level === "day" ? node.calendar.dateId : null;
-	const friendly = dateId !== null && dayPrefix ? friendlyPrefix(dateOfId(dateId), now) : null;
+	const friendly = dateId !== null && dayPrefix ? friendlyDayPrefix(dateId, now) : null;
 	const icon =
 		node?.data.layoutMode === "divider" ? (
 			<hr className="min-w-l w-full h-px border-0 border-t border-solid border-color text-center m-0 mt-xs" />

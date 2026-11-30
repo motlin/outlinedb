@@ -1,13 +1,8 @@
-import {formatTimeLabel, friendlyPrefix, parseTimeAttrsLoose} from "@outlinedb/shared";
+import {formatTimeLabel, parseTimeAttrsLoose} from "@outlinedb/shared";
 import {stripHtmlTags} from "@outlinedb/shared/html";
 import {MENTION_PATTERN, parseMentionAttrs, resolveMentionName} from "./mention-pills.js";
 import type {MentionAccount} from "./mention-pills.js";
-
-/** The local-midnight date a `YYYYMMDD` dateId names. */
-function dateOfId(dateId: number): Date
-{
-	return new Date(Math.floor(dateId / 10_000), (Math.floor(dateId / 100) % 100) - 1, dateId % 100);
-}
+import {friendlyDayPrefix} from "./calendar-page-date.js";
 
 export interface CrumbLabelOptions
 {
@@ -49,6 +44,6 @@ export function crumbLabel(
 				resolveMentionName(parseMentionAttrs(attrText).id, account),
 			),
 	);
-	const prefix = dayDateId !== null && dayPrefix === true ? friendlyPrefix(dateOfId(dayDateId), now) : null;
+	const prefix = dayDateId !== null && dayPrefix === true ? friendlyDayPrefix(dayDateId, now) : null;
 	return prefix === null ? label : `${prefix}, ${label}`;
 }

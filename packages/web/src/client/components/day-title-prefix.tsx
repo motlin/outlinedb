@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {friendlyPrefix} from "@outlinedb/shared";
+import {friendlyDayPrefix} from "../calendar-page-date.js";
 import type {NodeResponse} from "../../node-types.js";
 import {useDayPrefix} from "../hooks/use-calendar-settings.js";
 import {useAncestors} from "../hooks/use-nodes.js";
@@ -7,12 +7,6 @@ import {useAncestors} from "../hooks/use-nodes.js";
 /** Upstream's `calendar_relative-date-name` span classes, copied literally. */
 const PREFIX_CLASS =
 	"flex h-[var(--line-height)] whitespace-nowrap items-center pr-m pt-[--wf-content-padding-top] pb-[--wf-content-padding-bottom]";
-
-/** The local-midnight date a `YYYYMMDD` dateId names. */
-function dateOfId(dateId: number): Date
-{
-	return new Date(Math.floor(dateId / 10_000), (Math.floor(dateId / 100) % 100) - 1, dateId % 100);
-}
 
 /**
  * Upstream's friendly title prefix (`r10`): `Yesterday,` / `Today,` / `Tomorrow,`
@@ -33,6 +27,6 @@ export function DayTitlePrefix({node}: {node: Pick<NodeResponse, "id" | "calenda
 	{
 		return null;
 	}
-	const prefix = dayPrefix ? friendlyPrefix(dateOfId(dateId), now) : null;
+	const prefix = dayPrefix ? friendlyDayPrefix(dateId, now) : null;
 	return prefix === null ? null : <span className={PREFIX_CLASS}>{prefix},</span>;
 }

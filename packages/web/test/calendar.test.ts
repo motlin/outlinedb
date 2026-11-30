@@ -23,7 +23,6 @@ import
 {
 	attachDragScroll,
 	attachOutsideDismiss,
-	calendarPageDate,
 	monthCellTarget,
 	runStripDrop,
 	scrollDelta,
@@ -33,6 +32,7 @@ import
 	stripNav,
 	stripPage,
 } from "../src/client/calendar-strip-model.js";
+import {calendarPageDate} from "../src/client/calendar-page-date.js";
 import type {StripDropCell, StripLevel} from "../src/client/calendar-strip-model.js";
 import type {MoveToToast} from "../src/client/move-to.js";
 import type {CalendarTarget} from "../src/client/today.js";

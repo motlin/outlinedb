@@ -4,6 +4,7 @@ import type {CalendarInfo} from "../node-types.js";
 import type {AppMessageAction, AppMessageType} from "./stores/outline.js";
 import {defaultIndexIn} from "./tree-ops.js";
 import type {BlockMove} from "./tree-ops.js";
+import {calendarPageDate} from "./calendar-page-date.js";
 
 export interface MoveToTarget
 {
@@ -84,7 +85,7 @@ export function canMoveUnderCalendar(
 	}
 	const previous = enabled[index - 1];
 	const {dateId: id} = calendar;
-	const date = new Date(Math.floor(id / 10_000), (Math.floor(id / 100) % 100 || 1) - 1, id % 100 || 1);
+	const date = calendarPageDate(id);
 	return (
 		previous !== undefined &&
 		target.calendar?.level === previous &&

@@ -4,19 +4,13 @@ import {MOVE_VERB, moveToastText} from "./move-to.js";
 import type {MoveToToast} from "./move-to.js";
 import type {CalendarTarget} from "./today.js";
 import type {BlockMove} from "./tree-ops.js";
+import {calendarPageDate} from "./calendar-page-date.js";
 
 /** Upstream's strip levels: the calendar levels a page can be. */
 export type StripLevel = CalendarLevel;
 
 /** Upstream drag-to-scroll starts after this many pixels of horizontal movement. */
 const DRAG_THRESHOLD = 4;
-
-/** The local date a `YYYYMMDD` (day or week) / `YYYYMM00` / `YYYY0000` calendar dateId starts on. */
-export function calendarPageDate(pageDateId: number): Date
-{
-	const month = Math.floor(pageDateId / 100) % 100;
-	return new Date(Math.floor(pageDateId / 10_000), Math.max(month, 1) - 1, Math.max(pageDateId % 100, 1));
-}
 
 /** A zoomed node's strip page: its level and first day, or null when it is no day, week, month or year page. */
 export function stripPage(
