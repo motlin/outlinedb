@@ -600,6 +600,7 @@ function BacklinksSection({rootId, items, depth}: {rootId: string; items: Backli
 			className={projectClassName(
 				{
 					references: true,
+					itemSection: true,
 					hasChildren: true,
 					expanded: isExpanded,
 					completed: false,
@@ -706,7 +707,7 @@ function BacklinksSection({rootId, items, depth}: {rootId: string; items: Backli
 }
 
 /** Upstream's Found Dates project classes, copied literally (`open` swaps for `collapsed`). */
-const FOUND_DATES_CLASS = "font-custom project open [&_>.name>.itemMenu]:hidden [&_>.name]:text-tertiary";
+const FOUND_DATES_CLASS = "font-custom project open item-section [&_>.name>.itemMenu]:hidden [&_>.name]:text-tertiary";
 
 /**
  * Upstream's Found Dates (`calendar.non-calendar-mirrors.wire`): a virtual,
@@ -995,11 +996,11 @@ export function OutlineChildren({
 			{isRoot || owner === undefined || limit < total || total === 0 ? null : <AddSiblingButton owner={owner} />}
 			{dashboard && !isRoot ? <div className="dashboard-grid-spacer" /> : null}
 			{dashboard ? <DashboardBottomButton parentId={parentId} /> : null}
-			{backlinksRootId == null ? null : (
-				<BacklinksSection depth={depth} items={backlinks?.items ?? []} rootId={backlinksRootId} />
-			)}
 			{dayId === null || foundItems.length === 0 ? null : (
 				<FoundDatesSection dayId={dayId} depth={depth} items={foundItems} />
+			)}
+			{backlinksRootId == null ? null : (
+				<BacklinksSection depth={depth} items={backlinks?.items ?? []} rootId={backlinksRootId} />
 			)}
 		</div>
 	);

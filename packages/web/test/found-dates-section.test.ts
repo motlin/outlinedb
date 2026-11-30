@@ -4,7 +4,7 @@ import {beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import type {FoundDateItem, FoundDatesResponse, NodeResponse} from "../src/node-types.js";
+import type {BacklinksResponse, FoundDateItem, FoundDatesResponse, NodeResponse} from "../src/node-types.js";
 import {cssBlock} from "./helpers/css-block.js";
 
 const outlineState =
@@ -78,6 +78,7 @@ function foundItem(id: string, crumbs: FoundDateItem["crumbs"], completedAt: num
 const childrenByParent = new Map<string | null, NodeResponse[]>();
 const nodesById = new Map<string, NodeResponse>();
 const foundByDay = new Map<string, FoundDatesResponse>();
+const backlinksByNode = new Map<string | null, BacklinksResponse>();
 const foundDatesCalls: (string | null)[] = [];
 
 vi.mock("../src/client/stores/outline.js", () => (
@@ -115,9 +116,9 @@ vi.mock("../src/client/hooks/use-nodes.js", async () =>
 			isLoading: false,
 			error: null,
 		}),
-		useBacklinks: () => (
+		useBacklinks: (nodeId: string | null) => (
 		{
-			data: undefined,
+			data: backlinksByNode.get(nodeId),
 		}),
 		useFoundDates: (dayId: string | null) =>
 		{
@@ -197,7 +198,7 @@ function render(parentId: string, isRoot = true): string
 }
 
 const SECTION_OPEN =
-	'<div class="font-custom project open [&amp;_&gt;.name&gt;.itemMenu]:hidden [&amp;_&gt;.name]:text-tertiary">';
+	'<div class="font-custom project open item-section [&amp;_&gt;.name&gt;.itemMenu]:hidden [&amp;_&gt;.name]:text-tertiary">';
 const SECTION_NAME =
 	'<div tabindex="-1" class="name" role="presentation"><span data-handbook="bullet.handle" class="bullet diamond" style="left:calc(var(--name-left-overhang) + 1px);width:18px;opacity:1e-8;--bullet-size:18px" aria-hidden="true"><span class="bulletHalo"><svg width="100%" height="100%" viewBox="0 0 16 16" fill="currentColor" class="mirrorDiamondIcon"><path d="M8 4 L4 8 L8 12 L12 8 Z"></path></svg></span></span><div class="notranslate content whitespace-pre-wrap" role="button" tabindex="0"><span class="innerContentContainer">Found Dates</span></div>';
 const CRUMBS_WRAPPER = '<div class="text-xs mobile:text-s text-tertiary mt-m ml-xl mobile:ml-2xl leading-s">';
@@ -210,6 +211,7 @@ describe("OutlineChildren Found Dates section", () =>
 		childrenByParent.clear();
 		nodesById.clear();
 		foundByDay.clear();
+		backlinksByNode.clear();
 		foundDatesCalls.length = 0;
 		nodesById.set(
 			"day",
@@ -374,6 +376,47 @@ describe("OutlineChildren Found Dates section", () =>
 					["delta", 94],
 					["echo", 95],
 				],
+			},
+		);
+	});
+
+	it("renders Found Dates before the Backlinks section, as upstream's item_sections order does", () =>
+	{
+		backlinksByNode.set(
+			"day",
+			{
+				rootId: "refs",
+				items: [
+					{
+						node: makeNode(
+							{
+								id: "bl-1",
+								parent_id: "refs",
+								name: "Source",
+								isMirror: true,
+								originalNodeId: "src-1",
+							},
+						),
+						sourceId: "src-1",
+						crumbs: [],
+					},
+				],
+			},
+		);
+		const html = render("day");
+		const foundAt = html.indexOf(SECTION_OPEN);
+		const backlinksAt = html.indexOf('<div class="font-custom project references collapsed item-section">');
+		expect(
+			{
+				found: foundAt !== -1,
+				backlinks: backlinksAt !== -1,
+				foundFirst: foundAt < backlinksAt,
+			},
+		).toStrictEqual(
+			{
+				found: true,
+				backlinks: true,
+				foundFirst: true,
 			},
 		);
 	});

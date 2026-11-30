@@ -36,6 +36,8 @@ export interface ProjectClassState
 	withImage?: boolean;
 	/** Upstream's references root, the Backlinks section's row. */
 	references?: boolean;
+	/** A section row (Backlinks, Found Dates): upstream's `GuiItemSections.Widget` adds `item-section` before the layout. */
+	itemSection?: boolean;
 	/** The completed row is playing upstream's slideUp before it hides. */
 	slidingUp?: boolean;
 	/** The completed row was just revealed by showing completed and plays the slideDown. */
@@ -94,6 +96,7 @@ export function projectClassName(state: ProjectClassState): string
 		state.moving && "moving",
 		state.dragHoveredIn && "drag-hovered-in",
 		state.dragHoveredAt && "drag-hovered-at",
+		state.itemSection && "item-section",
 		...(state.layoutClasses ?? []),
 		state.withImage && "item--with-image",
 		state.slidingUp && "completing-slide-up",

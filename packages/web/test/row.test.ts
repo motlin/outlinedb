@@ -211,6 +211,34 @@ describe("row classes", () =>
 				),
 			).toBe("font-custom project hasMirrors done noted collapsed highlighted addedToSelection board");
 		});
+
+		it("marks a section row with item-section right before the layout classes", () =>
+		{
+			const section =
+			{
+				...LEAF,
+				references: true,
+				hasChildren: true,
+				expanded: false,
+				itemSection: true,
+			};
+			expect(
+				{
+					plain: projectClassName(section),
+					board: projectClassName(
+						{
+							...section,
+							layoutClasses: ["board"],
+						},
+					),
+				},
+			).toStrictEqual(
+				{
+					plain: "font-custom project references collapsed item-section",
+					board: "font-custom project references collapsed item-section board",
+				},
+			);
+		});
 	});
 
 	describe("projectClassName completion slideUp", () =>
