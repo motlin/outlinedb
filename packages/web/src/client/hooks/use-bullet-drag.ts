@@ -28,7 +28,7 @@ import type
 	DropPlan,
 	DropTargetFacts,
 } from "../bullet-drag-state.js";
-import {LEFT_BAR_TODAY_KEY, leftBarDragArmed, planTodayDrop, pointInsideStrict} from "../left-bar-drop.js";
+import {LEFT_BAR_TODAY_KEY, leftBarDragArmed, planTodayDrop, pointInsideStrict, todayRowRef} from "../left-bar-drop.js";
 import type {LeftBarDropPos} from "../left-bar-drop.js";
 import {findOrEnsureCalendarNode} from "../today.js";
 import {STRIP_DROP_EVENT, stripDropCellOf, stripDropKey} from "../calendar-strip-model.js";
@@ -503,7 +503,7 @@ function leftBarTargetOf(drop: LeftBarDropPos | null): DropTarget | null
 /** The Today row's rect, when the pointer is strictly inside it. */
 function todayRowAt(x: number, y: number): boolean
 {
-	const row = document.querySelector("[data-left-bar-today]");
+	const row = todayRowRef.current;
 	return row !== null && pointInsideStrict(row.getBoundingClientRect(), x, y);
 }
 

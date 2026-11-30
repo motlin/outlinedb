@@ -4,7 +4,7 @@ import {useShallow} from "zustand/react/shallow";
 import type {ReactNode, PointerEvent as ReactPointerEvent} from "react";
 import {label} from "@outlinedb/shared";
 import type {Star} from "@outlinedb/shared";
-import {LEFT_BAR_TODAY_KEY, starDropAfter, starIndicatorClass} from "../left-bar-drop.js";
+import {LEFT_BAR_TODAY_KEY, starDropAfter, starIndicatorClass, todayRowRef} from "../left-bar-drop.js";
 import {locationUrl} from "../location.js";
 import {useStableNavigate} from "../hooks/use-stable-navigate.js";
 import {useChildren, useCreateNode, useNode} from "../hooks/use-nodes.js";
@@ -616,7 +616,7 @@ export function TodayRow()
 			{/* oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- verbatim upstream markup: a plain clickable div */}
 			<div
 				className="relative flex flex-row px-m py-s rounded-m gap-m text-secondary hover:bg-tertiary active:bg-tertiary cursor-pointer"
-				data-left-bar-today=""
+				ref={todayRowRef}
 				onClick={() => void (focusedSidePaneId() === null ? navigateToToday() : navigateFocusedPaneToToday())}
 				style={
 					dropHovered

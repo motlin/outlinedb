@@ -208,8 +208,9 @@ export function TopBar({onUndo, onRedo}: TopBarProps)
 						}
 			}
 		>
-			{/* Upstream swaps the hamburger for a 16px spacer while the left bar is pinned. */}
-			{leftBarMode === "alwaysOpen" ? <div className="w-l" /> : !paneOpen && toggle}
+			{/* Upstream swaps the hamburger for a 16px spacer while the left bar is pinned; `Lh2`'s two slots keep React from restyling one div into the other. */}
+			{leftBarMode === "alwaysOpen" && <div className="w-l" />}
+			{leftBarMode !== "alwaysOpen" && !paneOpen && toggle}
 
 			<div className="pagination">
 				<IconButton

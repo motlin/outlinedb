@@ -443,7 +443,7 @@ describe("TodayRow", () =>
 	{
 		const html = renderToStaticMarkup(createElement(TodayRow)).replace(/ d="[^"]*"/u, "");
 		expect(html).toBe(
-			'<div class="my-xl mx-l desktop:mt-m desktop:mb-2xl"><div class="relative flex flex-row px-m py-s rounded-m gap-m text-secondary hover:bg-tertiary active:bg-tertiary cursor-pointer" data-left-bar-today="">' +
+			'<div class="my-xl mx-l desktop:mt-m desktop:mb-2xl"><div class="relative flex flex-row px-m py-s rounded-m gap-m text-secondary hover:bg-tertiary active:bg-tertiary cursor-pointer">' +
 				'<svg aria-hidden="true" focusable="false" data-prefix="fal" data-icon="calendar-day" class="svg-inline--fa fa-calendar-day fa-1x text-tertiary" role="img" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><path fill="currentColor"></path></svg>' +
 				"<span>Today</span></div></div>",
 		);
@@ -455,7 +455,7 @@ describe("TodayRow", () =>
 		const html = renderToStaticMarkup(createElement(TodayRow)).replace(/ d="[^"]*"/u, "");
 		storeState.stripDropKey = null;
 		expect(html.slice(0, html.indexOf("<svg"))).toBe(
-			'<div class="my-xl mx-l desktop:mt-m desktop:mb-2xl"><div class="relative flex flex-row px-m py-s rounded-m gap-m text-secondary hover:bg-tertiary active:bg-tertiary cursor-pointer" data-left-bar-today="" style="background:var(--wf-background-quaternary)">' +
+			'<div class="my-xl mx-l desktop:mt-m desktop:mb-2xl"><div class="relative flex flex-row px-m py-s rounded-m gap-m text-secondary hover:bg-tertiary active:bg-tertiary cursor-pointer" style="background:var(--wf-background-quaternary)">' +
 				'<div class="absolute left-[24px] right-0 bottom-0 h-[4px] rounded-full" style="background:#ccc"></div>',
 		);
 	});

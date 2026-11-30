@@ -1,12 +1,19 @@
+// @vitest-environment happy-dom
 import {describe, expect, it, vi} from "vite-plus/test";
 import type * as UsePreferencesModule from "../src/client/hooks/use-preferences.js";
 import {readFileSync} from "node:fs";
-import {fileURLToPath} from "node:url";
-import {createElement} from "react";
+import {join} from "node:path";
+import {act, createElement} from "react";
+import {createRoot} from "react-dom/client";
 import {renderToStaticMarkup} from "react-dom/server";
 import type * as IconButtonModule from "../src/client/components/icon-button.js";
 import type {GearMenuHeaderItem} from "../src/client/components/main-menu-model.js";
 import {cssBlock, cssBlockText, hasSelector} from "./helpers/css-block.js";
+
+declare global
+{
+	var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
+}
 
 const pickerCalls: unknown[] = [];
 const openPaneCalls: unknown[][] = [];
@@ -297,7 +304,7 @@ vi.mock("../src/client/components/icon-button.js", async (importOriginal) =>
 
 const {TopBar, createPeekController} = await import("../src/client/components/top-bar.js");
 
-const styles = readFileSync(fileURLToPath(new URL("../src/client/styles.css", import.meta.url)), "utf8");
+const styles = readFileSync(join(import.meta.dirname, "../src/client/styles.css"), "utf8");
 
 const VOID_TAGS = new Set(["input", "img", "br", "hr"]);
 
@@ -468,6 +475,42 @@ describe("TopBar left controls", () =>
 		storeState.leftBarMode = "drawerClosed";
 		expect(html.slice(html.indexOf(">") + 1, html.indexOf('<div class="pagination">'))).toBe(
 			'<div class="w-l"></div>',
+		);
+	});
+
+	it("mounts the w-l spacer as its own element when the left bar is pinned, not the toggle wrapper restyled", () =>
+	{
+		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+		const container = document.createElement("div");
+		const root = createRoot(container);
+		act(() =>
+		{
+			root.render(createElement(TopBar));
+		});
+		// happy-dom drops an emptied style attribute, so element identity stands in for the browser's leftover `style=""`.
+		const toggle = container.querySelector(".wf-header")?.firstElementChild;
+		storeState.leftBarMode = "alwaysOpen";
+		act(() =>
+		{
+			root.render(createElement(TopBar));
+		});
+		const spacer = container.querySelector(".w-l");
+		const result =
+		{
+			html: spacer?.outerHTML,
+			reusedToggle: spacer === toggle,
+		};
+		storeState.leftBarMode = "drawerClosed";
+		act(() =>
+		{
+			root.unmount();
+		});
+		globalThis.IS_REACT_ACT_ENVIRONMENT = false;
+		expect(result).toStrictEqual(
+			{
+				html: '<div class="w-l"></div>',
+				reusedToggle: false,
+			},
 		);
 	});
 });

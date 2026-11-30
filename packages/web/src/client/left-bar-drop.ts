@@ -1,7 +1,17 @@
 /**
  * Upstream's left-bar drop targets during a bullet drag: the four-quadrant row planner (`jv4` handler `G`), the Today
- * row's move-to-top plan, and the Starred reorder's half test. Pure; the components and `useBulletDrag` feed it facts.
+ * row's move-to-top plan, and the Starred reorder's half test. Pure apart from `todayRowRef`; the components and
+ * `useBulletDrag` feed it facts.
  */
+
+/** The mounted left-bar Today row, which upstream finds through its `WF.Moving.target` wrapper rather than a DOM attribute. */
+export const todayRowRef:
+{
+	current: HTMLDivElement | null;
+} =
+{
+	current: null,
+};
 
 /** A body-level 4px bar's geometry, in viewport coordinates (the bar adds the scroll offset). */
 export interface LeftBarBar
