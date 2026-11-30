@@ -223,6 +223,48 @@ describe("theme following", () =>
 		});
 	});
 
+	describe("stylesheet load order", () =>
+	{
+		it("evaluates every app stylesheet before the theme store reads computed colors", () =>
+		{
+			const main = read("../src/client/main.tsx");
+			const appStyles = read("../src/client/app-styles.ts");
+			expect(
+				{
+					mainFirstImport: main.split("\n")[0],
+					appCssImports: read("../src/client/app.tsx").match(/^import "\.\/.*\.css";$/gmu),
+					appStylesImports: appStyles.match(/^import "[^"]+";$/gmu),
+				},
+			).toStrictEqual(
+				{
+					mainFirstImport: 'import "./app-styles.js";',
+					appCssImports: null,
+					appStylesImports: [
+						'import "./auth/auth.css";',
+						'import "./reset.css";',
+						'import "./wf-tailwind.css";',
+						'import "./styles.css";',
+						'import "./fonts.css";',
+						'import "./zen-mode.css";',
+						'import "./themes/hacker.css";',
+						'import "./themes/space.css";',
+						'import "./themes/steel.css";',
+						'import "./themes/vintage.css";',
+						'import "./themes/wood.css";',
+						'import "./themes/neo.css";',
+						'import "./themes/catppuccin.css";',
+						'import "./themes/moon.css";',
+						'import "./themes/robot.css";',
+						'import "./themes/glass.css";',
+						'import "./themes/chocolate.css";',
+						'import "./themes/matcha.css";',
+						'import "./themes/one_dark.css";',
+					],
+				},
+			);
+		});
+	});
+
 	describe("dead theme selector css", () =>
 	{
 		it("is gone, with the old settings theme buttons", () =>

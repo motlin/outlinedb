@@ -12,7 +12,7 @@ describe("themes css", () =>
 	}
 
 	const styles = read("../src/client/styles.css");
-	const app = read("../src/client/app.tsx");
+	const app = read("../src/client/app-styles.ts");
 	const NAMES = [
 		"catppuccin",
 		"chocolate",

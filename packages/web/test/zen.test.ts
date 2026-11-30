@@ -39,7 +39,7 @@ describe("zen mode css", () =>
 
 		it("is imported by the app", () =>
 		{
-			expect(readFileSync(new URL("../src/client/app.tsx", import.meta.url), "utf8")).toContain(
+			expect(readFileSync(new URL("../src/client/app-styles.ts", import.meta.url), "utf8")).toContain(
 				'import "./zen-mode.css";',
 			);
 		});

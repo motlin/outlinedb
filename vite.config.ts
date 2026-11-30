@@ -114,11 +114,11 @@ export default defineConfig(
 						maxArgs: 2,
 					},
 				],
-				// Stylesheets and the MCP bin entrypoint are imported for their side effects.
+				// Stylesheets, the web app's stylesheet list and the MCP bin entrypoint are imported for their side effects.
 				"import/no-unassigned-import": [
 					"error",
 					{
-						allow: ["**/*.css", "**/dist/index.js"],
+						allow: ["**/*.css", "**/app-styles.js", "**/dist/index.js"],
 					},
 				],
 				// False positives on deps used inside a nested async IIFE; dropping them creates stale closures.

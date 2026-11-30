@@ -399,7 +399,7 @@ describe("tailwind wiring", () =>
 {
 	it("imports wf-tailwind.css before styles.css so local component rules win ties", () =>
 	{
-		const app = readSource("../src/client/app.tsx");
+		const app = readSource("../src/client/app-styles.ts");
 		const tailwindImport = app.indexOf('import "./wf-tailwind.css";');
 		expect(tailwindImport).toBeGreaterThan(-1);
 		expect(tailwindImport).toBeLessThan(app.indexOf('import "./styles.css";'));

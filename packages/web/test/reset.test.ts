@@ -12,7 +12,7 @@ describe("reset css", () =>
 
 	const reset = readSource("../src/client/reset.css");
 	const styles = readSource("../src/client/styles.css");
-	const app = readSource("../src/client/app.tsx");
+	const app = readSource("../src/client/app-styles.ts");
 
 	const RESET_ELEMENTS = [
 		"html, body, div, span, applet, object, iframe,",
