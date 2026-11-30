@@ -12,6 +12,7 @@ import {WorkflowyImportNotice} from "./workflowy-import-notice.js";
 import {useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import {backlinksLabel, isBacklinksSectionVisible} from "../backlinks.js";
+import {itemsWithShownSource} from "../completed-visibility.js";
 import
 {
 	useBacklinks,
@@ -582,7 +583,7 @@ function BacklinksSection({rootId, items, depth}: {rootId: string; items: Backli
 	};
 	const toggleExpand = useOutlineStore((state) => state.toggleExpand);
 	const showCompleted = useOutlineStore((state) => state.showCompleted);
-	const visibleItems = items.filter((item) => showCompleted || item.node.completedAt === null);
+	const visibleItems = itemsWithShownSource(items, showCompleted);
 	return (
 		<div
 			className={projectClassName(
@@ -920,9 +921,7 @@ export function OutlineChildren({
 	const dayId = found?.dayId ?? null;
 	const foundDates = found?.response;
 	const foundItems =
-		search === null && total <= limit
-			? (foundDates?.items ?? []).filter((item) => showCompleted || item.node.completedAt === null)
-			: [];
+		search === null && total <= limit ? itemsWithShownSource(foundDates?.items ?? [], showCompleted) : [];
 
 	if (
 		!visibleNodes ||
@@ -986,7 +985,7 @@ function ReferencesRootChildren({targetId, addChild}: {targetId: string; addChil
 {
 	const {data: backlinks} = useBacklinks(targetId);
 	const showCompleted = useOutlineStore((state) => state.showCompleted);
-	const items = (backlinks?.items ?? []).filter((item) => showCompleted || item.node.completedAt === null);
+	const items = itemsWithShownSource(backlinks?.items ?? [], showCompleted);
 	return (
 		<div className={ROOT_CHILDREN_CLASS}>
 			{items.map((item) => (

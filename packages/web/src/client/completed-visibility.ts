@@ -40,3 +40,17 @@ export function selectCompletedVisibility(state: {showCompleted: boolean; search
 		forced,
 	};
 }
+
+/** The backlink or Found Dates items whose source row shows: a completed source hides while completed rows are hidden. */
+export function itemsWithShownSource<
+	T extends
+	{
+		node:
+		{
+			completedAt: number | null;
+		};
+	},
+>(items: readonly T[], showCompleted: boolean): T[]
+{
+	return items.filter((item) => showCompleted || item.node.completedAt === null);
+}

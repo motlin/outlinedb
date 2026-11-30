@@ -1,3 +1,4 @@
+import {itemsWithShownSource} from "./completed-visibility.js";
 import {isFeatureOn} from "./features.js";
 import type {BacklinksResponse} from "../node-types.js";
 
@@ -13,5 +14,5 @@ export function isBacklinksSectionVisible(backlinks: BacklinksResponse | undefin
 	{
 		return false;
 	}
-	return backlinks.items.some((item) => showCompleted || item.node.completedAt === null);
+	return itemsWithShownSource(backlinks.items, showCompleted).length > 0;
 }
