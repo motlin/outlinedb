@@ -1,3 +1,9 @@
+import
+{
+	CallToolResultSchema,
+	JSONRPCResultResponseSchema,
+	ListToolsResultSchema,
+} from "@modelcontextprotocol/sdk/types.js";
 import {afterAll, beforeAll, describe, expect, it} from "vite-plus/test";
 import {origin, signUp, startAuthHarness, turnstile} from "./auth-harness";
 import type {AuthHarness, SignedUp} from "./auth-harness";
@@ -97,19 +103,37 @@ async function seedStore(h: Harness, name: string, nodeName: string): Promise<vo
 	await ns.get(ns.idFromName(name)).fetch(`http://localhost/__seed?name=${encodeURIComponent(nodeName)}`);
 }
 
+/** The `result` of a JSON-RPC success response. */
+function rpcResult(body: string): Record<string, unknown>
+{
+	return JSONRPCResultResponseSchema.parse(JSON.parse(body)).result;
+}
+
+/** The text of a tool call's first content block, or "" when it has none. */
+function toolText(body: string): string
+{
+	const [block] = CallToolResultSchema.parse(rpcResult(body)).content;
+	return block?.type === "text" ? block.text : "";
+}
+
+/** A field of a parsed JSON value, or undefined when the value is not an object. */
+function field(value: unknown, key: string): unknown
+{
+	return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
+}
+
+/** The `name` of each row in a tool's JSON array text. */
+function rowNames(text: string): unknown[]
+{
+	const rows: unknown = JSON.parse(text);
+	return Array.isArray(rows) ? rows.map((row: unknown) => field(row, "name")) : [];
+}
+
 function toolNames(body: string): string[]
 {
-	const parsed:
-	{
-		result:
-		{
-			tools:
-			{
-				name: string;
-			}[];
-		};
-	} = JSON.parse(body);
-	return parsed.result.tools.map((tool) => tool.name).toSorted();
+	return ListToolsResultSchema.parse(rpcResult(body))
+		.tools.map((tool) => tool.name)
+		.toSorted();
 }
 
 describe("OAuth discovery", () =>
@@ -308,13 +332,7 @@ describe("OAuth consent", () =>
 				),
 			},
 		);
-		const
-		{
-			client_id: clientId,
-		}:
-		{
-			client_id: string;
-		} = JSON.parse(await response.text());
+		const clientId = String(field(JSON.parse(await response.text()), "client_id"));
 		const query = new URLSearchParams(
 			{
 				response_type: "code",
@@ -517,9 +535,8 @@ describe("/mcp with a bearer token", () =>
 			},
 		);
 		expect(call.status).toBe(200);
-		const parsed = JSON.parse(call.body);
-		expect(parsed.result.isError).toBeUndefined();
-		expect(JSON.parse(parsed.result.content[0].text)).toStrictEqual([
+		expect(rpcResult(call.body).isError).toBeUndefined();
+		expect(JSON.parse(toolText(call.body))).toStrictEqual([
 			{
 				id: "seed-node",
 				name: "Plan the remote MCP",
@@ -551,7 +568,7 @@ describe("/mcp with a bearer token", () =>
 				},
 			},
 		);
-		expect(JSON.parse(search.body).result.isError).toBeUndefined();
+		expect(rpcResult(search.body).isError).toBeUndefined();
 
 		const create = await mcpRpc(
 			h.mf,
@@ -567,7 +584,7 @@ describe("/mcp with a bearer token", () =>
 				},
 			},
 		);
-		expect(JSON.parse(create.body).result).toStrictEqual(
+		expect(rpcResult(create.body)).toStrictEqual(
 			{
 				isError: true,
 				content: [
@@ -597,17 +614,7 @@ describe("/mcp with a bearer token", () =>
 					arguments: args,
 				},
 			);
-			const parsed:
-			{
-				result:
-				{
-					content:
-					{
-						text: string;
-					}[];
-				};
-			} = JSON.parse(response.body);
-			return parsed.result.content[0]?.text ?? "";
+			return toolText(response.body);
 		}
 
 		for (const name of ["First", "Last"])
@@ -629,31 +636,30 @@ describe("/mcp with a bearer token", () =>
 				index: 1,
 			},
 		);
-		const outside:
-		{
-			id: string;
-		} = JSON.parse(
-			await call(
-				"outlinedb_node_create",
-				{
-					parentId: "seed-node",
-					name: "Moved second",
-					position: "bottom",
-				},
+		const outsideId = String(
+			field(
+				JSON.parse(
+					await call(
+						"outlinedb_node_create",
+						{
+							parentId: "seed-node",
+							name: "Moved second",
+							position: "bottom",
+						},
+					),
+				),
+				"id",
 			),
 		);
 		const moved = await call(
 			"outlinedb_node_move",
 			{
-				nodeId: outside.id,
+				nodeId: outsideId,
 				parentId: "seed-node",
 				index: 1,
 			},
 		);
-		const children:
-		{
-			name: string;
-		}[] = JSON.parse(
+		const names = rowNames(
 			await call(
 				"outlinedb_node_list",
 				{
@@ -665,11 +671,11 @@ describe("/mcp with a bearer token", () =>
 		expect(
 			{
 				moved,
-				names: children.map(({name}) => name),
+				names,
 			},
 		).toStrictEqual(
 			{
-				moved: `Successfully moved node: Moved second (${outside.id})`,
+				moved: `Successfully moved node: Moved second (${outsideId})`,
 				names: ["First", "Moved second", "Created second", "Last"],
 			},
 		);
@@ -694,11 +700,7 @@ describe("/mcp with a bearer token", () =>
 						},
 					},
 				);
-				const rows:
-				{
-					name: string;
-				}[] = JSON.parse(JSON.parse(call.body).result.content[0].text);
-				return rows.map(({name}) => name);
+				return rowNames(toolText(call.body));
 			}),
 		);
 		expect(names).toStrictEqual([["Plan the remote MCP"], ["Bob's remote node"]]);
