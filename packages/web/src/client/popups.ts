@@ -80,10 +80,20 @@ export function tryPop(id: PopupId, target?: unknown): boolean
 	return true;
 }
 
-/** Clear the slot when `id` is omitted or current; returns whether it cleared. */
+/**
+ * Clear the slot when `id` is omitted or current; returns whether it cleared. Like upstream, `unpop()` on an
+ * empty slot still cancels a pending close and unlocks.
+ */
 export function unpop(id?: PopupId): boolean
 {
-	if (current === undefined || (id !== undefined && current.id !== id))
+	if (current === undefined)
+	{
+		if (id !== undefined)
+		{
+			return false;
+		}
+	}
+	else if (id !== undefined && current.id !== id)
 	{
 		return false;
 	}
@@ -94,28 +104,52 @@ export function unpop(id?: PopupId): boolean
 	return true;
 }
 
-/** Clear `id` after `ms`, unless it is locked or the slot changed in between. */
+/**
+ * Clear `id` after `ms`, unless it is locked or the slot changed in between. A call for a popup that is not
+ * current is ignored, so it never cancels the current popup's pending close.
+ */
 export function requestClose(id: PopupId, ms = 0): void
 {
-	clearTimer();
 	const target = current;
+	if (target === undefined || target.id !== id)
+	{
+		return;
+	}
+	clearTimer();
 	closeTimer = setTimeout(() =>
 	{
 		closeTimer = undefined;
-		if (!locked && current !== undefined && current === target && current.id === id)
+		if (current === target && !locked)
 		{
 			unpop(id);
 		}
 	}, ms);
 }
 
-export function lock(id: PopupId): void
+/** Lock the current popup when `id` is omitted or current, so `requestClose` leaves it open. */
+export function lock(id?: PopupId): void
 {
-	if (current?.id === id)
+	setLocked(id, true);
+}
+
+export function unlock(id?: PopupId): void
+{
+	setLocked(id, false);
+}
+
+function setLocked(id: PopupId | undefined, value: boolean): void
+{
+	if (current !== undefined && (id === undefined || current.id === id))
 	{
-		locked = true;
+		locked = value;
 		changed();
 	}
+}
+
+/** The element passed to `pop` for the current popup. */
+export function currentTarget(): unknown
+{
+	return current?.target;
 }
 
 export function is(id: PopupId): boolean
