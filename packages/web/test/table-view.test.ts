@@ -172,21 +172,27 @@ vi.mock("../src/client/components/editable-text.js", async () =>
 	return {
 		editableText: ({initialValue, isEditing, nodeId}: {initialValue: string; isEditing: boolean; nodeId: string}) =>
 			h(
-				"span",
-				isEditing
-					?
-						{
-							className: "innerContentContainer editing",
-							"data-node-id": nodeId,
-							contentEditable: true,
-							suppressContentEditableWarning: true,
-						}
-					:
-						{
-							className: "innerContentContainer",
-							"data-node-id": nodeId,
-						},
-				initialValue,
+				"div",
+				{
+					className: "notranslate content whitespace-pre-wrap",
+				},
+				h(
+					"span",
+					isEditing
+						?
+							{
+								className: "innerContentContainer editing",
+								"data-node-id": nodeId,
+								contentEditable: true,
+								suppressContentEditableWarning: true,
+							}
+						:
+							{
+								className: "innerContentContainer",
+								"data-node-id": nodeId,
+							},
+					initialValue,
+				),
 			),
 	};
 });

@@ -114,11 +114,17 @@ vi.mock("../src/client/components/editable-text.js", async () =>
 	return {
 		editableText: ({initialValue}: {initialValue: string}) =>
 			h(
-				"span",
+				"div",
 				{
-					className: "innerContentContainer",
+					className: "notranslate content whitespace-pre-wrap",
 				},
-				initialValue,
+				h(
+					"span",
+					{
+						className: "innerContentContainer",
+					},
+					initialValue,
+				),
 			),
 	};
 });

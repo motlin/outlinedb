@@ -421,6 +421,7 @@ function NodeName({
 
 	return (
 		// Mouse shortcut for editing; keyboard users reach nodes by moving the caret with the arrow keys.
+		// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- upstream markup: a plain div with no role
 		<div
 			tabIndex={-1}
 			className={nameClasses}
@@ -437,7 +438,6 @@ function NodeName({
 					setHoveredRowId(null);
 				}
 			}}
-			role="presentation"
 		>
 			{boardRole === "column" && name === "" ? (
 				<div className="contentEditablePlaceholderWrapper">
@@ -484,23 +484,24 @@ function NodeName({
 			{/* Upstream's `ui.item.name.afterbegin` friendly day name; mounted only on day rows to keep other rows cheap. */}
 			{node.calendar?.level === "day" ? <DayTitlePrefix node={node} /> : null}
 			{dividerLine}
-			{/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- mouse-only item selection (⌘/⌥/⇧-press, drag); keyboard users select with ⇧↑/⇧↓ */}
-			<div className="notranslate content whitespace-pre-wrap" onMouseDown={handleContentMouseDown}>
-				{/* Called, not mounted: it only picks the editing or resting text, so it needs no fiber of its own. */}
-				{name !== "" || isEditing
-					? editableText(
-							{
-								clickPosition: isEditing ? (editingClickPosition ?? undefined) : undefined,
-								initialValue: name,
-								isEditing,
-								layoutMode: node.data.layoutMode,
-								nodeId: node.id,
-								parentId: node.parent_id,
-								priority: node.priority,
-							},
-						)
-					: null}
-			</div>
+			{/* Called, not mounted: it only picks the editing or resting text, so it needs no fiber of its own. */}
+			{name !== "" || isEditing ? (
+				editableText(
+					{
+						clickPosition: isEditing ? (editingClickPosition ?? undefined) : undefined,
+						initialValue: name,
+						isEditing,
+						layoutMode: node.data.layoutMode,
+						nodeId: node.id,
+						onContentMouseDown: handleContentMouseDown,
+						parentId: node.parent_id,
+						priority: node.priority,
+					},
+				)
+			) : (
+				// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- mouse-only item selection (⌘/⌥/⇧-press, drag); keyboard users select with ⇧↑/⇧↓
+				<div className="notranslate content whitespace-pre-wrap" onMouseDown={handleContentMouseDown} />
+			)}
 			{copyCodeButton}
 			<div
 				className="wf-menu nameButtons"

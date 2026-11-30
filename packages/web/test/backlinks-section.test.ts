@@ -148,11 +148,17 @@ vi.mock("../src/client/components/editable-text.js", async () =>
 	return {
 		editableText: ({initialValue}: {initialValue: string}) =>
 			h(
-				"span",
+				"div",
 				{
-					className: "innerContentContainer",
+					className: "notranslate content whitespace-pre-wrap",
 				},
-				initialValue,
+				h(
+					"span",
+					{
+						className: "innerContentContainer",
+					},
+					initialValue,
+				),
 			),
 	};
 });
@@ -253,7 +259,7 @@ describe("isBacklinksSectionVisible", () =>
 });
 
 const COLLAPSED_SECTION =
-	'<div class="font-custom project references collapsed item-section"><div tabindex="-1" class="name empty" role="presentation"><a href="/#/refs" data-handbook="bullet.handle" data-item-id="refs" class="bullet bullet--show-halo bullet--backlink-root keep-bullet" style="left:calc(var(--name-left-overhang) + 1px);width:18px;opacity:0;--bullet-size:18px"><span class="bulletHalo"><svg width="100%" height="100%" viewBox="0 0 18 18" fill="currentColor" class="zoomBulletIcon"><circle cx="9" cy="9" r="3.5"></circle></svg></span></a><div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer">2 Backlinks</span></div><div class="wf-menu nameButtons" style="margin-left:0"></div><a data-handbook="expand.toggle"';
+	'<div class="font-custom project references collapsed item-section"><div tabindex="-1" class="name empty"><a href="/#/refs" data-handbook="bullet.handle" data-item-id="refs" class="bullet bullet--show-halo bullet--backlink-root keep-bullet" style="left:calc(var(--name-left-overhang) + 1px);width:18px;opacity:0;--bullet-size:18px"><span class="bulletHalo"><svg width="100%" height="100%" viewBox="0 0 18 18" fill="currentColor" class="zoomBulletIcon"><circle cx="9" cy="9" r="3.5"></circle></svg></span></a><div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer">2 Backlinks</span></div><div class="wf-menu nameButtons" style="margin-left:0"></div><a data-handbook="expand.toggle"';
 
 describe("OutlineChildren Backlinks section", () =>
 {
@@ -413,7 +419,7 @@ describe("OutlineChildren Backlinks section", () =>
 				crumbs: html.includes(crumbs),
 				crumbTarget: inFirstRow('href="/#/projects" data-item-id="projects">Projects</a></div></div>'),
 				name: inFirstRow(
-					'<div tabindex="-1" class="name name--with-embedder" role="presentation"><a href="/#/bl-1" data-handbook="bullet.handle" data-item-id="bl-1" class="bullet diamond"',
+					'<div tabindex="-1" class="name name--with-embedder"><a href="/#/bl-1" data-handbook="bullet.handle" data-item-id="bl-1" class="bullet diamond"',
 				),
 				text: inFirstRow('<span class="innerContentContainer">Source src-1</span>'),
 				secondDiamond: html.includes('data-item-id="bl-2" class="bullet diamond"'),

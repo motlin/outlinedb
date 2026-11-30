@@ -141,6 +141,102 @@ describe("EditableText tag explode", () =>
 		);
 	});
 
+	it("puts the resting row's pointer handlers on .content like upstream: a tag click toggles the search, a text click edits", () =>
+	{
+		useOutlineStore.setState(
+			{
+				editingId: null,
+			},
+		);
+		const container = document.createElement("div");
+		document.body.append(container);
+		root = createRoot(container);
+		act(() =>
+		{
+			root?.render(
+				createElement(
+					QueryClientProvider,
+					{
+						client: new QueryClient(),
+					},
+					createElement(
+						editableText,
+						{
+							nodeId: "alice",
+							initialValue: "Alice #todo later",
+							parentId: null,
+							priority: 0,
+							isEditing: false,
+						},
+					),
+				),
+			);
+		});
+		const content = container.querySelector<HTMLElement>(".content");
+		const span = container.querySelector<HTMLElement>(".innerContentContainer");
+		const tag = container.querySelector<HTMLElement>(".contentTag");
+		if (content === null || span === null || tag === null)
+		{
+			throw new Error("resting row did not render");
+		}
+		// React traps clicks with a noop onclick on the element carrying onClick: upstream's sits on .content only.
+		const handlers =
+		{
+			content: typeof content.onclick,
+			span: span.onclick,
+		};
+		act(() =>
+		{
+			tag.dispatchEvent(
+				new MouseEvent(
+					"click",
+					{
+						bubbles: true,
+						cancelable: true,
+					},
+				),
+			);
+		});
+		const afterTag =
+		{
+			searched: toggleTagSearch.mock.calls,
+			editingId: useOutlineStore.getState().editingId,
+		};
+		act(() =>
+		{
+			span.dispatchEvent(
+				new MouseEvent(
+					"click",
+					{
+						bubbles: true,
+						cancelable: true,
+					},
+				),
+			);
+		});
+		expect(
+			{
+				handlers,
+				afterTag,
+				editingId: useOutlineStore.getState().editingId,
+			},
+		).toStrictEqual(
+			{
+				handlers:
+				{
+					content: "function",
+					span: null,
+				},
+				afterTag:
+				{
+					searched: [["#todo"]],
+					editingId: null,
+				},
+				editingId: "alice",
+			},
+		);
+	});
+
 	it("toggles the tag in the search when a tag inside the editing row is clicked, without placing a caret", () =>
 	{
 		const container = document.createElement("div");

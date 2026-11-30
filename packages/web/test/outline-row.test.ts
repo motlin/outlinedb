@@ -109,11 +109,17 @@ vi.mock("../src/client/components/editable-text.js", async () =>
 	return {
 		editableText: ({initialValue}: {initialValue: string}) =>
 			h(
-				"span",
+				"div",
 				{
-					className: "innerContentContainer",
+					className: "notranslate content whitespace-pre-wrap",
 				},
-				initialValue,
+				h(
+					"span",
+					{
+						className: "innerContentContainer",
+					},
+					initialValue,
+				),
 			),
 	};
 });
@@ -294,7 +300,7 @@ const DROP_LINE = '<div class="drop-line"><div class="line"></div></div>';
 
 function expectedRow(projectClass: string, nameClass: string, content: string): string
 {
-	return `<div projectid="alice" class="${projectClass}"><div tabindex="-1" class="${nameClass}" role="presentation">${expectedBullet("alice", "bullet", DOT_SVG)}<div class="notranslate content whitespace-pre-wrap">${content}</div>${NAME_BUTTONS}${EXPAND_LEAF}</div>${DROP_LINE}</div>`;
+	return `<div projectid="alice" class="${projectClass}"><div tabindex="-1" class="${nameClass}">${expectedBullet("alice", "bullet", DOT_SVG)}<div class="notranslate content whitespace-pre-wrap">${content}</div>${NAME_BUTTONS}${EXPAND_LEAF}</div>${DROP_LINE}</div>`;
 }
 
 describe("OutlineRow name and content markup", () =>
@@ -411,7 +417,7 @@ describe("OutlineRow focused name", () =>
 		outlineState.editingId = null;
 		expect(
 			{
-				editing: editing.includes('<div tabindex="-1" class="name name--focused" role="presentation">'),
+				editing: editing.includes('<div tabindex="-1" class="name name--focused">'),
 				editingEmpty: editingEmpty.includes('class="name name--focused empty"'),
 				resting: render(makeNode({}), false),
 			},

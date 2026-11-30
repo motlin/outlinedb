@@ -84,7 +84,7 @@ describe("EditableText display markup", () =>
 	it("renders a stored link with upstream's contentLink markup", () =>
 	{
 		expect(render('Go <a href="https://example.com/">#taSite</a>', false)).toBe(
-			'<span class="innerContentContainer" data-node-id="alice" role="presentation">Go <a class="contentLink" target="_blank" rel="noreferrer" href="https://example.com/">#taSite</a></span>',
+			'<div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer" data-node-id="alice">Go <a class="contentLink" target="_blank" rel="noreferrer" href="https://example.com/">#taSite</a></span></div>',
 		);
 	});
 
@@ -92,7 +92,7 @@ describe("EditableText display markup", () =>
 	{
 		const name = 'due <time startYear="2026" startMonth="10" startDay="1">Thu, Oct 1, 2026</time> tail';
 		expect(render(name, true)).toBe(
-			`<span class="innerContentContainer editing" data-node-id="alice" contentEditable="true">${renderDatePills(name, DEFAULT_DATE_SETTINGS)}</span>`,
+			`<div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer editing" data-node-id="alice" contentEditable="true">${renderDatePills(name, DEFAULT_DATE_SETTINGS)}</span></div>`,
 		);
 	});
 });

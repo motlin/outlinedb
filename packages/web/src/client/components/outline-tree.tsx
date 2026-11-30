@@ -411,23 +411,25 @@ function ZoomRootRow({nodeId, children}: {nodeId: string | null; children: React
 				{itemPrefix(prefixPieces)}
 				{node?.calendar?.level === "day" ? <DayTitlePrefix node={node} /> : null}
 				{dividerLine}
-				<div className="notranslate content whitespace-pre-wrap">
-					{isReferencesRoot ? (
+				{isReferencesRoot ? (
+					<div className="notranslate content whitespace-pre-wrap">
 						<span className="innerContentContainer">{node.backlinksLabel}</span>
-					) : node && (nameHtml !== "" || isEditing) ? (
-						editableText(
-							{
-								clickPosition: isEditing ? (editingClickPosition ?? undefined) : undefined,
-								initialValue: nameHtml,
-								isEditing,
-								layoutMode: node.data.layoutMode,
-								nodeId: node.id,
-								parentId: node.parent_id,
-								priority: node.priority,
-							},
-						)
-					) : null}
-				</div>
+					</div>
+				) : node && (nameHtml !== "" || isEditing) ? (
+					editableText(
+						{
+							clickPosition: isEditing ? (editingClickPosition ?? undefined) : undefined,
+							initialValue: nameHtml,
+							isEditing,
+							layoutMode: node.data.layoutMode,
+							nodeId: node.id,
+							parentId: node.parent_id,
+							priority: node.priority,
+						},
+					)
+				) : (
+					<div className="notranslate content whitespace-pre-wrap" />
+				)}
 				{copyCodeButton}
 				<div
 					className="wf-menu nameButtons"
@@ -620,7 +622,6 @@ function BacklinksSection({rootId, items, depth}: {rootId: string; items: Backli
 						empty: true,
 					},
 				)}
-				role="presentation"
 			>
 				{/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- upstream's bullet anchor is unlabelled; the "N Backlinks" label beside it names the row */}
 				<a
@@ -752,7 +753,7 @@ function FoundDatesSection({dayId, items, depth}: {dayId: string; items: FoundDa
 	};
 	return (
 		<div className={isExpanded ? FOUND_DATES_CLASS : FOUND_DATES_CLASS.replace(" open ", " collapsed ")}>
-			<div tabIndex={-1} className="name" role="presentation">
+			<div tabIndex={-1} className="name">
 				<span
 					data-handbook="bullet.handle"
 					className="bullet diamond"

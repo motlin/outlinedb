@@ -2017,6 +2017,15 @@ function EditingText({
 	);
 }
 
+/** A row's `div.notranslate.content`, the name's box. */
+const CONTENT_CLASS = "notranslate content whitespace-pre-wrap";
+
+interface ContentProps extends EditableTextProps
+{
+	/** The row's own `.content` mousedown (item selection, drag-select), run before the text's tag handling. */
+	onContentMouseDown?: ((event: React.MouseEvent<HTMLDivElement>) => void) | undefined;
+}
+
 /**
  * A row's name while it is not being edited: its rendered HTML, a click that starts editing where it lands, tag
  * clicks and hovers, and date pill clicks. It holds none of the editor's hooks, effects or store subscriptions, so
@@ -2026,8 +2035,10 @@ const RestingText = memo(function RestingText({
 	nodeId,
 	initialValue,
 	layoutMode,
-}: Pick<EditableTextProps, "nodeId" | "initialValue" | "layoutMode">)
+	onContentMouseDown,
+}: Pick<EditableTextProps, "nodeId" | "initialValue" | "layoutMode"> & Pick<ContentProps, "onContentMouseDown">)
 {
+	const spanRef = useRef<HTMLSpanElement>(null);
 	const queryClient = useQueryClient();
 	const {startEditing, resumeEditing} = outlineActions();
 	const searchQuery = usePaneSearchQuery();
@@ -2106,15 +2117,22 @@ const RestingText = memo(function RestingText({
 	 * - Otherwise: start editing at click position
 	 */
 	const handleTextClick = useCallback(
-		(event: React.MouseEvent<HTMLSpanElement>) =>
+		(event: React.MouseEvent<HTMLDivElement>) =>
 		{
+			// `.content` owns the handler like upstream, but only its text span edits: a click beside it, or one bubbling
+			// through React from a portalled popup, stays with the row's own click handling.
+			const span = spanRef.current;
+			if (span === null || !(event.target instanceof Node) || !span.contains(event.target))
+			{
+				return;
+			}
 			if (tagPointer.onClick(event))
 			{
 				return;
 			}
 
 			// Plain click on a date pill opens the picker on it; ⌥click is reserved for date search.
-			const clicked = clickedPill(event, event.currentTarget);
+			const clicked = clickedPill(event, span);
 			if (clicked !== null)
 			{
 				event.preventDefault();
@@ -2136,10 +2154,48 @@ const RestingText = memo(function RestingText({
 		[nodeId, startEditing, openPillPicker, tagPointer],
 	);
 
+	const handleMouseDown = useCallback(
+		(event: React.MouseEvent<HTMLDivElement>) =>
+		{
+			onContentMouseDown?.(event);
+			tagPointer.onMouseDown(event);
+		},
+		[onContentMouseDown, tagPointer],
+	);
+
+	// Hovering the text drives the tag-color teaser; moving onto `.content` beside the text counts as leaving it.
+	const handleMouseOver = useCallback(
+		(event: React.MouseEvent<HTMLDivElement>) =>
+		{
+			if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target))
+			{
+				return;
+			}
+			if (spanRef.current?.contains(event.target) === true)
+			{
+				tagPointer.onMouseOver(event);
+			}
+			else
+			{
+				tagPointer.onMouseLeave();
+			}
+		},
+		[tagPointer],
+	);
+
 	return (
-		<>
-			{/* Pointer entry point: a click places the caret for editing, and clicks on rendered .contentTag spans are delegated here. */}
+		// Pointer entry point, on `.content` like upstream: a click places the caret for editing, and clicks on rendered .contentTag spans are delegated here.
+		// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- upstream markup: a plain div with no role
+		<div
+			className={CONTENT_CLASS}
+			onClick={handleTextClick}
+			onMouseDown={handleMouseDown}
+			onMouseLeave={tagPointer.onMouseLeave}
+			// oxlint-disable-next-line jsx-a11y/mouse-events-have-key-events -- the tag-color trigger is a pointer-only affordance; .content is not focusable at rest
+			onMouseOver={handleMouseOver}
+		>
 			<span
+				ref={spanRef}
 				className="innerContentContainer"
 				data-node-id={nodeId}
 				dangerouslySetInnerHTML={
@@ -2151,28 +2207,31 @@ const RestingText = memo(function RestingText({
 						searchQuery,
 					),
 				}}
-				onClick={handleTextClick}
-				onMouseDown={tagPointer.onMouseDown}
-				onMouseLeave={tagPointer.onMouseLeave}
-				// oxlint-disable-next-line jsx-a11y/mouse-events-have-key-events -- the tag-color trigger is a pointer-only affordance; the span is not focusable
-				onMouseOver={tagPointer.onMouseOver}
-				role="presentation"
 			/>
 			{tagPointer.popups}
 			{pillPicker.popup}
-		</>
+		</div>
 	);
 });
 
 /**
- * A row's name: the full contenteditable `EditingText` while editing, else the light `RestingText`. Called as a
- * plain function, so a row mounts no fiber of its own for the choice.
+ * A row's `.content` with its name: the full contenteditable `EditingText` while editing, else the light
+ * `RestingText`, which puts its pointer handlers on `.content` like upstream. Called as a plain function, so a row
+ * mounts no fiber of its own for the choice.
  */
-export function editableText(props: EditableTextProps)
+export function editableText({onContentMouseDown, ...props}: ContentProps)
 {
 	return props.isEditing ? (
-		<EditingText {...props} />
+		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- mouse-only item selection (⌘/⌥/⇧-press, drag); keyboard users select with ⇧↑/⇧↓
+		<div className={CONTENT_CLASS} onMouseDown={onContentMouseDown}>
+			<EditingText {...props} />
+		</div>
 	) : (
-		<RestingText initialValue={props.initialValue} layoutMode={props.layoutMode} nodeId={props.nodeId} />
+		<RestingText
+			initialValue={props.initialValue}
+			layoutMode={props.layoutMode}
+			nodeId={props.nodeId}
+			onContentMouseDown={onContentMouseDown}
+		/>
 	);
 }
