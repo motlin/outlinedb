@@ -1365,6 +1365,160 @@ describe("importing an account from workflowy.com over its stored session", () =
 		);
 	}, 60_000);
 
+	/** One catch-up through the real sync alarm, as when its scheduled time arrives. */
+	async function catchUp(): Promise<void>
+	{
+		await (await store()).fetch("http://localhost/__sync-due-now");
+		await settled();
+	}
+
+	it("keeps the calendar metadata of a day created on workflowy.com, so the calendar day lookup finds it after a catch-up", async () =>
+	{
+		const calendarRoot = uuid(20);
+		const year = uuid(21);
+		const month = uuid(22);
+		const day = uuid(23);
+		const dayFirstChild = uuid(24);
+		// A 📆 Calendar workflowy.com made earlier, with its year and month.
+		remoteOps = [
+			{
+				type: "bulk_create",
+				data:
+				{
+					parentid: "None",
+					starting_priority: 99,
+					project_trees: JSON.stringify([
+						{
+							id: calendarRoot,
+							nm: "📆 Calendar",
+							ct: 100,
+							metadata:
+							{
+								calendar:
+								{
+									root: true,
+								},
+							},
+							ch: [
+								{
+									id: year,
+									nm: "2026",
+									ct: 100,
+									metadata:
+									{
+										calendar:
+										{
+											level: "year",
+											value: "2026",
+											timestamp: 1_767_243_600_000,
+											dateId: 20_260_000,
+										},
+										restorableUniqueNode: true,
+									},
+									ch: [
+										{
+											id: month,
+											nm: "November",
+											ct: 100,
+											metadata:
+											{
+												calendar:
+												{
+													level: "month",
+													value: "11",
+													timestamp: 1_793_505_600_000,
+													dateId: 20_261_100,
+												},
+												restorableUniqueNode: true,
+											},
+										},
+									],
+								},
+							],
+						},
+					]),
+				},
+			},
+		];
+		await catchUp();
+		const beforeDay = await send("calendar/day/20261129", "GET");
+		// The day Today makes on workflowy.com, in a later transaction, under the month the cache already holds: the
+		// shape CMLR-4 found missing its calendar metadata on the hosted object.
+		remoteOps = [
+			{
+				type: "bulk_create",
+				data:
+				{
+					parentid: month,
+					starting_priority: 0,
+					project_trees: JSON.stringify([
+						{
+							id: day,
+							nm: "Sun, Nov 29, 2026",
+							ct: 200,
+							metadata:
+							{
+								calendar:
+								{
+									level: "day",
+									value: "29",
+									timestamp: 1_795_928_400_000,
+									dateId: 20_261_129,
+								},
+								restorableUniqueNode: true,
+							},
+							ch: [
+								{
+									id: dayFirstChild,
+									nm: "",
+									ct: 200,
+								},
+							],
+						},
+					]),
+				},
+			},
+		];
+		await catchUp();
+		// The route runs calendar.day, the op the outlinedb_calendar_day MCP tool calls.
+		expect(
+			{
+				beforeDay,
+				month: await send("calendar/day/20261129?level=month", "GET"),
+				day: await send("calendar/day/20261129", "GET"),
+			},
+		).toStrictEqual(
+			{
+				beforeDay:
+				{
+					status: 404,
+					body:
+					{
+						error: "Calendar day not found",
+					},
+				},
+				month:
+				{
+					status: 200,
+					body:
+					{
+						id: month,
+						firstChildId: day,
+					},
+				},
+				day:
+				{
+					status: 200,
+					body:
+					{
+						id: day,
+						firstChildId: dayFirstChild,
+					},
+				},
+			},
+		);
+	}, 60_000);
+
 	it("stops syncing and tells the user to import again once the transaction log no longer holds the stored id", async () =>
 	{
 		const before = await send("sync-status", "GET");
@@ -1423,7 +1577,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 						{
 							phase: "needs_seed",
 							applied: 0,
-							error: "Workflowy answered need_refreshed_project_tree: the cache's transaction id 707 is no longer in the tree's log; run './bin/run.js cache import-api' to reseed it. Import again from Settings > Workflowy to resume syncing.",
+							error: "Workflowy answered need_refreshed_project_tree: the cache's transaction id 709 is no longer in the tree's log; run './bin/run.js cache import-api' to reseed it. Import again from Settings > Workflowy to resume syncing.",
 							unconfirmedWrites: 2,
 						},
 					},
@@ -1537,11 +1691,11 @@ describe("importing an account from workflowy.com over its stored session", () =
 					// The queued write drains first, then the catch-up polls on from its transaction.
 					pushes: [
 						{
-							from: "709",
+							from: "711",
 							ops: ["bulk_create"],
 						},
 						{
-							from: "710",
+							from: "712",
 							ops: [],
 						},
 					],
