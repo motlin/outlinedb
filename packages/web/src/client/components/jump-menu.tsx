@@ -8,7 +8,7 @@ import type {Star} from "@outlinedb/shared";
 import {stripHtmlTags} from "@outlinedb/shared/html";
 import type {SwitcherResponse, SwitcherResult} from "../../server/switcher-search.js";
 import {fetchAncestors} from "../hooks/use-nodes.js";
-import {readLastViewed, useStars} from "../hooks/use-starred.js";
+import {readStoredLastViewed, useStars} from "../hooks/use-starred.js";
 import {locationUrl} from "../location.js";
 import {nodeKeys, readNode} from "../node-cache.js";
 import {readJson} from "../read-json.js";
@@ -396,22 +396,10 @@ export function JumpMenu()
 	return jumpMenuOpen ? <JumpMenuDialog /> : null;
 }
 
-function safeLastViewed(): Record<string, number>
-{
-	try
-	{
-		return readLastViewed(globalThis.localStorage);
-	}
-	catch
-	{
-		return {};
-	}
-}
-
 /** Starred locations in `mostRecent` order with their nodes' text and crumbs from the ancestors query. */
 function useStarredEntries(stars: readonly Star[]): readonly StarredEntry[]
 {
-	const ordered = useMemo(() => mostRecent(stars, safeLastViewed()), [stars]);
+	const ordered = useMemo(() => mostRecent(stars, readStoredLastViewed()), [stars]);
 	const nodeIds = useMemo(() => starredNodeIds(ordered), [ordered]);
 	const ancestorQueries = useQueries(
 		{

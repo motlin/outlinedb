@@ -309,6 +309,13 @@ function safeLocalStorage(): Storage | undefined
 	}
 }
 
+/** The view stamps in this browser's localStorage, or none when storage is unavailable. */
+export function readStoredLastViewed(): Record<string, number>
+{
+	const storage = safeLocalStorage();
+	return storage === undefined ? {} : readLastViewed(storage);
+}
+
 export function useStars(): StarsState
 {
 	const queryClient = useQueryClient();

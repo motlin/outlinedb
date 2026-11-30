@@ -3,7 +3,7 @@ import {stripHtmlTags} from "@outlinedb/shared/html";
 import {useEffect, useMemo, useState} from "react";
 import {useAiEmbeddingStage, usePreferences} from "../hooks/use-preferences.js";
 import {fetchAncestors, useCreateNode} from "../hooks/use-nodes.js";
-import {readLastViewed, useStarredLocations} from "../hooks/use-starred.js";
+import {readStoredLastViewed, useStarredLocations} from "../hooks/use-starred.js";
 import
 {
 	INITIAL_PICKER_STATE,
@@ -209,19 +209,6 @@ function useRelatedHits(nodeId: string | undefined): readonly RelatedHit[]
 	return found.nodeId === nodeId ? found.hits : EMPTY_RELATED;
 }
 
-/** The stored view stamps, or none when storage is unavailable. */
-function safeLastViewed(): Record<string, number>
-{
-	try
-	{
-		return readLastViewed(globalThis.localStorage);
-	}
-	catch
-	{
-		return {};
-	}
-}
-
 /** One open picker: its step machine, rows and the create-and-move sub-action. */
 function LocationPickerSession({picker}: {picker: LocationPickerState})
 {
@@ -235,7 +222,7 @@ function LocationPickerSession({picker}: {picker: LocationPickerState})
 	const filter = getFilter?.() ?? null;
 	const query = filter ?? state.query;
 	// Keyed by content so a stars refetch that changes nothing does not re-issue the open search.
-	const starredKey = starredPickerIds(stars, safeLastViewed()).join(",");
+	const starredKey = starredPickerIds(stars, readStoredLastViewed()).join(",");
 	const starredIds = useMemo(() => (starredKey === "" ? [] : starredKey.split(",")), [starredKey]);
 	const showCompleted = useOutlineStore((store) => store.showCompleted);
 	const {hits: fetchedHits, pending} = useSearchHits(searcher === undefined ? query : "", starredIds, showCompleted);
