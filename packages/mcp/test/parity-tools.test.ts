@@ -302,13 +302,15 @@ describe("outlinedb_node_create children", () =>
 		children?: CreatedTree[];
 	}
 
-	/** The local tree under `parentId`, as name, note and children. */
+	/** The local tree under `parentId`, as name, note, layout, completion and children. */
 	function localTree(parentId: string): unknown[]
 	{
 		return harness.cache.getChildren(parentId).map((node) => (
 		{
 			name: node.name,
 			note: node.note,
+			layoutMode: node.layoutMode,
+			completed: node.completedAt !== null,
 			children: localTree(node.id),
 		}));
 	}
@@ -345,6 +347,8 @@ describe("outlinedb_node_create children", () =>
 					},
 					{
 						name: "Step 2",
+						layoutMode: "todo",
+						completed: true,
 					},
 				],
 			},
@@ -368,10 +372,14 @@ describe("outlinedb_node_create children", () =>
 					{
 						name: "Step 1",
 						note: "first",
+						layoutMode: null,
+						completed: false,
 						children: [
 							{
 								name: "Step 1a",
 								note: null,
+								layoutMode: null,
+								completed: false,
 								children: [],
 							},
 						],
@@ -379,6 +387,8 @@ describe("outlinedb_node_create children", () =>
 					{
 						name: "Step 2",
 						note: null,
+						layoutMode: "todo",
+						completed: true,
 						children: [],
 					},
 				],

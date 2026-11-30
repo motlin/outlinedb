@@ -95,6 +95,14 @@ exports[`tools > MCP tools over a store > advertises every tool with its name, d
               },
               "type": "array",
             },
+            "completed": {
+              "description": "Create the child node already completed",
+              "type": "boolean",
+            },
+            "layoutMode": {
+              "description": "Display mode of the child node (e.g., "todo" for checkboxes, "h1", "board")",
+              "type": "string",
+            },
             "name": {
               "description": "Name of the child node",
               "type": "string",

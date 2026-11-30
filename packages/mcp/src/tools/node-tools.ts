@@ -15,6 +15,8 @@ interface NodeTreeSpec
 {
 	name: string;
 	note?: string | undefined;
+	layoutMode?: string | undefined;
+	completed?: boolean | undefined;
 	children?: NodeTreeSpec[] | undefined;
 }
 
@@ -22,6 +24,11 @@ const NodeTreeSpecSchema: z.ZodType<NodeTreeSpec> = z.object(
 	{
 		name: z.string().describe("Name of the child node"),
 		note: z.string().optional().describe("Note for the child node"),
+		layoutMode: z
+			.string()
+			.optional()
+			.describe('Display mode of the child node (e.g., "todo" for checkboxes, "h1", "board")'),
+		completed: z.boolean().optional().describe("Create the child node already completed"),
 		get children()
 		{
 			return z.array(NodeTreeSpecSchema).optional().describe("Its own children, created in order");
@@ -66,6 +73,12 @@ async function createChildren(store: StoreClient, parentId: string, specs: NodeT
 						{
 							note: spec.note,
 						}),
+				...(spec.layoutMode === undefined
+					? {}
+					:
+						{
+							layoutMode: spec.layoutMode,
+						}),
 			},
 		);
 		if (!created.ok)
@@ -76,6 +89,22 @@ async function createChildren(store: StoreClient, parentId: string, specs: NodeT
 			};
 		}
 		const {id, name} = created.value.node;
+		if (spec.completed === true)
+		{
+			const completed = await store.call(
+				"nodes.complete",
+				{
+					id,
+				},
+			);
+			if (!completed.ok)
+			{
+				return {
+					ok: false,
+					error: opError(completed),
+				};
+			}
+		}
 		const grandchildren = await createChildren(store, id, spec.children ?? []);
 		if (!grandchildren.ok)
 		{
