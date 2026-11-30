@@ -34,6 +34,7 @@ import {MirrorInstanceContext} from "../mirror-instance-context.js";
 import {usePaneSearchQuery, usePrefetchSearchAncestors, useSearchFilter} from "../hooks/use-tree-search.js";
 import {RowLimitsContext, useRowLimits} from "../hooks/use-row-limits.js";
 import {useOutlineViewPending} from "../hooks/use-outline-view.js";
+import {usePaneFocusRequest} from "../hooks/use-pane-focus-request.js";
 import {restorePoppedScroll} from "../scroll-restoration.js";
 import {restoreShownView} from "../view-restore.js";
 import {MAIN_PANE_ID} from "../pane-ids.js";
@@ -249,6 +250,9 @@ function ZoomRootRow({nodeId, children}: {nodeId: string | null; children: React
 	// A references root is read-only: its name is the "N Backlinks" label, never editable.
 	const isReferencesRoot = node?.isReferencesRoot === true;
 	const isEditing = inActivePane && !isMainTreeRoot && !isReferencesRoot && editingId === nodeId;
+	// A pane focus request lands on the editable title; Home and a references root have none, so it takes the first row.
+	const rootRowRef = useRef<HTMLDivElement>(null);
+	usePaneFocusRequest(rootRowRef, nodeId, isMainTreeRoot || isReferencesRoot ? null : node?.id);
 	const searchRootClasses = rootSearchClasses(useOutlineSearchFilter());
 	const nameHtml = isMainTreeRoot ? "" : (node?.name ?? "");
 	const layout = resolveLayoutMode(node?.data.layoutMode);
@@ -330,6 +334,7 @@ function ZoomRootRow({nodeId, children}: {nodeId: string | null; children: React
 
 	return (
 		<div
+			ref={rootRowRef}
 			projectid={node?.id}
 			className={
 				projectClassName(

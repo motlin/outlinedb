@@ -127,7 +127,6 @@ import {readLinkPopupTarget} from "../link-popup-open.js";
 import {switcherCommandAction, switcherStepCommand} from "../switcher-keys.js";
 import {openInPane, paneCommands, paneNavCommands, paneNumberCommands} from "../pane-commands.js";
 import {scrollPaneToTop} from "../components/pane-context.js";
-import {requestPaneFocus} from "../pane-focus.js";
 import {MAIN_PANE_ID, findPane} from "../pane-ids.js";
 import type {UndoDirection, UndoRunner} from "../undo-view-state.js";
 
@@ -2059,17 +2058,11 @@ export function useCommandRegistry(): CommandRegistry
 						return;
 					}
 					const state = useOutlineStore.getState();
-					const zoomedId = paneId === MAIN_PANE_ID ? null : (findPane(state.panes, paneId)?.zoomedId ?? null);
-					requestPaneFocus(
-						{
-							paneId,
-							zoomedId,
-							reveal: true,
-						},
-						{
-							resumeEditing: state.resumeEditing,
-						},
-					);
+					const zoomedId =
+						paneId === MAIN_PANE_ID
+							? state.zoomedNodeId
+							: (findPane(state.panes, paneId)?.zoomedId ?? null);
+					state.requestPaneFocus(paneId, zoomedId, true);
 				},
 				zoomPaneTo: (paneId, nodeId) =>
 				{
@@ -2079,16 +2072,7 @@ export function useCommandRegistry(): CommandRegistry
 					if (paneId === MAIN_PANE_ID)
 					{
 						goToNode(navigate, nodeId);
-						requestPaneFocus(
-							{
-								paneId,
-								zoomedId: nodeId,
-								reveal: true,
-							},
-							{
-								resumeEditing: state.resumeEditing,
-							},
-						);
+						state.requestPaneFocus(paneId, nodeId, true);
 					}
 					else
 					{

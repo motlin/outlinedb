@@ -3052,7 +3052,6 @@ describe("pane store", () =>
 					paneId: a,
 					zoomedId: "alice",
 					reveal: true,
-					seq: 1,
 				},
 			);
 			const b = store.getState().openPane("bob");
@@ -3061,7 +3060,6 @@ describe("pane store", () =>
 					paneId: b,
 					zoomedId: "bob",
 					reveal: true,
-					seq: 2,
 				},
 			);
 		});
@@ -3076,7 +3074,6 @@ describe("pane store", () =>
 					paneId: a,
 					zoomedId: "bob",
 					reveal: true,
-					seq: 2,
 				},
 			);
 			store.getState().paneBack(a);
@@ -3085,7 +3082,6 @@ describe("pane store", () =>
 					paneId: a,
 					zoomedId: "alice",
 					reveal: true,
-					seq: 3,
 				},
 			);
 			store.getState().paneForward(a);
@@ -3094,33 +3090,46 @@ describe("pane store", () =>
 					paneId: a,
 					zoomedId: "bob",
 					reveal: true,
-					seq: 4,
 				},
 			);
+			const pending = store.getState().paneFocusRequest;
 			store.getState().zoomPane(a, "bob");
-			expect(store.getState().paneFocusRequest?.seq).toBe(4);
+			expect(store.getState().paneFocusRequest).toBe(pending);
 		});
 
 		it("requests the surviving active pane after a close without revealing it", async () =>
 		{
 			const store = await loadStore();
+			store.setState(
+				{
+					zoomedNodeId: "carol",
+				},
+			);
 			const a = store.getState().openPane("alice");
 			const b = store.getState().openPane("bob");
 			store.getState().closePane(b);
+			const afterSideClose = store.getState().paneFocusRequest;
+			store.getState().setActivePane("main");
+			store.getState().closePane(a);
 			expect(
 				{
-					active: store.getState().activePaneId,
-					request: store.getState().paneFocusRequest,
+					afterSideClose,
+					afterMainActiveClose: store.getState().paneFocusRequest,
 				},
 			).toStrictEqual(
 				{
-					active: a,
-					request:
+					afterSideClose:
 					{
 						paneId: a,
 						zoomedId: "alice",
 						reveal: false,
-						seq: 3,
+					},
+					// The main outline's title is the target: its own zoom, not Home.
+					afterMainActiveClose:
+					{
+						paneId: "main",
+						zoomedId: "carol",
+						reveal: false,
 					},
 				},
 			);
@@ -3137,10 +3146,30 @@ describe("pane store", () =>
 					paneId: b,
 					zoomedId: "bob",
 					reveal: true,
-					seq: 3,
 				},
 			);
 			expect(store.getState().panes.map((open) => open.id)).toStrictEqual([b, a]);
+		});
+
+		it("requests the main outline's own zoom when the active main pane moves", async () =>
+		{
+			const store = await loadStore();
+			store.setState(
+				{
+					zoomedNodeId: "carol",
+				},
+			);
+			store.getState().openPane("alice");
+			store.getState().setActivePane("main");
+			const mainUrlId = store.getState().mainPaneUrlId;
+			store.getState().movePane("main", 1);
+			expect(store.getState().paneFocusRequest).toStrictEqual(
+				{
+					paneId: mainUrlId,
+					zoomedId: "carol",
+					reveal: true,
+				},
+			);
 		});
 
 		it("keeps a side pane active when the main pane closes", async () =>
@@ -3165,7 +3194,6 @@ describe("pane store", () =>
 					paneId: b,
 					zoomedId: "bob",
 					reveal: false,
-					seq: 3,
 				},
 			);
 		});

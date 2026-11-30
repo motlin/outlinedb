@@ -1,10 +1,13 @@
 // @vitest-environment happy-dom
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {paneFocusTarget, requestPaneFocus} from "../src/client/pane-focus.js";
+import {paneFocusNodeId} from "../src/client/pane-focus.js";
+import {usePaneFocusRequest} from "../src/client/hooks/use-pane-focus-request.js";
+import {PaneContext} from "../src/client/components/pane-context.js";
+import {useOutlineStore} from "../src/client/stores/outline.js";
 import {bindPaneSeparator, handleSeparatorKey} from "../src/client/pane-resize.js";
 import {lockDocumentForPanes} from "../src/client/pane-document-lock.js";
 import type {DividerResize} from "../src/client/pane-widths.js";
-import {act, createElement} from "react";
+import {act, createElement, useRef} from "react";
 import {createRoot} from "react-dom/client";
 import type {Root} from "react-dom/client";
 import {PaneSearchBox} from "../src/client/components/pane-search-box.js";
@@ -16,199 +19,288 @@ declare global
 
 describe("pane focus", () =>
 {
-	function pane(id: string, html: string): HTMLElement
+	const zoomed =
+		'<div class="name name--main"><div class="content"><span class="innerContentContainer" data-node-id="T">T</span></div></div><div class="project"><div class="name"><div class="content"><span class="innerContentContainer" data-node-id="C">child</span></div></div></div>';
+	const home =
+		'<div class="name name--root"><div class="content"></div></div><div class="project"><div class="name"><div class="content"><span class="innerContentContainer" data-node-id="R1">first</span></div></div></div>';
+	const references =
+		'<div class="name name--main"><div class="content"><span class="innerContentContainer">2 Backlinks</span></div></div><div class="project"><div class="name"><div class="content"><span class="innerContentContainer" data-node-id="B1">source</span></div></div></div>';
+
+	function rootRow(html: string): HTMLElement
 	{
 		const element = document.createElement("div");
-		element.dataset.paneId = id;
 		element.innerHTML = html;
-		document.body.append(element);
 		return element;
 	}
 
-	const zoomed =
-		'<div class="project root"><div class="name"><div class="content"><span class="innerContentContainer" data-node-id="T">T</span></div></div></div><div class="project"><div class="name"><div class="content"><span class="innerContentContainer" data-node-id="C">child</span></div></div></div>';
-	const home =
-		'<div class="project"><div class="name"><div class="content"><span class="innerContentContainer" data-node-id="R1">first</span></div></div></div>';
-
-	afterEach(() =>
+	describe("paneFocusNodeId", () =>
 	{
-		document.body.innerHTML = "";
-		vi.unstubAllGlobals();
-	});
-
-	describe("paneFocusTarget", () =>
-	{
-		it("is the zoom title's content when zoomed", () =>
+		it("is the editable title, else the first row past the root's own content, else nothing", () =>
 		{
-			const root = pane("p", zoomed);
-			expect(paneFocusTarget(root)?.querySelector("[data-node-id]")?.getAttribute("data-node-id")).toBe("T");
-		});
-
-		it("is the first row's content at Home", () =>
-		{
-			const root = pane("p", home);
-			expect(paneFocusTarget(root)?.querySelector("[data-node-id]")?.getAttribute("data-node-id")).toBe("R1");
-		});
-
-		it("is null for a pane with no rows", () =>
-		{
-			expect(paneFocusTarget(pane("p", ""))).toBeNull();
-		});
-	});
-
-	describe("requestPaneFocus", () =>
-	{
-		let frames: (() => void)[];
-		const runFrame = () =>
-		{
-			const pending = frames;
-			frames = [];
-			for (const frame of pending)
-			{
-				frame();
-			}
-		};
-		beforeEach(() =>
-		{
-			frames = [];
-			vi.stubGlobal("requestAnimationFrame", (callback: () => void) => frames.push(callback));
-		});
-
-		it("puts the caret on the pane's title at offset 0 and reveals the pane on the next frame", () =>
-		{
-			const root = pane("p", zoomed);
-			const reveal = vi.fn<(options: ScrollIntoViewOptions) => void>();
-			root.scrollIntoView = reveal;
-			const resume = vi.fn<(nodeId: string, offset: number) => void>();
-			requestPaneFocus(
-				{
-					paneId: "p",
-					zoomedId: "T",
-					reveal: true,
-				},
-				{
-					resumeEditing: resume,
-				},
-			);
-			expect(resume).not.toHaveBeenCalled();
-			runFrame();
 			expect(
 				{
-					resume: resume.mock.calls,
-					reveal: reveal.mock.calls,
+					zoomed: paneFocusNodeId(rootRow(zoomed), "T"),
+					untitledZoom: paneFocusNodeId(rootRow(home.replace("name--root", "name--main")), "U"),
+					home: paneFocusNodeId(rootRow(home), null),
+					references: paneFocusNodeId(rootRow(references), null),
+					empty: paneFocusNodeId(
+						rootRow('<div class="name name--root"><div class="content"></div></div>'),
+						null,
+					),
 				},
 			).toStrictEqual(
 				{
-					resume: [["T", 0]],
-					reveal: [
-						[
+					zoomed: "T",
+					untitledZoom: "U",
+					home: "R1",
+					references: "B1",
+					empty: null,
+				},
+			);
+		});
+	});
+
+	describe("usePaneFocusRequest", () =>
+	{
+		let root: Root | undefined;
+		let container: HTMLDivElement;
+		let reveals: ScrollIntoViewOptions[];
+
+		interface Shown
+		{
+			shownId: string | null;
+			titleId: string | null | undefined;
+			html: string;
+		}
+
+		function ZoomRoot({shownId, titleId, html}: Shown)
+		{
+			const ref = useRef<HTMLDivElement>(null);
+			usePaneFocusRequest(ref, shownId, titleId);
+			return createElement(
+				"div",
+				{
+					ref,
+					dangerouslySetInnerHTML:
+					{
+						__html: html,
+					},
+				},
+			);
+		}
+
+		function show(shown: Shown): void
+		{
+			act(() =>
+			{
+				root?.render(
+					createElement(
+						PaneContext.Provider,
+						{
+							value:
+							{
+								id: "p",
+								zoom: () =>
+								{
+								},
+							},
+						},
+						createElement(ZoomRoot, shown),
+					),
+				);
+			});
+		}
+
+		function request(paneId: string, zoomedId: string | null, reveal: boolean): void
+		{
+			act(() =>
+			{
+				useOutlineStore.getState().requestPaneFocus(paneId, zoomedId, reveal);
+			});
+		}
+
+		function caret()
+		{
+			const state = useOutlineStore.getState();
+			return {
+				editingId: state.editingId,
+				offset: state.editingCaretOffset,
+				pending: state.paneFocusRequest,
+				reveals: [...reveals],
+			};
+		}
+
+		beforeEach(() =>
+		{
+			globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+			useOutlineStore.setState(
+				{
+					paneFocusRequest: null,
+					editingId: null,
+					editingCaretOffset: null,
+				},
+			);
+			reveals = [];
+			container = document.createElement("div");
+			container.dataset.paneId = "p";
+			container.scrollIntoView = (options?: boolean | ScrollIntoViewOptions) =>
+			{
+				if (typeof options === "object")
+				{
+					reveals.push(options);
+				}
+			};
+			document.body.append(container);
+			root = createRoot(container);
+		});
+
+		afterEach(() =>
+		{
+			act(() =>
+			{
+				root?.unmount();
+			});
+			root = undefined;
+			container.remove();
+		});
+
+		it("waits for the requested zoom and its title, then edits the title at offset 0 and reveals the pane in that commit", () =>
+		{
+			request("p", "T", true);
+			show(
+				{
+					shownId: "old",
+					titleId: "old",
+					html: zoomed.replaceAll("T", "old"),
+				},
+			);
+			const oldZoom = caret();
+			show(
+				{
+					shownId: "T",
+					titleId: undefined,
+					html: "",
+				},
+			);
+			const titleLoading = caret();
+			show(
+				{
+					shownId: "T",
+					titleId: "T",
+					html: zoomed,
+				},
+			);
+			const pending =
+			{
+				paneId: "p",
+				zoomedId: "T",
+				reveal: true,
+			};
+			expect(
+				{
+					oldZoom,
+					titleLoading,
+					landed: caret(),
+				},
+			).toStrictEqual(
+				{
+					oldZoom:
+					{
+						editingId: null,
+						offset: null,
+						pending,
+						reveals: [],
+					},
+					titleLoading:
+					{
+						editingId: null,
+						offset: null,
+						pending,
+						reveals: [],
+					},
+					landed:
+					{
+						editingId: "T",
+						offset: 0,
+						pending: null,
+						reveals: [
 							{
 								block: "nearest",
 								inline: "nearest",
 							},
 						],
-					],
+					},
 				},
 			);
 		});
 
-		it("does not reveal the pane after a close", () =>
+		it("lands on the first row at Home of an already shown pane, without revealing it after a close", () =>
 		{
-			const root = pane("p", zoomed);
-			const reveal = vi.fn<(options: ScrollIntoViewOptions) => void>();
-			root.scrollIntoView = reveal;
-			requestPaneFocus(
+			show(
 				{
-					paneId: "p",
-					zoomedId: "T",
-					reveal: false,
-				},
-				{
-					resumeEditing: vi.fn<(nodeId: string, offset: number) => void>(),
+					shownId: null,
+					titleId: null,
+					html: home,
 				},
 			);
-			runFrame();
-			expect(reveal).not.toHaveBeenCalled();
+			request("p", null, false);
+			expect(caret()).toStrictEqual(
+				{
+					editingId: "R1",
+					offset: 0,
+					pending: null,
+					reveals: [],
+				},
+			);
 		});
 
-		it("waits for the pane to render the requested zoom", () =>
+		it("lets a newer request replace a pending one, and leaves another pane's request alone", () =>
 		{
-			const root = pane("p", home);
-			const resume = vi.fn<(nodeId: string, offset: number) => void>();
-			requestPaneFocus(
+			request("p", "A", true);
+			request("p", "T", true);
+			show(
 				{
-					paneId: "p",
-					zoomedId: "T",
-					reveal: true,
-				},
-				{
-					resumeEditing: resume,
+					shownId: "A",
+					titleId: "A",
+					html: zoomed.replaceAll("T", "A"),
 				},
 			);
-			runFrame();
-			expect(resume).not.toHaveBeenCalled();
-			root.innerHTML = zoomed;
-			runFrame();
-			expect(resume.mock.calls).toStrictEqual([["T", 0]]);
-		});
-
-		it("gives up after 60 frames when the pane never appears", () =>
-		{
-			const resume = vi.fn<(nodeId: string, offset: number) => void>();
-			requestPaneFocus(
-				{
-					paneId: "missing",
-					zoomedId: null,
-					reveal: true,
-				},
-				{
-					resumeEditing: resume,
-				},
-			);
-			for (let frame = 0; frame < 80; frame++)
-			{
-				runFrame();
-			}
+			const replaced = caret();
+			request("q", "A", true);
+			const otherPane = caret();
 			expect(
 				{
-					resume: resume.mock.calls,
-					pending: frames.length,
+					replaced,
+					otherPane,
 				},
 			).toStrictEqual(
 				{
-					resume: [],
-					pending: 0,
+					replaced:
+					{
+						editingId: null,
+						offset: null,
+						pending:
+						{
+							paneId: "p",
+							zoomedId: "T",
+							reveal: true,
+						},
+						reveals: [],
+					},
+					otherPane:
+					{
+						editingId: null,
+						offset: null,
+						pending:
+						{
+							paneId: "q",
+							zoomedId: "A",
+							reveal: true,
+						},
+						reveals: [],
+					},
 				},
 			);
-		});
-
-		it("lets a newer request cancel a pending one", () =>
-		{
-			pane("a", home);
-			pane("b", zoomed);
-			const resume = vi.fn<(nodeId: string, offset: number) => void>();
-			requestPaneFocus(
-				{
-					paneId: "a",
-					zoomedId: null,
-					reveal: true,
-				},
-				{
-					resumeEditing: resume,
-				},
-			);
-			requestPaneFocus(
-				{
-					paneId: "b",
-					zoomedId: "T",
-					reveal: true,
-				},
-				{
-					resumeEditing: resume,
-				},
-			);
-			runFrame();
-			expect(resume.mock.calls).toStrictEqual([["T", 0]]);
 		});
 	});
 });

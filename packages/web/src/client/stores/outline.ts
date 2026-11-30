@@ -557,15 +557,11 @@ interface OutlineState
 	/** Upstream's `ch2.state.resize`: the divider drag under way, if any (widths are not resolved or persisted). */
 	paneResize: DividerResize | null;
 	/**
-	 * Upstream's `focus.request`: the latest request to put the caret on a pane's title after it opened, closed, moved or
-	 * navigated. `seq` makes a repeat of the same request a new one; `usePaneFocusRequests` acts on it.
+	 * Upstream's `focus.request`: the pending request to put the caret on a pane's title after it opened, closed, moved
+	 * or navigated. The pane's zoom root row consumes it in a layout effect once it renders the requested zoom
+	 * (`usePaneFocusRequest`); a newer request replaces a pending one.
 	 */
-	paneFocusRequest:
-		| (PaneFocusRequest &
-		  {
-				seq: number;
-		  })
-		| null;
+	paneFocusRequest: PaneFocusRequest | null;
 	exportDialogOpen: boolean;
 	exportContext: ExportContext | null;
 	/** The node whose "Mirrors for" dialog is open (an original or any of its mirrors), or null. */
@@ -791,6 +787,10 @@ interface OutlineActions
 	resizePaneDivider: (index: number, delta: number) => void;
 	/** Make `paneId` the active pane; a no-op for a pane that is not open. */
 	setActivePane: (paneId: string) => void;
+	/** Ask for the caret on pane `paneId`'s title once it shows `zoomedId` (null: whatever it shows), replacing a pending request. */
+	requestPaneFocus: (paneId: string, zoomedId: string | null, reveal: boolean) => void;
+	/** Clear `request` if it is still the pending one, and say whether it was: only its first consumer places the caret. */
+	takePaneFocusRequest: (request: PaneFocusRequest) => boolean;
 	openExportDialog: (context: ExportContext) => void;
 	closeExportDialog: () => void;
 	openMirrorsDialog: (nodeId: string) => void;
@@ -1283,7 +1283,7 @@ function updatePane(paneId: string, update: (pane: ItemTreePane) => ItemTreePane
 				...(requestFocus
 					?
 						{
-							paneFocusRequest: focusRequest(state, paneId, next.zoomedId, true),
+							paneFocusRequest: focusRequest(paneId, next.zoomedId, true),
 						}
 					: {}),
 			},
@@ -1305,37 +1305,28 @@ function locationOf(id: string | null): Loc
 	};
 }
 
-/** The next focus request: `seq` always advances so a repeated request still fires. */
-function focusRequest(
-	state: Pick<OutlineState, "paneFocusRequest">,
-	paneId: string,
-	zoomedId: string | null,
-	reveal: boolean,
-): PaneFocusRequest &
-{
-	seq: number;
-}
+/** A new focus request: a fresh object, so a repeat of the same request still replaces the pending one. */
+function focusRequest(paneId: string, zoomedId: string | null, reveal: boolean): PaneFocusRequest
 {
 	return {
 		paneId,
 		zoomedId,
 		reveal,
-		seq: (state.paneFocusRequest?.seq ?? 0) + 1,
 	};
 }
 
 /**
  * After a close: ask for the caret on the active pane's title, without scrolling it into view. `mainZoomedId` is the zoom
- * the main outline is about to show when the main pane just changed.
+ * the main outline is about to show when the main pane just changed; it defaults to the main outline's current zoom.
  */
-function requestActivePaneFocus(mainZoomedId: string | null): void
+function requestActivePaneFocus(mainZoomedId = useOutlineStore.getState().zoomedNodeId): void
 {
 	const state = useOutlineStore.getState();
 	const pane = findPane(state.panes, state.activePaneId);
 	const zoomedId = pane === undefined ? mainZoomedId : pane.zoomedId;
 	useOutlineStore.setState(
 		{
-			paneFocusRequest: focusRequest(state, state.activePaneId, zoomedId, false),
+			paneFocusRequest: focusRequest(state.activePaneId, zoomedId, false),
 		},
 	);
 }
@@ -2428,7 +2419,7 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 				mainPaneUrlId: mainId,
 				paneFocusHistory: [...paneFocusHistory.filter((paneId) => paneId !== id), id],
 				activePaneId: id,
-				paneFocusRequest: focusRequest(get(), id, zoomedId, true),
+				paneFocusRequest: focusRequest(id, zoomedId, true),
 				editingId: null,
 				editingClickPosition: null,
 				editingCaretOffset: null,
@@ -2515,7 +2506,7 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 		if (findPane(panes, paneId) !== undefined)
 		{
 			setWorkspace(panes.filter((pane) => pane.id !== paneId));
-			requestActivePaneFocus(null);
+			requestActivePaneFocus();
 		}
 	},
 
@@ -2617,9 +2608,10 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 				{
 					panes: rest,
 					paneFocusRequest: focusRequest(
-						state,
 						activePaneId,
-						findPane(rest, activePaneId)?.zoomedId ?? null,
+						activePaneId === MAIN_PANE_ID
+							? state.zoomedNodeId
+							: (findPane(rest, activePaneId)?.zoomedId ?? null),
 						true,
 					),
 				},
@@ -2643,9 +2635,10 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 				},
 				activePaneId: rename(activePaneId),
 				paneFocusRequest: focusRequest(
-					state,
 					rename(activePaneId),
-					activePaneId === first.id ? first.zoomedId : (findPane(rest, activePaneId)?.zoomedId ?? null),
+					activePaneId === first.id
+						? first.zoomedId
+						: (findPane(rest, rename(activePaneId))?.zoomedId ?? null),
 					true,
 				),
 				paneFocusHistory: paneFocusHistory.map(rename),
@@ -2828,6 +2821,29 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 				},
 			);
 		}
+	},
+
+	requestPaneFocus: (paneId, zoomedId, reveal) =>
+	{
+		set(
+			{
+				paneFocusRequest: focusRequest(paneId, zoomedId, reveal),
+			},
+		);
+	},
+
+	takePaneFocusRequest: (request) =>
+	{
+		if (get().paneFocusRequest !== request)
+		{
+			return false;
+		}
+		set(
+			{
+				paneFocusRequest: null,
+			},
+		);
+		return true;
 	},
 
 	openExportDialog: (context) =>

@@ -48,7 +48,6 @@ import {useCommandRegistry} from "./hooks/use-command-registry.js";
 import {StableNavigateProvider} from "./hooks/use-stable-navigate.js";
 import {useCopyCut} from "./hooks/use-copy-cut.js";
 import {activeCommandRegistry, useGlobalKeymap} from "./hooks/use-global-keymap.js";
-import {usePaneFocusRequests} from "./hooks/use-pane-focus-requests.js";
 import {usePaneUrlSync} from "./hooks/use-pane-url-sync.js";
 import {DocumentTitle, NonameTitle} from "./hooks/use-document-title.js";
 import {useZenModeListeners} from "./hooks/use-zen-mode.js";
@@ -383,7 +382,6 @@ function HashLocationRoute()
 	useHashLocationZoom();
 	useEmptyDayCleanup();
 	usePaneUrlSync(fetchResolvedId);
-	usePaneFocusRequests();
 	useContentLinkClicks(fetchResolvedId);
 	usePaneClickRouting(fetchResolvedId);
 	return <OutlineView />;
