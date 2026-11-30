@@ -201,6 +201,25 @@ function openTag(html: string, classPrefix: string): string
 const SHADOW = "absolute top-0 left-0 bottom-0 right-0 transition-[opacity]";
 const SCROLLER = "absolute top-0 left-0 right-0 bottom-0 mr-1";
 const PIN = "absolute top-m right-m";
+// Upstream's small DomKit Input class, verbatim from the rename dump; joined so no trailing space sits in the source.
+const UPSTREAM_SMALL_INPUT_CLASS = [
+	"block w-full box-border appearance-none p-m rounded-s",
+	"            ",
+	"            py-xs px-s",
+	"            outline-none border border-solid border-primary bg-primary focus:border-tint",
+	"            ",
+	"            ",
+	"            text-s leading-s text-primary placeholder:text-tertiary selection:bg-selected",
+	"            [&:-webkit-autofill]:shadow-[0_0_0_1000px_#e4f5ff_inset]",
+	"            [&:-webkit-autofill]:[-webkit-text-fill-color:inherit]",
+	"            [&:-webkit-autofill]:border-tint",
+	"            [&:-webkit-autofill:hover]:shadow-[0_0_0_1000px_#e4f5ff_inset]",
+	"            [&:-webkit-autofill:focus]:shadow-[0_0_0_1000px_#e4f5ff_inset]",
+	"            [&:autofill]:shadow-[0_0_0_1000px_#e4f5ff_inset]",
+	"            [&:autofill:hover]:shadow-[0_0_0_1000px_#e4f5ff_inset]",
+	"            [&:autofill:focus]:shadow-[0_0_0_1000px_#e4f5ff_inset]",
+	"            ",
+].join("\n");
 
 describe("LeftBar shell", () =>
 {
@@ -962,9 +981,13 @@ describe("Starred section", () =>
 				},
 			),
 		);
-		expect([...html.matchAll(/class="([^"]*iconButton[^"]*)"/gu)].map((match) => match[1])).toStrictEqual([
-			STAR_CLASS,
-			PLUS_CLASS,
+		expect(
+			[...html.matchAll(/<div role="button" tabindex="0" ([^>]*?) ?class="([^"]*iconButton[^"]*)"/gu)].map(
+				(match) => [match[1], match[2]],
+			),
+		).toStrictEqual([
+			['icon="star" pack="fas"', STAR_CLASS],
+			['pack="fal" icon="plus"', PLUS_CLASS],
 		]);
 	});
 
@@ -984,9 +1007,13 @@ describe("Starred section", () =>
 				},
 			),
 		);
-		expect([...html.matchAll(/class="([^"]*iconButton[^"]*)"/gu)].map((match) => match[1])).toStrictEqual([
-			"hover:!bg-quaternary iconButton sm shape-square",
-			STAR_CLASS,
+		expect(
+			[...html.matchAll(/<div role="button" tabindex="0" ([^>]*?) ?class="([^"]*iconButton[^"]*)"/gu)].map(
+				(match) => [match[1], match[2]],
+			),
+		).toStrictEqual([
+			['icon="pencil" pack="fal"', "hover:!bg-quaternary iconButton sm shape-square"],
+			['icon="star" pack="fas"', STAR_CLASS],
 		]);
 	});
 
@@ -1115,13 +1142,14 @@ describe("Starred search rename", () =>
 			{
 				wrapper: html.startsWith('<div class="flex flex-col w-full"><input'),
 				text: html.includes('type="text"') && html.includes('value="Old"'),
-				small: html.includes("p-m rounded-s py-xs px-s"),
+				inputClass: /<input class="([^"]*)"/u.exec(html)?.[1]?.replaceAll("&amp;", "&"),
 			},
 		).toStrictEqual(
 			{
 				wrapper: true,
 				text: true,
-				small: true,
+				// Upstream's DomKit Input class from dumps/left-sidebar-2026-11-29-upstream-rename.json inputCls.
+				inputClass: UPSTREAM_SMALL_INPUT_CLASS,
 			},
 		);
 	});

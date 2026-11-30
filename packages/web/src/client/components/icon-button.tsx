@@ -15,6 +15,8 @@ interface IconButtonProps extends Omit<HTMLAttributes<HTMLDivElement>, "onClick"
 	shortcut?: string;
 	/** Upstream's `icon` attribute naming the glyph, set on the Back and Forward buttons. */
 	icon?: string;
+	/** Upstream's `pack` attribute naming the glyph's Font Awesome pack, spread beside `icon`. */
+	pack?: string;
 	onClick?: MouseEventHandler<HTMLDivElement>;
 	children?: ReactNode;
 	[dataAttribute: `data-${string}`]: string | undefined;

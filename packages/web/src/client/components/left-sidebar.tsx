@@ -79,6 +79,8 @@ export function StarredRowControls({star}: {star: Star})
 			{star.query === null ? null : (
 				<IconButton
 					className="hover:!bg-quaternary"
+					icon="pencil"
+					pack="fal"
 					onClick={(event) =>
 					{
 						swallow(event);
@@ -92,6 +94,8 @@ export function StarredRowControls({star}: {star: Star})
 			)}
 			<IconButton
 				className="!text-spark hover:!bg-quaternary"
+				icon="star"
+				pack="fas"
 				onClick={(event) =>
 				{
 					swallow(event);
@@ -110,6 +114,8 @@ export function StarredRowControls({star}: {star: Star})
 			{star.query === null ? (
 				<IconButton
 					className=" hover:!bg-quaternary add-node"
+					pack="fal"
+					icon="plus"
 					onClick={(event) =>
 					{
 						swallow(event);
