@@ -32,7 +32,8 @@ ensure-sqlite-native:
         node -e 'const Database = require(process.argv[1]); new Database(":memory:").close();' "$package_dir"
     done
 
-# Run dev server, node host (shared code live from source; see `web`); OUTLINEDB_MODE defaults to mirror, which needs WORKFLOWY_API_KEY
+# Run the legacy Node host over outlinedb.sqlite (shared code live from source; see `web`); OUTLINEDB_MODE defaults to mirror, which needs WORKFLOWY_API_KEY
+[group('legacy')]
 dev-node *args: build-shared
     OUTLINEDB_MODE="${OUTLINEDB_MODE:-mirror}" OUTLINEDB_DB_PATH={{ justfile_directory() }}/outlinedb.sqlite vp run --filter @outlinedb/web dev {{ args }}
 
@@ -67,7 +68,7 @@ coverage *args: build-shared
 cf-test: build-shared
     vp test run --project cloudflare
 
-# Run the SPA and the Worker together in local workerd (Cloudflare Vite plugin; R2 and Durable Objects simulated, no Cloudflare account needed) with a fixed dev identity; state persists in packages/cloudflare/.wrangler/state. `dev-node` keeps the two-process Node host over outlinedb.sqlite
+# Run the SPA and the Worker together in local workerd (Cloudflare Vite plugin; R2 and Durable Objects simulated, no Cloudflare account needed) with a fixed dev identity; state persists in packages/cloudflare/.wrangler/state. `dev-node` is the legacy two-process Node host over outlinedb.sqlite
 [group('web')]
 dev *args: build-shared cf-d1-migrate-local
     cd packages/web && DEV_IDENTITY="${DEV_IDENTITY:-dev}" vp dev -c vite.worker.config.ts {{ args }}
@@ -219,8 +220,8 @@ verify quick="": build-shared
 [group('workflow')]
 precommit quick="": (verify quick)
 
-# Backup database before operations that modify it
-[group('database')]
+# Copy outlinedb.sqlite to outlinedb.sqlite.bak before operations that modify it
+[group('legacy')]
 backup-db:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -231,8 +232,8 @@ backup-db:
         echo "No database to backup (outlinedb.sqlite not found)"
     fi
 
-# Run daily workflow: build the CLI, import backup files, then update from API, generate embeddings, then reclaim dead pages
-[group('workflow')]
+# Run the legacy local import into outlinedb.sqlite: build the CLI, import backup files, then update from API, generate embeddings, then reclaim dead pages
+[group('legacy')]
 daily: build backup-db
     ./bin/run.js cache import-backups --no-embeddings
     ./bin/run.js cache import-api
@@ -240,39 +241,39 @@ daily: build backup-db
     # Reclaim dead pages so the db file does not regrow unbounded (full VACUUM; logs before/after sizes)
     ./bin/run.js cache vacuum
 
-# Rebuild the database from scratch into a new file (download + replay every backup, API catch-up, account state, local state, embeddings, vacuum), then swap it in and keep a backup; run as `op run -- just build-fresh-database`; refuses while `just web` runs; `just build-fresh-database --swap-only` swaps in a finished rebuild whose swap was refused
-[group('workflow')]
+# Rebuild outlinedb.sqlite from scratch into a new file (download + replay every backup, API catch-up, account state, local state, embeddings, vacuum), then swap it in and keep a backup; run as `op run -- just build-fresh-database`; refuses while `just web` runs; `just build-fresh-database --swap-only` swaps in a finished rebuild whose swap was refused
+[group('legacy')]
 build-fresh-database *args: build manifest
     ./scripts/build-fresh-database.sh {{ args }}
 
-# Demo CLI commands - comprehensive exploration of all CLI functionality
-[group('demo')]
+# Walk through the legacy CLI's commands
+[group('legacy')]
 demo:
     @./scripts/demo.sh
 
 # `open -a "DB Browser for SQLite" outlinedb.sqlite`
-[group('database')]
+[group('legacy')]
 db-browser:
     open -a "DB Browser for SQLite" outlinedb.sqlite
 
 # `sqlite3 outlinedb.sqlite`
-[group('database')]
+[group('legacy')]
 db-cli:
     sqlite3 outlinedb.sqlite
 
 # `datasette outlinedb.sqlite`
-[group('database')]
+[group('legacy')]
 db-web:
     datasette outlinedb.sqlite
 
 # The API server's `tsx watch` runs with `--conditions=source`, so @outlinedb/shared resolves to packages/shared/src (its exports' `source` condition), not dist: shared edits restart the server live and it never runs stale built code.
-# Start web app with API server and Vite dev server (shared code live from source)
-[group('web')]
+# Start the legacy Node host over outlinedb.sqlite: API server and Vite dev server (shared code live from source)
+[group('legacy')]
 web: build-shared
     OUTLINEDB_DB_PATH={{ justfile_directory() }}/outlinedb.sqlite vp run --filter @outlinedb/web dev
 
 # Download all available Dropbox backups that aren't already downloaded
-[group('backup')]
+[group('legacy')]
 download-backups:
     #!/usr/bin/env bash
     set -euo pipefail

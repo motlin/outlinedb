@@ -10,7 +10,7 @@ The consequences shape the whole codebase.
 
 - No source is complete, so no importer may treat its own absence-of-data as deletion of data it cannot see. This is the lesson behind most of the importer guards described below.
 - Each field has a "best source". The importers are field-routed: each one writes only the tables it can speak for.
-- Reads are served from SQLite, and SQLite is the source of truth. A write lands in our DB first. In mirror mode (`WORKFLOWY_API_KEY` set) the same unit of work enqueues outbox rows, and `outbox drain` later sends them to workflowy.com (`outbox status` shows what is pending). Standalone mode (no key) writes only to our DB. Never mutate SQLite outside the CLI or the app: a direct write skips its outbox rows, so workflowy.com never sees it.
+- Reads are served from SQLite, and SQLite is the source of truth. A write lands in our DB first. In mirror mode (`WORKFLOWY_API_KEY` set) the same unit of work enqueues outbox rows, and `outbox drain` later sends them to workflowy.com (`outbox status` shows what is pending). Standalone mode (no key) writes only to our DB. Never mutate SQLite outside the app, its MCP tools or the legacy CLI: a direct write skips its outbox rows, so workflowy.com never sees it. The hosted app and its MCP tools are the primary path; the CLI and the local `outlinedb.sqlite` remain for the owner's import pipeline (README, "Local CLI (legacy import pipeline)").
 - The standalone and Cloudflare work ("break-away") needs the union of all sources captured locally, because after break-away nothing can re-fetch what the cache lacks. See `.llm/plans/2026-10-25-standalone-dual-write.md`.
 
 ## The four sources

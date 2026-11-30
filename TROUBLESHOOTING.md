@@ -1,5 +1,7 @@
 # Troubleshooting Guide
 
+These recipes apply only to the legacy local pipeline: the `outlinedb` CLI and the Node host over `outlinedb.sqlite` (see [Local CLI (legacy import pipeline)](README.md#local-cli-legacy-import-pipeline)). The hosted app keeps each account's outline in its own Durable Object, which none of these commands reach.
+
 ## Database Queries Return 0 Nodes
 
 ### Problem

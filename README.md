@@ -2,19 +2,28 @@
 
 # OutlineDB
 
-OutlineDB is an outliner at [app.outlinedb.com](https://app.outlinedb.com), compatible with workflowy.com. `outlinedb` is its CLI: it reads and writes the local cache and syncs it with workflowy.com through the upstream API.
+OutlineDB is an outliner at [app.outlinedb.com](https://app.outlinedb.com), compatible with workflowy.com. Read and write the outline in the hosted app, or through its MCP tools at `/mcp` (see [packages/mcp/README.md](packages/mcp/README.md)). The `outlinedb` CLI and its local `outlinedb.sqlite` cache are legacy: see [Local CLI (legacy import pipeline)](#local-cli-legacy-import-pipeline).
 
 Why this project merges several upstream data sources: see [docs/workflowy-data-sources.md](docs/workflowy-data-sources.md).
 
 <!-- toc -->
 
 - [OutlineDB](#outlinedb)
+- [Local CLI (legacy import pipeline)](#local-cli-legacy-import-pipeline)
 - [Usage](#usage)
 - [Web server environment](#web-server-environment)
 - [Development](#development)
 - [Commands](#commands)
 
 <!-- tocstop -->
+
+# Local CLI (legacy import pipeline)
+
+The hosted app and its MCP tools are the primary path. Each account's outline lives in its own Durable Object, and the app's Settings > Workflowy connection imports from workflowy.com and keeps syncing.
+
+The `outlinedb` CLI, the Node host (`just web`, `just dev-node`) and the stdio MCP server remain only for the owner's local cache, `outlinedb.sqlite`, and the pipeline that fills it: importing Dropbox backups and the upstream API (`just daily`, `op run -- just build-fresh-database`), embeddings, the outbox drain, and protocol probes. Their recipes sit in the `legacy` group of `just --list`. The plugins and project skills never call the CLI or open the SQLite file, and the structural evals fail if `plugins/workflowy` or `.claude/skills` names `bin/run.js` or `outlinedb.sqlite`, or if a recipe that does is outside the `legacy` group.
+
+Usage, Commands, [Web server environment](#web-server-environment) and [TROUBLESHOOTING.md](TROUBLESHOOTING.md) describe this local pipeline.
 
 # Usage
 
@@ -36,7 +45,7 @@ USAGE
 
 # Web server environment
 
-The web server's Node host (`just web`, `just dev-node`) and the stdio MCP server read every setting once, in `readNodeConfig` (`packages/web/src/server/config.ts`), one env var each:
+The legacy Node host (`just web`, `just dev-node`) and the stdio MCP server, both over `outlinedb.sqlite`, read every setting once, in `readNodeConfig` (`packages/web/src/server/config.ts`), one env var each:
 
 | Variable                      | Default                     | Meaning                                                                                                                                                                   |
 | ----------------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -57,24 +66,30 @@ The server fails at startup when `OUTLINEDB_MODE` is unset or unknown, or is `mi
 
 Run `just` to list every recipe. The ones you reach for:
 
-| Recipe                                                           | What it does                                                                                                                                      |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `just install`                                                   | `pnpm install`, then `just ensure-sqlite-native` rebuilds better-sqlite3 when it does not match the active Node.                                  |
-| `just verify` (`--quick` skips tests)                            | Every pre-commit check in parallel branches; `just precommit` is its alias, which git-test calls.                                                 |
-| `just check`, `just lint`, `just format`, `just typecheck`       | Lint plus type-check, lint alone, oxfmt-next-line formatting, type-check alone.                                                                   |
-| `just test`, `just coverage`                                     | Vitest over every project, and Vitest with V8 coverage into `coverage/lcov.info`.                                                                 |
-| `just pre-commit`                                                | `pre-commit run --all-files`, the same hooks CI's pre-commit job runs.                                                                            |
-| `just fallow`, `just fallow-check`                               | Apply safe Fallow dead-code fixes then fail on the rest; `fallow-check` only fails (CI).                                                          |
-| `just build`, `just build-shared`, `just clean`, `just manifest` | Build every package, build `@outlinedb/shared` alone, delete dist dirs and tsbuildinfo, write the oclif manifest.                                 |
-| `just readme`, `just readme-check`                               | Regenerate this README's oclif sections from the built CLI, or fail when they are stale.                                                          |
-| `just dev`, `just web`, `just dev-node`                          | The SPA plus Worker in local workerd (after `just cf-d1-migrate-local` applies the AUTH_DB migrations), or the Node host over `outlinedb.sqlite`. |
-| `just cf-build`, `just cf-test`, `just cf-smoke`                 | Build the Worker, run the Worker tests, run the browser smoke test against a fresh `just dev`.                                                    |
-| `just cf-deploy`, `just cf-seed-account <url>`                   | Deploy by hand (CI deploys every push to main; needs `CONFIRM_DEPLOY=1`), then seed account state into the deployed Worker.                       |
-| `just daily`, `just backup-db`, `just download-backups`          | The daily import (backups, API, embeddings, vacuum), copy `outlinedb.sqlite` to `.bak`, sync Dropbox backups into `backups/`.                     |
-| `op run -- just build-fresh-database`                            | Rebuild the database from every backup into a new file, then swap it in.                                                                          |
-| `just db-browser`, `just db-cli`, `just db-web`                  | Open `outlinedb.sqlite` in DB Browser for SQLite, `sqlite3`, or Datasette.                                                                        |
-| `just demo`                                                      | Walk through the CLI commands.                                                                                                                    |
-| `just eval-structural`, `just eval-deterministic`                | Structural and deterministic plugin evals (no LLM calls).                                                                                         |
+| Recipe                                                           | What it does                                                                                                      |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `just install`                                                   | `pnpm install`, then `just ensure-sqlite-native` rebuilds better-sqlite3 when it does not match the active Node.  |
+| `just verify` (`--quick` skips tests)                            | Every pre-commit check in parallel branches; `just precommit` is its alias, which git-test calls.                 |
+| `just check`, `just lint`, `just format`, `just typecheck`       | Lint plus type-check, lint alone, oxfmt-next-line formatting, type-check alone.                                   |
+| `just test`, `just coverage`                                     | Vitest over every project, and Vitest with V8 coverage into `coverage/lcov.info`.                                 |
+| `just pre-commit`                                                | `pre-commit run --all-files`, the same hooks CI's pre-commit job runs.                                            |
+| `just fallow`, `just fallow-check`                               | Apply safe Fallow dead-code fixes then fail on the rest; `fallow-check` only fails (CI).                          |
+| `just build`, `just build-shared`, `just clean`, `just manifest` | Build every package, build `@outlinedb/shared` alone, delete dist dirs and tsbuildinfo, write the oclif manifest. |
+| `just readme`, `just readme-check`                               | Regenerate this README's oclif sections from the built CLI, or fail when they are stale.                          |
+| `just dev`                                                       | The SPA plus Worker in local workerd, after `just cf-d1-migrate-local` applies the AUTH_DB migrations.            |
+| `just cf-build`, `just cf-test`, `just cf-smoke`                 | Build the Worker, run the Worker tests, run the browser smoke test against a fresh `just dev`.                    |
+| `just cf-deploy`                                                 | Deploy by hand (CI deploys every push to main; needs `CONFIRM_DEPLOY=1`).                                         |
+| `just eval-structural`, `just eval-deterministic`                | Structural and deterministic plugin evals (no LLM calls).                                                         |
+
+The `legacy` group runs the [local CLI pipeline](#local-cli-legacy-import-pipeline) over `outlinedb.sqlite`:
+
+| Recipe                                                  | What it does                                                                                                                  |
+| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `just web`, `just dev-node`                             | The Node host over `outlinedb.sqlite`.                                                                                        |
+| `just daily`, `just backup-db`, `just download-backups` | The daily import (backups, API, embeddings, vacuum), copy `outlinedb.sqlite` to `.bak`, sync Dropbox backups into `backups/`. |
+| `op run -- just build-fresh-database`                   | Rebuild the database from every backup into a new file, then swap it in.                                                      |
+| `just db-browser`, `just db-cli`, `just db-web`         | Open `outlinedb.sqlite` in DB Browser for SQLite, `sqlite3`, or Datasette.                                                    |
+| `just demo`                                             | Walk through the CLI commands.                                                                                                |
 
 The `package.json` scripts back these recipes: `vp run typecheck`, `vp run fallow`, `vp run fallow:ci`, and the `vp run eval:structural` and `eval:deterministic` scripts. Run `vp run gen:migrations` after changing a Drizzle migration to regenerate the Durable Object migrations bundle.
 

@@ -54,17 +54,18 @@ describe("Structural Eval: No Personal Vocabulary", () =>
 		expect(scanTracked(EXERCISE_PROGRAMS)).toStrictEqual([]);
 	});
 
-	it("plugins/workflowy points at the hosted app and its MCP tools, never the retired Node host, CLI or local SQLite file", () =>
+	it("plugins/workflowy and .claude/skills point at the hosted app and its MCP tools, never the retired Node host, CLI or local SQLite file", () =>
 	{
 		const retiredHost = /localhost:5176|127\.0\.0\.1:5176|dev-node|just web\b|bin\/run\.js|outlinedb\.sqlite/u;
-		const violations = trackedFiles("plugins/workflowy").flatMap((relativePath) =>
-			readFileSync(join(PROJECT_ROOT, relativePath), "utf8")
-				.split("\n")
-				.flatMap((line, index) =>
-				{
-					const match = retiredHost.exec(line);
-					return match ? [`${relativePath}:${index + 1}: ${match[0]}`] : [];
-				}),
+		const violations = [...trackedFiles("plugins/workflowy"), ...trackedFiles(".claude/skills")].flatMap(
+			(relativePath) =>
+				readFileSync(join(PROJECT_ROOT, relativePath), "utf8")
+					.split("\n")
+					.flatMap((line, index) =>
+					{
+						const match = retiredHost.exec(line);
+						return match ? [`${relativePath}:${index + 1}: ${match[0]}`] : [];
+					}),
 		);
 		const uiDiff = readFileSync(join(PROJECT_ROOT, "plugins/workflowy/commands/ui-diff.md"), "utf8");
 
@@ -79,6 +80,59 @@ describe("Structural Eval: No Personal Vocabulary", () =>
 				violations: [],
 				uiDiffNamesHostedApp: true,
 				legacyGtdSkills: [],
+			},
+		);
+	});
+
+	it("every justfile recipe that runs the CLI or opens outlinedb.sqlite is in the legacy group, as README's Local CLI section says", () =>
+	{
+		const legacyHost = /bin\/run\.js|outlinedb\.sqlite/u;
+		const recipes:
+		{
+			name: string;
+			groups: string[];
+			text: string;
+		}[] = [];
+		let pendingGroups: string[] = [];
+		for (const line of readFileSync(join(PROJECT_ROOT, "justfile"), "utf8").split("\n"))
+		{
+			const group = /^\[group\('(?<name>[^']+)'\)\]$/u.exec(line)?.groups?.name;
+			const header = /^(?<name>[a-z][\w-]*)(?:\s[^:]*)?:(?!=)/u.exec(line)?.groups?.name;
+			const current = recipes.at(-1);
+			if (group !== undefined)
+			{
+				pendingGroups.push(group);
+			}
+			else if (header !== undefined)
+			{
+				recipes.push(
+					{
+						name: header,
+						groups: pendingGroups,
+						text: line,
+					},
+				);
+				pendingGroups = [];
+			}
+			else if (/^\s/u.test(line) && current !== undefined)
+			{
+				current.text += `\n${line}`;
+			}
+		}
+		const localRecipes = Object.fromEntries(
+			recipes.filter((recipe) => legacyHost.test(recipe.text)).map((recipe) => [recipe.name, recipe.groups]),
+		);
+
+		expect(localRecipes).toStrictEqual(
+			{
+				"dev-node": ["legacy"],
+				"backup-db": ["legacy"],
+				daily: ["legacy"],
+				"db-browser": ["legacy"],
+				"db-cli": ["legacy"],
+				"db-web": ["legacy"],
+				web: ["legacy"],
+				"download-backups": ["legacy"],
 			},
 		);
 	});
