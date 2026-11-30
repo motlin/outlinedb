@@ -16,6 +16,7 @@ interface AdminStatus
 	{
 		phase: string;
 		queued: number;
+		lastError?: string;
 	} | null;
 }
 
@@ -222,6 +223,35 @@ describe("related notes on the Worker", () =>
 			{
 				status: 200,
 				ids: ["basil", "kitchen"],
+			},
+		);
+	});
+
+	it("tries a failing embedder once per retry delay, not again for each request after a write under a node still queued", async () =>
+	{
+		await probe(h, "/__embedder-down?value=true");
+		await node(h, "sage", "Sage", "garden");
+		await related(h, "garden");
+		const stalled = await settledEmbeddings(h);
+		await node(h, "thyme", "Thyme", "garden");
+		await related(h, "garden");
+		await related(h, "kitchen");
+		const {admin, state} = await settledEmbeddings(h);
+		await probe(h, "/__embedder-down?value=false");
+		expect(
+			{
+				admin,
+				attempts: state.batches.length - stalled.state.batches.length,
+			},
+		).toStrictEqual(
+			{
+				admin:
+				{
+					phase: "ready",
+					queued: 3,
+					lastError: "Workers AI is down",
+				},
+				attempts: 0,
 			},
 		);
 	});

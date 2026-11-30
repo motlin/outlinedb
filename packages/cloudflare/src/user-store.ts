@@ -1090,10 +1090,9 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 				);
 			}
 			await this.noticeEmbeddings();
-			if (
-				this.embeddings !== undefined &&
-				(due.includes("embeddings") || this.alarms.take("embeddings", Date.now()))
-			)
+			// Take even when already due, so the run notice just scheduled is spent by this tick rather than run again.
+			const embeddingsDue = this.alarms.take("embeddings", Date.now()) || due.includes("embeddings");
+			if (this.embeddings !== undefined && embeddingsDue)
 			{
 				await this.embeddings.tick();
 			}

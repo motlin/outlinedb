@@ -175,7 +175,9 @@ export class EmbeddingJob
 
 	/**
 	 * Queue what needs embedding: every container when Enable AI has just requested it, otherwise the nodes changed
-	 * since the last scan. Schedules an alarm run when anything is queued.
+	 * since the last scan. Schedules an alarm run when anything is queued and the job has no run due: the change scan
+	 * reads a minute behind and re-sees recent changes, and a failed run has already scheduled its retry, so arming on
+	 * every scan would call a failing embedder on each request. Rows an interrupted run left queued still get a run.
 	 */
 	async notice(): Promise<void>
 	{
@@ -209,7 +211,7 @@ export class EmbeddingJob
 				watermark,
 			);
 		}
-		if (this.queued() > 0)
+		if (this.queued() > 0 && (await this.deps.alarm.getAlarm()) === null)
 		{
 			await this.deps.alarm.setAlarm(this.now());
 		}

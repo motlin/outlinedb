@@ -33,6 +33,8 @@ export class EmbeddingProbeStore extends UserStore
 {
 	private readonly memoryIndex = new MemoryEmbeddingIndex();
 	private readonly embedded: string[][] = [];
+	/** Whether the embedder throws, as Workers AI does while it is down; each attempt is still recorded. */
+	private embedderDown = false;
 	private readonly alarmRuns = new AlarmRuns(this.ctx.storage);
 
 	override async alarm(): Promise<void>
@@ -60,6 +62,10 @@ export class EmbeddingProbeStore extends UserStore
 				embed: (texts) =>
 				{
 					this.embedded.push(texts);
+					if (this.embedderDown)
+					{
+						throw new Error("Workers AI is down");
+					}
 					return texts.map((text) => letterVector(text));
 				},
 			},
@@ -115,6 +121,15 @@ export class EmbeddingProbeStore extends UserStore
 				systemTimeAt("2026-01-01 00:00:00.000"),
 				FAR_FUTURE_DATE,
 			);
+			return Response.json(
+				{
+					ok: true,
+				},
+			);
+		}
+		if (url.pathname === "/__embedder-down")
+		{
+			this.embedderDown = url.searchParams.get("value") === "true";
 			return Response.json(
 				{
 					ok: true,
