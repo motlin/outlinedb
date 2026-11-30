@@ -26,6 +26,7 @@ import {applyOps, whenUndoSettled} from "../src/client/undo-batch.js";
 import {previewUndoOps} from "../src/client/undo-cache.js";
 import {undoHistory} from "../src/client/undo-history.js";
 import {fakeAdapter, resetFakeWorkflowy} from "./helpers/fake-workflowy.js";
+import {queryClientIdle} from "./helpers/query-client-idle.js";
 import {httpAppFor} from "./http-app-for.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
 import {recordMirror} from "../../shared/test/helpers/record-relationships.js";
@@ -307,16 +308,8 @@ async function loadedClient(): Promise<QueryClient>
 	{
 		observer.subscribe(() => {});
 	}
-	await settled(queryClient);
+	await queryClientIdle(queryClient);
 	return queryClient;
-}
-
-async function settled(queryClient: QueryClient): Promise<void>
-{
-	await vi.waitFor(() =>
-	{
-		expect(queryClient.isMutating() + queryClient.isFetching()).toBe(0);
-	});
 }
 
 interface RoundTrip
@@ -337,7 +330,7 @@ async function compareWithServer(
 
 async function settledMismatches(queryClient: QueryClient): Promise<CacheMismatch[]>
 {
-	await settled(queryClient);
+	await queryClientIdle(queryClient);
 	const keys = verifiedKeys(queryClient);
 	return compareWithServer(keys, snapshotEntries(queryClient, keys));
 }
@@ -356,7 +349,7 @@ async function roundTrip(queryClient: QueryClient, run: () => void): Promise<Rou
 		}
 	};
 	run();
-	await settled(queryClient);
+	await queryClientIdle(queryClient);
 	onWrite = () =>
 	{
 	};
@@ -838,7 +831,7 @@ describe("a block move (multi-select Tab)", () =>
 				expandParent: true,
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(
 			{
 				writes,
@@ -891,7 +884,7 @@ describe("a block move (multi-select Tab)", () =>
 			],
 			moveMany.mutate,
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(
 			{
 				writes,
@@ -950,7 +943,7 @@ describe("a block move (multi-select Tab)", () =>
 				index: 0,
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		unsubscribe();
 		expect(
 			{

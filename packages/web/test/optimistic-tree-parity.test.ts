@@ -4,6 +4,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {NodeResponse} from "../src/node-types.js";
 import {nodeKeys} from "../src/client/node-cache.js";
+import {queryClientIdle} from "./helpers/query-client-idle.js";
 
 const outlineState =
 {
@@ -366,14 +367,6 @@ function recordList(queryClient: QueryClient, parentId: string | null): unknown[
 	return states;
 }
 
-async function settled(queryClient: QueryClient): Promise<void>
-{
-	await vi.waitFor(() =>
-	{
-		expect(queryClient.isMutating() + queryClient.isFetching()).toBe(0);
-	});
-}
-
 /** Let `onMutate` (which awaits a cancel) write its optimistic state. */
 async function optimistic(): Promise<void>
 {
@@ -416,7 +409,7 @@ describe("optimistic Enter/Tab write what the server will answer", () =>
 			},
 		);
 		const atOnce = cacheAgainstServer(queryClient);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(atOnce.cache).toStrictEqual(cacheAgainstServer(queryClient).server);
 	});
 
@@ -432,7 +425,7 @@ describe("optimistic Enter/Tab write what the server will answer", () =>
 			},
 		);
 		const atOnce = cacheAgainstServer(queryClient);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(atOnce.cache).toStrictEqual(cacheAgainstServer(queryClient).server);
 	});
 
@@ -448,7 +441,7 @@ describe("optimistic Enter/Tab write what the server will answer", () =>
 		);
 		await optimistic();
 		const atOnce = cacheAgainstServer(queryClient);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(atOnce.cache).toStrictEqual(cacheAgainstServer(queryClient).server);
 	});
 
@@ -465,7 +458,7 @@ describe("optimistic Enter/Tab write what the server will answer", () =>
 		);
 		await optimistic();
 		const atOnce = cacheAgainstServer(queryClient);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(atOnce.cache).toStrictEqual(cacheAgainstServer(queryClient).server);
 	});
 
@@ -482,7 +475,7 @@ describe("optimistic Enter/Tab write what the server will answer", () =>
 		);
 		await optimistic();
 		const atOnce = cacheAgainstServer(queryClient);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(atOnce.cache).toStrictEqual(cacheAgainstServer(queryClient).server);
 	});
 
@@ -498,7 +491,7 @@ describe("optimistic Enter/Tab write what the server will answer", () =>
 			},
 		);
 		showChildren(queryClient, "a");
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(states).toStrictEqual([[["b", "a", true, false]]]);
 	});
 
@@ -526,7 +519,7 @@ describe("optimistic Enter/Tab write what the server will answer", () =>
 				index: 0,
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(
 			{
 				states,
