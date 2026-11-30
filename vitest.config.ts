@@ -165,7 +165,7 @@ export default defineConfig(
 					},
 				},
 				{
-					// Worker tests run the bundled Worker in Miniflare from plain Node vitest: @cloudflare/vitest-pool-workers requires vitest ^4.1 and the catalog is on 5.0.5.
+					// Worker tests run the bundled Worker in Miniflare from plain Node vitest: @cloudflare/vitest-pool-workers requires vitest ^4.1 and the catalog is on vitest 5.
 					extends: true,
 					test:
 					{

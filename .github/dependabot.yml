@@ -11,9 +11,11 @@ updates:
       default-days: 7
     labels:
       - "dependencies"
-    # Renovate's "vite-plus monorepo" group owns vite-plus so its vite alias moves with it.
+    # Renovate's "vite-plus monorepo" group owns vite-plus so its vite alias moves with it, and owns vitest and the coverage provider, which must match the vitest vite-plus is built against.
     ignore:
       - dependency-name: "vite-plus"
+      - dependency-name: "vitest"
+      - dependency-name: "@vitest/coverage-v8"
     # Only group dependencies that must move in lockstep. typescript was a
     # single-package group, so it gets its own PR either way -- dropped so a
     # breaking bump is labelled by name rather than hidden behind a group.
@@ -24,8 +26,6 @@ updates:
           - "@vitejs/*"
       testing:
         patterns:
-          - "vitest"
-          - "@vitest/*"
           - "@testing-library/*"
           - "playwright"
       # Storybook ships its core, addons and eslint plugin on one release train
