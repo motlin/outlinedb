@@ -38,6 +38,17 @@ vi.stubGlobal(
 	},
 );
 vi.stubGlobal("addEventListener", () => {});
+// The store saves pane expansion to /api/v1/expansion; answer it so no save reaches the network.
+vi.stubGlobal("fetch", async () =>
+	Promise.resolve(
+		new Response(
+			null,
+			{
+				status: 204,
+			},
+		),
+	),
+);
 
 const {flattenTree} = await import("../src/client/hooks/use-flattened-tree.js");
 const {useOutlineStore} = await import("../src/client/stores/outline.js");

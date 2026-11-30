@@ -466,20 +466,28 @@ describe("outline row renders", () =>
 	beforeEach(() =>
 	{
 		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
 		vi.stubGlobal(
 			"fetch",
-			vi.fn<typeof fetch>(async () =>
+			vi.fn<typeof fetch>(async (input) =>
 				Promise.resolve(
-					Response.json(
-						{},
-						{
-							status: 404,
-						},
-					),
+					input === "/api/v1/expansion"
+						? new Response(
+								null,
+								{
+									status: 204,
+								},
+							)
+						: Response.json(
+								{},
+								{
+									status: 404,
+								},
+							),
 				),
 			),
 		);
+		// Stubbed first: resetting the store closes the pane an earlier test left open, which saves its expansion.
+		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
 	});
 
 	afterEach(() =>

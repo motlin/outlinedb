@@ -188,6 +188,17 @@ describe("jump menu open in pane", () =>
 				{
 					const url =
 						typeof request === "string" ? request : request instanceof URL ? request.href : request.url;
+					if (url.endsWith("/api/v1/expansion"))
+					{
+						return Promise.resolve(
+							new Response(
+								null,
+								{
+									status: 204,
+								},
+							),
+						);
+					}
 					return Promise.resolve(
 						url.includes("/api/search/switcher")
 							? Response.json(

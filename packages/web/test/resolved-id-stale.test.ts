@@ -75,6 +75,17 @@ beforeEach(() =>
 		vi.fn(async (url: string) =>
 		{
 			requests.push(url);
+			if (url === "/api/v1/expansion")
+			{
+				return Promise.resolve(
+					new Response(
+						null,
+						{
+							status: 204,
+						},
+					),
+				);
+			}
 			if (url === "/api/v1/nodes/cccccccccccc")
 			{
 				lookups += 1;

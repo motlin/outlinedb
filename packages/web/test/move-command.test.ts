@@ -100,6 +100,15 @@ function bodyOf(init: RequestInit | undefined): string
 
 function answer(url: string, init: RequestInit | undefined): Response
 {
+	if (url.endsWith("/api/v1/expansion"))
+	{
+		return new Response(
+			null,
+			{
+				status: 204,
+			},
+		);
+	}
 	if (url.endsWith("/api/v1/nodes"))
 	{
 		return Response.json(
