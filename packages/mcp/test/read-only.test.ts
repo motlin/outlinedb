@@ -1,7 +1,7 @@
 import {afterAll, beforeAll, describe, expect, it, vi} from "vite-plus/test";
 import {connectClient, openHarness, seed} from "./harness.js";
 import type {Harness} from "./harness.js";
-import {stubPublicApi} from "./fake-upstream.js";
+import {stubPublicApi, stubRejectedSession} from "./fake-upstream.js";
 
 let harness: Harness;
 
@@ -180,6 +180,7 @@ describe("read-only tool access", () =>
 	it("refuses to create a missing calendar day even with internal-API credentials", async () =>
 	{
 		// The fake upstream rejects the session, so the day lookup logs that it goes on without the entropy key.
+		const requested = stubRejectedSession();
 		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
 		const result = await readOnlyCall(
 			"outlinedb_calendar_day",
@@ -193,6 +194,7 @@ describe("read-only tool access", () =>
 		expect(
 			{
 				result,
+				requested,
 				errors: errors.mock.calls.map(([message, error]: unknown[]) => [
 					message,
 					error instanceof Error ? error.message : error,
@@ -210,6 +212,9 @@ describe("read-only tool access", () =>
 						},
 					],
 				},
+				requested: [
+					"https://workflowy.com/get_initialization_data?client_version=21&client_version_v2=28&no_root_children=1",
+				],
 				errors: [
 					[
 						"Failed to read the account entropy key",

@@ -161,3 +161,28 @@ export function fakeNode(id: string, name: string, parentId: string | null, prio
 		completedAt: null,
 	};
 }
+
+/**
+ * A workflowy.com that refuses the session cookie, installed as `globalThis.fetch`: every request gets its HTML 404 page, which is how it answers an internal API request without a valid session. Returns the requested URLs.
+ */
+export function stubRejectedSession(): string[]
+{
+	const requested: string[] = [];
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input: RequestInfo | URL) =>
+	{
+		requested.push(input instanceof Request ? input.url : String(input));
+		return Promise.resolve(
+			new Response(
+				"<html>Not Found</html>",
+				{
+					status: 404,
+					headers:
+					{
+						"content-type": "text/html; charset=utf-8",
+					},
+				},
+			),
+		);
+	});
+	return requested;
+}
