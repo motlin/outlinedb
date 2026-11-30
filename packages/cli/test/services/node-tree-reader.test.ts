@@ -392,7 +392,7 @@ describe("NodeTreeReader", () =>
 		expect(mirror.children?.map((c) => c.name)).toStrictEqual(["Original Child"]);
 	});
 
-	it("reads a mirror's completion from its original and ignores the mirror's own completedAt", async () =>
+	it("reads a mirror's completion and layoutMode from its original and ignores the mirror's own", async () =>
 	{
 		seedTestData(
 			testDatabase,
@@ -418,6 +418,7 @@ describe("NodeTreeReader", () =>
 							name: "Done",
 							parentId: "elsewhere",
 							completedAt: new Date(5000),
+							layoutMode: "bullet",
 						},
 					),
 					createTestNode(
@@ -427,6 +428,7 @@ describe("NodeTreeReader", () =>
 							parentId: "p",
 							priority: 1,
 							completedAt: new Date(1234),
+							layoutMode: "h1",
 						},
 					),
 					createTestNode(
@@ -435,6 +437,7 @@ describe("NodeTreeReader", () =>
 							name: null,
 							parentId: "p",
 							priority: 2,
+							layoutMode: null,
 						},
 					),
 					createTestNode(
@@ -477,10 +480,10 @@ describe("NodeTreeReader", () =>
 			},
 		);
 
-		expect(mirrors.map((m) => [m.id, m.completedAt])).toStrictEqual([
-			["stale-mir", null],
-			["done-mir", new Date(5000)],
-			["orphan-mir", null],
+		expect(mirrors.map((m) => [m.id, m.completedAt, m.layoutMode])).toStrictEqual([
+			["stale-mir", null, "bullets"],
+			["done-mir", new Date(5000), "bullet"],
+			["orphan-mir", null, null],
 		]);
 	});
 

@@ -163,7 +163,7 @@ function selectTreeRows(database: Database, seeds: SQL, recursive: boolean, with
 			m.created_at AS createdAt,
 			m.modified_at AS modifiedAt,
 			CASE WHEN mi.mirror_id IS NULL THEN m.completed_at ELSE om.completed_at END AS completedAt,
-			m.layout_mode AS layoutMode,
+			CASE WHEN mi.mirror_id IS NULL THEN m.layout_mode ELSE om.layout_mode END AS layoutMode,
 			mi.mirror_id IS NOT NULL AS isMirror,
 			s.depth AS depth,
 			c.id IN ${LIVE_REFERENCES_ROOTS} AS isReferencesRoot,
@@ -297,7 +297,9 @@ export function buildSwitcherSkeleton(database: Database): SwitcherSkeleton
 				completedAt: sql<
 					number | null
 				>`CASE WHEN ${mi.mirrorId} IS NULL THEN ${m.completedAt} ELSE ${om.completedAt} END`,
-				layoutMode: m.layoutMode,
+				layoutMode: sql<
+					string | null
+				>`CASE WHEN ${mi.mirrorId} IS NULL THEN ${m.layoutMode} ELSE ${om.layoutMode} END`,
 				isMirror: sql<number>`${mi.mirrorId} IS NOT NULL`,
 				isReferencesRoot: sql<number>`${c.id} IN ${LIVE_REFERENCES_ROOTS}`,
 				isInChat: sql<number>`${c.id} IN ${LIVE_IN_CHAT}`,

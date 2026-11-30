@@ -3763,12 +3763,17 @@ describe("nodes view route", () =>
 				.prepare("INSERT INTO references_roots (node_id, system_from, system_to) VALUES (?, ?, ?)")
 				.run(id, "2000-01-01T00:00:00.000Z", FAR_FUTURE_DATE);
 		};
+		const setLayoutMode = (id: string, layoutMode: string) =>
+		{
+			sqlite.prepare("UPDATE node_metadata SET layout_mode = ? WHERE node_id = ?").run(layoutMode, id);
+		};
 		return {
 			post,
 			patchExpansion,
 			mirror,
 			add,
 			referencesRoot,
+			setLayoutMode,
 		};
 	}
 
@@ -4017,10 +4022,12 @@ describe("nodes view route", () =>
 			]);
 		});
 
-		it("lists an expanded mirror's original's children under the mirror's id", async () =>
+		it("lists an expanded mirror's original's children under the mirror's id, the mirror taking its original's layoutMode", async () =>
 		{
-			const {post, mirror} = setup(["M"]);
+			const {post, mirror, setLayoutMode} = setup(["M"]);
 			mirror("M", "Beta", "Alpha");
+			setLayoutMode("Alpha", "bullet");
+			setLayoutMode("M", "h1");
 
 			const {body} = await post(
 				{
@@ -4030,10 +4037,43 @@ describe("nodes view route", () =>
 				},
 			);
 
-			expect(lists(body)).toStrictEqual([
-				["Beta", ["B1", "M"], NO_BACKLINKS],
-				["M", ["A1", "A2"], NO_BACKLINKS],
-			]);
+			const layoutModes = (
+				body as
+				{
+					lists:
+					{
+						nodes:
+						{
+							id: string;
+							data:
+							{
+								layoutMode: string | null;
+							};
+						}[];
+					}[];
+				}
+			).lists
+				.flatMap((list) => list.nodes)
+				.map((node) => [node.id, node.data.layoutMode]);
+			expect(
+				{
+					lists: lists(body),
+					layoutModes,
+				},
+			).toStrictEqual(
+				{
+					lists: [
+						["Beta", ["B1", "M"], NO_BACKLINKS],
+						["M", ["A1", "A2"], NO_BACKLINKS],
+					],
+					layoutModes: [
+						["B1", null],
+						["M", "bullet"],
+						["A1", null],
+						["A2", null],
+					],
+				},
+			);
 		});
 
 		it("sends each list once and stops at a mirror inside its own original", async () =>

@@ -81,16 +81,17 @@ function rawToTree(raw: NodeWithRelations): NodeTree
 }
 
 /**
- * Give a mirror its original's name, note and completion. A mirror never has
- * text or completion of its own, so any stored on the mirror row (stale values
- * the API or a backup can still return) is ignored; with no cached original the
- * mirror has no text and is open.
+ * Give a mirror its original's name, note, completion and layoutMode. A mirror never has
+ * text, completion or layout of its own (upstream's export reports the original's layoutMode
+ * on a mirror, and local layout writes go to the original), so any stored on the mirror row
+ * is ignored; with no cached original the mirror has no text, is open and uses the default layout.
  */
 function assignMirrorContent(target: NodeTree, original: Node | undefined): void
 {
 	target.name = original?.name ?? null;
 	target.note = original?.note ?? null;
 	target.completedAt = original?.completedAt ?? null;
+	target.layoutMode = original?.layoutMode ?? null;
 }
 
 /** The most nodes and estimated serialized bytes one tree read may build. */

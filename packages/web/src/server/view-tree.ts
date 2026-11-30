@@ -164,14 +164,27 @@ function childFlagSql(id: SQL, uncompletedOnly: boolean): SQL
 }
 
 /**
- * The current original's stored completion (Unix seconds) when `id` is a mirror, null when that original is not
+ * The current original's stored `column` of `node_metadata` when `id` is a mirror, null when that original is not
  * cached. Raw: drizzle applies no column decoder to a relational read's extras.
  */
+function originalMetadata<T>(id: SQL, column: "completed_at" | "layout_mode"): SQL<T | null>
+{
+	return sql<T | null>`(SELECT om.${sql.raw(column)} FROM mirrors mi JOIN node_content oc ON oc.id = mi.original_id AND oc.system_to = ${LIVE} JOIN node_metadata om ON om.node_id = oc.id AND om.system_to = ${LIVE} WHERE mi.mirror_id = ${id} AND mi.system_to = ${LIVE} LIMIT 1)`;
+}
+
+/** The current original's stored completion (Unix seconds) when `id` is a mirror (see {@link originalMetadata}). */
 function originalCompletedAt(id: SQL): SQL<number | null>
 {
-	return sql<
-		number | null
-	>`(SELECT om.completed_at FROM mirrors mi JOIN node_content oc ON oc.id = mi.original_id AND oc.system_to = ${LIVE} JOIN node_metadata om ON om.node_id = oc.id AND om.system_to = ${LIVE} WHERE mi.mirror_id = ${id} AND mi.system_to = ${LIVE} LIMIT 1)`;
+	return originalMetadata<number>(id, "completed_at");
+}
+
+/**
+ * The current original's layoutMode when `id` is a mirror (see {@link originalMetadata}): a mirror has no layout of
+ * its own, upstream's export reports its original's, and local layout writes go to the original.
+ */
+function originalLayoutMode(id: SQL): SQL<string | null>
+{
+	return originalMetadata<string>(id, "layout_mode");
 }
 
 /**
@@ -241,6 +254,7 @@ function selectViewRows(ctx: ServerContext, query: ViewTreeQuery)
 					originalName: mirrorOriginalText(relationalRowId, "name").as("original_name"),
 					originalNote: mirrorOriginalText(relationalRowId, "note").as("original_note"),
 					originalCompletedAt: originalCompletedAt(relationalRowId).as("original_completed_at"),
+					originalLayoutMode: originalLayoutMode(relationalRowId).as("original_layout_mode"),
 					hasChildren: childFlagSql(relationalRowId, false).as("has_children"),
 					hasUncompletedChildren: childFlagSql(relationalRowId, true).as("has_uncompleted_children"),
 				},
@@ -260,7 +274,7 @@ function nullable<T>(value: T): T | null
 	return value;
 }
 
-/** The row as the canonical node: a mirror takes its original's id, text and completion. */
+/** The row as the canonical node: a mirror takes its original's id, text, completion and layoutMode. */
 function nodeOf(row: ViewRow): Node
 {
 	const originalId = row.mirrorsAsCopy[0]?.originalId ?? null;
@@ -272,7 +286,7 @@ function nodeOf(row: ViewRow): Node
 		name: originalId === null ? row.name : row.originalName,
 		note: originalId === null ? row.note : row.originalNote,
 		priority: 0,
-		layoutMode: metadata?.layoutMode ?? null,
+		layoutMode: originalId === null ? (metadata?.layoutMode ?? null) : row.originalLayoutMode,
 		createdAt: metadata?.createdAt ?? null,
 		modifiedAt: metadata?.modifiedAt ?? null,
 		completedAt:
@@ -517,6 +531,7 @@ function selectBacklinkItems(ctx: ServerContext, targets: SQL)
 					sourceName: mirrorOriginalText(relationalRowId, "name").as("source_name"),
 					sourceNote: mirrorOriginalText(relationalRowId, "note").as("source_note"),
 					sourceCompletedAt: originalCompletedAt(relationalRowId).as("source_completed_at"),
+					sourceLayoutMode: originalLayoutMode(relationalRowId).as("source_layout_mode"),
 					sourceHasChildren: childFlagSql(source, false).as("source_has_children"),
 					sourceHasUncompletedChildren: childFlagSql(source, true).as("source_has_uncompleted_children"),
 					crumbs: ancestorCrumbsSql(source).as("crumbs"),
@@ -568,7 +583,7 @@ export function readBacklinkItems(ctx: ServerContext, targets: SQL): Map<string,
 			name: row.sourceName,
 			note: row.sourceNote,
 			priority: 0,
-			layoutMode: metadata?.layoutMode ?? null,
+			layoutMode: row.sourceLayoutMode,
 			createdAt: metadata?.createdAt ?? null,
 			modifiedAt: metadata?.modifiedAt ?? null,
 			completedAt: row.sourceCompletedAt === null ? null : new Date(row.sourceCompletedAt * 1000),

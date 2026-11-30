@@ -3053,28 +3053,36 @@ describe("search tree route", () =>
 			);
 		});
 
-		it("reads a mirror's completion from its original and ignores the mirror's own completedAt", () =>
+		it("reads a mirror's completion and layoutMode from its original and ignores the mirror's own", () =>
 		{
 			const db = setup();
-			const completionOf = () =>
-				loadTreeSearchRows(db, "root").find((row) => row.id === "mirror")?.completedAt ?? null;
-			const initial = completionOf();
+			const mirrorRow = () =>
+			{
+				const row = loadTreeSearchRows(db, "root").find((candidate) => candidate.id === "mirror");
+				return {
+					completedAt: row?.completedAt ?? null,
+					layoutMode: row?.layoutMode ?? null,
+				};
+			};
+			const initial = mirrorRow();
 			rewriteMetadata(
 				db,
 				"mirror",
 				{
 					completedAt: COMPLETED,
+					layoutMode: "h1",
 				},
 			);
-			const staleOwn = completionOf();
+			const staleOwn = mirrorRow();
 			rewriteMetadata(
 				db,
 				"other",
 				{
 					completedAt: COMPLETED,
+					layoutMode: "bullet",
 				},
 			);
-			const originalDone = completionOf();
+			const originalDone = mirrorRow();
 
 			expect(
 				{
@@ -3084,9 +3092,21 @@ describe("search tree route", () =>
 				},
 			).toStrictEqual(
 				{
-					initial: null,
-					staleOwn: null,
-					originalDone: COMPLETED.getTime(),
+					initial:
+					{
+						completedAt: null,
+						layoutMode: null,
+					},
+					staleOwn:
+					{
+						completedAt: null,
+						layoutMode: null,
+					},
+					originalDone:
+					{
+						completedAt: COMPLETED.getTime(),
+						layoutMode: "bullet",
+					},
 				},
 			);
 		});
@@ -3181,6 +3201,7 @@ describe("search tree route", () =>
 		{
 			priority?: number;
 			completedAt?: Date | null;
+			layoutMode?: string | null;
 		},
 	)
 	{

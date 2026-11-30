@@ -194,6 +194,8 @@ describe("mirror text comes from the original", () =>
 			},
 			{
 				...orphanNode,
+				// With no cached original, the mirror takes the default layout, not its own stored one.
+				layoutMode: null,
 				inChat: false,
 				hasReferencesRoot: false,
 			},
