@@ -1,3 +1,5 @@
+import {IS_MOBILE} from "../is-mobile.js";
+
 /** Upstream's table class strings, copied from the live DOM (`table-layout-upstream-dom.html`). */
 
 /** Appended to the zoomed table's root `.project` (`...selected root tableItem`), as the board's suffix is. */
@@ -20,8 +22,12 @@ export const TABLE_CHILDREN_CLASS = "children table w-max [--name-left-overhang:
 
 export const TABLE_ROW_CLASS = "table-row project";
 
-const CELL_BASE =
-	"table-cell relative tableCell group/cell box-border relative z-0 !m-0 p-xs pl-m mobile:!py-m mobile:!ml-0 border-b border-primary border-solid [&_.addSiblingButton]:hidden [&_.contentEditablePlaceholder]:!leading-[var(--font-default-line-height)] [&>.notes]:!ml-0 [&>.notes]:!pl-0 border-l border-r border-solid border-primary bg-primary [--wf-content-padding-top:0]";
+/** Upstream `j00` (`js_wf-base.343f52ea4ddd.js`) pins a cell's itemMenu to its right edge, except on mobile (`f1`). */
+const CELL_ITEM_MENU = IS_MOBILE
+	? ""
+	: " [&>.name>.itemMenu]:right-0 [&>.name>.itemMenu]:left-auto [&>.name>.itemMenu]:pt-0 [&>.name>.itemMenu>div>span]:bg-primary";
+
+const CELL_BASE = `table-cell relative${CELL_ITEM_MENU} tableCell group/cell box-border relative z-0 !m-0 p-xs pl-m mobile:!py-m mobile:!ml-0 border-b border-primary border-solid [&_.addSiblingButton]:hidden [&_.contentEditablePlaceholder]:!leading-[var(--font-default-line-height)] [&>.notes]:!ml-0 [&>.notes]:!pl-0 border-l border-r border-solid border-primary bg-primary [--wf-content-padding-top:0]`;
 
 /** The classes a cell adds to its `.project` after `task` or `collapsed`. */
 export function tableCellClass(options: {header: boolean; nested: boolean; bg?: string | undefined}): string

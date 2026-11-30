@@ -85,7 +85,7 @@ const node: NodeResponse =
 };
 
 const TRIGGER_CLASS =
-	"relative outline-none menu \n        [body.moving_&amp;]:hidden\n        !absolute left-[var(--item-menu-left)] top-0\n\n        h-[var(--line-height)] pt-[var(--wf-content-padding-top)]\n        flex items-center\n        opacity-100 cursor-pointer transition-opacity duration-200\n        \n        itemMenu\n      ";
+	"relative outline-none menu \n        [body.moving_&amp;]:hidden\n        !absolute left-[var(--item-menu-left)] top-0\n        \n        h-[var(--line-height)] pt-[var(--wf-content-padding-top)]\n        flex items-center\n        opacity-100 cursor-pointer transition-opacity duration-200\n        itemMenu\n      ";
 const DOTS_CLASS = `
             block size-xl rounded-[12px]
             text-tertiary

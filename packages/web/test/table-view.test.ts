@@ -1,3 +1,5 @@
+import {readFileSync} from "node:fs";
+import {fileURLToPath} from "node:url";
 import {beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
@@ -6,6 +8,7 @@ import type * as ReactQuery from "@tanstack/react-query";
 import type {NodeResponse} from "../src/node-types.js";
 import type {SearchFilter} from "../src/client/search-filter.js";
 import {setAccountFeatures} from "../src/client/features.js";
+import {cssBlock} from "./helpers/css-block.js";
 
 const outlineState =
 {
@@ -362,7 +365,7 @@ function setup(): void
 }
 
 const CELL_BASE =
-	"table-cell relative tableCell group/cell box-border relative z-0 !m-0 p-xs pl-m mobile:!py-m mobile:!ml-0 border-b border-primary border-solid [&amp;_.addSiblingButton]:hidden [&amp;_.contentEditablePlaceholder]:!leading-[var(--font-default-line-height)] [&amp;&gt;.notes]:!ml-0 [&amp;&gt;.notes]:!pl-0 border-l border-r border-solid border-primary bg-primary [--wf-content-padding-top:0]";
+	"table-cell relative [&amp;&gt;.name&gt;.itemMenu]:right-0 [&amp;&gt;.name&gt;.itemMenu]:left-auto [&amp;&gt;.name&gt;.itemMenu]:pt-0 [&amp;&gt;.name&gt;.itemMenu&gt;div&gt;span]:bg-primary tableCell group/cell box-border relative z-0 !m-0 p-xs pl-m mobile:!py-m mobile:!ml-0 border-b border-primary border-solid [&amp;_.addSiblingButton]:hidden [&amp;_.contentEditablePlaceholder]:!leading-[var(--font-default-line-height)] [&amp;&gt;.notes]:!ml-0 [&amp;&gt;.notes]:!pl-0 border-l border-r border-solid border-primary bg-primary [--wf-content-padding-top:0]";
 
 describe("zoomed table renderer", () =>
 {
@@ -736,6 +739,44 @@ describe("dashboard render gate", () =>
 			{
 				inline: false,
 				card: false,
+			},
+		);
+	});
+});
+
+describe("table cell item menu styles", () =>
+{
+	it("pins the cell's item menu to the right edge with a primary span, as upstream's tailwind rules", () =>
+	{
+		const tw = readFileSync(fileURLToPath(new URL("../src/client/wf-tailwind.css", import.meta.url)), "utf8");
+		expect(
+			{
+				right: cssBlock(tw, String.raw`.\[\&\>\.name\>\.itemMenu\]\:right-0>.name>.itemMenu`),
+				left: cssBlock(tw, String.raw`.\[\&\>\.name\>\.itemMenu\]\:left-auto>.name>.itemMenu`),
+				paddingTop: cssBlock(tw, String.raw`.\[\&\>\.name\>\.itemMenu\]\:pt-0>.name>.itemMenu`),
+				span: cssBlock(
+					tw,
+					String.raw`.\[\&\>\.name\>\.itemMenu\>div\>span\]\:bg-primary>.name>.itemMenu>div>span`,
+				),
+			},
+		).toStrictEqual(
+			{
+				right:
+				{
+					right: "0px",
+				},
+				left:
+				{
+					left: "auto",
+				},
+				paddingTop:
+				{
+					"padding-top": "0px",
+				},
+				span:
+				{
+					"background-color": "var(--wf-background-primary)",
+				},
 			},
 		);
 	});

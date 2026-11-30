@@ -306,7 +306,7 @@ const ITEM_MENU_OFFSET = [-16, 0] as const;
 
 // Upstream's multi-line class templates, byte for byte (whitespace and newlines are part of the DOM contract).
 const ITEM_MENU_TRIGGER_CLASS =
-	"\n        [body.moving_&]:hidden\n        !absolute left-[var(--item-menu-left)] top-0\n\n        h-[var(--line-height)] pt-[var(--wf-content-padding-top)]\n        flex items-center\n        opacity-100 cursor-pointer transition-opacity duration-200\n        \n        itemMenu\n      ";
+	"\n        [body.moving_&]:hidden\n        !absolute left-[var(--item-menu-left)] top-0\n        \n        h-[var(--line-height)] pt-[var(--wf-content-padding-top)]\n        flex items-center\n        opacity-100 cursor-pointer transition-opacity duration-200\n        itemMenu\n      ";
 
 const ITEM_MENU_DOTS_CLASS =
 	"\n            block size-xl rounded-[12px]\n            text-tertiary\n            hover:bg-tertiary\n            [.menu:focus_&]:text-quaternary\n            [.menu:focus_&]:bg-tertiary\n          ";
