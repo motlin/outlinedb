@@ -20,12 +20,28 @@ export function centeredScrollTop({
 	return Math.min(Math.max(target, 0), maxScroll);
 }
 
-/** Scroll the page, or the row's own scroller when it scrolls, so `element` sits in the middle of the view. */
+interface Scrollable
+{
+	scrollHeight: number;
+	clientHeight: number;
+}
+
+/**
+ * The row's pane scroller when it actually scrolls, as upstream reveals within the nearest
+ * `.vertical-scrollable-container`; null means the window scrolls instead (no panes open).
+ */
+export function scrollingPane<T extends Scrollable>(element: {closest: (selector: string) => T | null}): T | null
+{
+	const pane = element.closest(".vertical-scrollable-container");
+	return pane !== null && pane.scrollHeight > pane.clientHeight ? pane : null;
+}
+
+/** Scroll the page, or the row's own pane when it scrolls, so `element` sits in the middle of the view. */
 export function scrollToCenter(element: HTMLElement): void
 {
 	const rect = element.getBoundingClientRect();
-	const scroller = element.closest<HTMLElement>(".scroller");
-	if (scroller !== null && scroller.scrollHeight > scroller.clientHeight)
+	const scroller = scrollingPane<HTMLElement>(element);
+	if (scroller !== null)
 	{
 		const box = scroller.getBoundingClientRect();
 		scroller.scrollTop = centeredScrollTop(

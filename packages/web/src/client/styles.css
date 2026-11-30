@@ -2701,6 +2701,12 @@ code
 	margin-right: 320px;
 }
 
+/* With panes open, narrow the whole pane workspace (its inline style owns margin-right) so no pane sits under the panel */
+.outline-container.with-related-panel [data-pane-workspace="true"]
+{
+	padding-right: 320px;
+}
+
 /* ================================
    Drag and Drop Styles
    ================================ */

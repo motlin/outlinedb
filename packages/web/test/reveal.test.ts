@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
 import {nearestScrollTop, revealInScroller} from "../src/client/reveal-in-scroller.js";
 import {MOVE_REVEAL_BUFFER, revealDelta} from "../src/client/reveal-row.js";
+import {scrollingPane} from "../src/client/scroll-reveal.js";
 
 describe("reveal in scroller", () =>
 {
@@ -233,6 +234,68 @@ describe("reveal row", () =>
 					},
 				),
 			]).toStrictEqual([4, 0, -10]);
+		});
+	});
+
+	describe("scrollingPane", () =>
+	{
+		function rowIn(
+			pane:
+			{
+				scrollHeight: number;
+				clientHeight: number;
+			} | null,
+		)
+		{
+			const selectors: string[] = [];
+			const element =
+			{
+				closest: (selector: string) =>
+				{
+					selectors.push(selector);
+					return pane;
+				},
+			};
+			return {
+				selectors,
+				element,
+			};
+		}
+
+		it("is the row's pane vertical-scrollable-container when it scrolls, else null for the window", () =>
+		{
+			const pane =
+			{
+				scrollHeight: 900,
+				clientHeight: 300,
+			};
+			const scrolls = rowIn(pane);
+			const fits = rowIn(
+				{
+					scrollHeight: 300,
+					clientHeight: 300,
+				},
+			);
+			const outside = rowIn(null);
+			expect(
+				{
+					scrolls: scrollingPane(scrolls.element),
+					fits: scrollingPane(fits.element),
+					outside: scrollingPane(outside.element),
+					selectors: [...scrolls.selectors, ...fits.selectors, ...outside.selectors],
+				},
+			).toStrictEqual(
+				{
+					scrolls: pane,
+					fits: null,
+					outside: null,
+					selectors: [
+						".vertical-scrollable-container",
+						".vertical-scrollable-container",
+						".vertical-scrollable-container",
+					],
+				},
+			);
 		});
 	});
 });

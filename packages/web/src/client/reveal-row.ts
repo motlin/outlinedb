@@ -1,5 +1,6 @@
 import {afterNextPaint} from "./after-paint.js";
 import {rowContent} from "./caret-dom.js";
+import {scrollingPane} from "./scroll-reveal.js";
 
 interface VerticalBox
 {
@@ -52,38 +53,23 @@ function revealRow(nodeId: string, buffer: RevealBuffer): void
 		return;
 	}
 	const rect = name.getBoundingClientRect();
-	const scroller = name.closest<HTMLElement>(".scroller");
-	const box =
-		scroller !== null && scroller.scrollHeight > scroller.clientHeight
-			? scroller.getBoundingClientRect()
-			:
-				{
-					top: 0,
-					bottom: globalThis.innerHeight,
-				};
+	const scroller = scrollingPane<HTMLElement>(name);
+	const box = scroller?.getBoundingClientRect() ??
+	{
+		top: 0,
+		bottom: globalThis.innerHeight,
+	};
 	const delta = revealDelta(rect, box, buffer);
 	if (delta === 0)
 	{
 		return;
 	}
-	if (scroller !== null && scroller.scrollHeight > scroller.clientHeight)
-	{
-		scroller.scrollBy(
-			{
-				top: delta,
-				behavior: "smooth",
-			},
-		);
-	}
-	else
-	{
-		globalThis.scrollBy(
-			{
-				top: delta,
-				behavior: "smooth",
-			},
-		);
-	}
+	(scroller ?? globalThis).scrollBy(
+		{
+			top: delta,
+			behavior: "smooth",
+		},
+	);
 }
 
 /** `revealRow` for each row once the move has re-rendered. */
