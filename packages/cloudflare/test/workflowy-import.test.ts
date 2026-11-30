@@ -3,7 +3,7 @@ import {readJson, startHarness} from "./harness";
 import type {Harness} from "./harness";
 import {field} from "./json-field";
 import type {ProbeStore} from "./probe-entry";
-import {POLL_MS, pollResult, sleep, uuid} from "./sync-upstream";
+import {pollResult, uuid} from "./sync-upstream";
 
 const PASSWORD = "correct-horse-battery";
 /** The `wfclientid` workflowy.com hands the session at init, which names its signal channel. */
@@ -595,21 +595,24 @@ describe("importing an account from workflowy.com over its stored session", () =
 		return response.json();
 	}
 
-	/** Poll the import until its newest run is no longer running. */
+	/** Wait out every alarm run the requests so far armed for now, such as each tick of an import. */
+	async function settled(): Promise<void>
+	{
+		await (await store()).alarmsSettled();
+	}
+
+	/** The import's newest run, once the alarm runs it took have all finished. */
 	async function importFinished(): Promise<Record<string, unknown>>
 	{
-		for (let i = 0; i < 30_000 / POLL_MS; i++)
+		await settled();
+		const {body} = await send("workflowy-import", "GET");
+		const run: unknown = typeof body === "object" && body !== null ? Reflect.get(body, "run") : undefined;
+		if (typeof run !== "object" || run === null || Reflect.get(run, "status") === "running")
 		{
-			const {body} = await send("workflowy-import", "GET");
-			const run: unknown = typeof body === "object" && body !== null ? Reflect.get(body, "run") : undefined;
-			if (typeof run === "object" && run !== null && Reflect.get(run, "status") !== "running")
-			{
-				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked to be an object above
-				return run as Record<string, unknown>;
-			}
-			await sleep(POLL_MS);
+			throw new Error(`the import did not finish: ${JSON.stringify(run)}`);
 		}
-		throw new Error("the import did not finish");
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- checked to be an object above
+		return run as Record<string, unknown>;
 	}
 
 	async function snapshots(): Promise<R2Bucket>
@@ -1023,20 +1026,6 @@ describe("importing an account from workflowy.com over its stored session", () =
 		);
 	}, 60_000);
 
-	/** Poll until `done` holds. */
-	async function until(done: () => boolean | Promise<boolean>): Promise<void>
-	{
-		for (let i = 0; i < 30_000 / POLL_MS; i++)
-		{
-			if (await done())
-			{
-				return;
-			}
-			await sleep(POLL_MS);
-		}
-		throw new Error("timed out waiting");
-	}
-
 	async function alarmDue(job: "outbox" | "sync" | "import"): Promise<unknown>
 	{
 		return field(await probe(`/__alarm-due?job=${job}`), "due");
@@ -1057,11 +1046,6 @@ describe("importing an account from workflowy.com over its stored session", () =
 		};
 	}
 
-	async function connectionStatus(): Promise<unknown>
-	{
-		return field((await send("workflowy-connection", "GET")).body, "status");
-	}
-
 	it("keeps syncing once turned on: catches up from the imported transaction id and delivers writes over the stored session", async () =>
 	{
 		pushes.length = 0;
@@ -1073,7 +1057,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 				mirror: true,
 			},
 		);
-		await until(() => pushes.length > 0);
+		await settled();
 		const created = await send(
 			"nodes",
 			"POST",
@@ -1082,7 +1066,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 				name: "Written while mirroring",
 			},
 		);
-		await until(async () => pushes.length > 1 && (await outbox()).pending === 0);
+		await settled();
 		expect(
 			{
 				turnedOn,
@@ -1147,9 +1131,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 				name: "Pushed but left out of the server run",
 			},
 		);
-		await until(
-			async () => pushes.length > 2 && ((await outbox()).flagged > 0 || (await outbox()).lastError !== null),
-		);
+		await settled();
 		serverRunDropped = false;
 		expect(
 			{
@@ -1181,6 +1163,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 		ws: WebSocket;
 		frames: unknown[];
 		visible: (visible: boolean) => void;
+		changed: () => Promise<void>;
 	}>
 	{
 		const response = await harness.mf.dispatchFetch(
@@ -1199,9 +1182,17 @@ describe("importing an account from workflowy.com over its stored session", () =
 		}
 		ws.accept();
 		const frames: unknown[] = [];
+		const waiting: (() => void)[] = [];
 		ws.addEventListener("message", (event) =>
 		{
 			frames.push(typeof event.data === "string" ? field(JSON.parse(event.data), "type") : event.data);
+			if (frames.includes("tree.changed"))
+			{
+				for (const wake of waiting.splice(0))
+				{
+					wake();
+				}
+			}
 		});
 		return {
 			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Miniflare types its socket with undici's class
@@ -1217,6 +1208,18 @@ describe("importing an account from workflowy.com over its stored session", () =
 						},
 					),
 				);
+			},
+			// The frame comes from inside an alarm run, so the run is waited out too, for what it writes after the frame.
+			changed: async () =>
+			{
+				if (!frames.includes("tree.changed"))
+				{
+					await new Promise<void>((resolve) =>
+					{
+						waiting.push(resolve);
+					});
+				}
+				await settled();
 			},
 		};
 	}
@@ -1268,7 +1271,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 		];
 		// Becoming visible opens the signal socket, and opening it catches up once for the edits it could not hear about.
 		tab.visible(true);
-		await until(() => tab.frames.includes("tree.changed"));
+		await tab.changed();
 		const visibleAt = Date.now();
 		const opened =
 		{
@@ -1291,7 +1294,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 			},
 		];
 		await (await store()).signalNudge();
-		await until(() => tab.frames.includes("tree.changed"));
+		await tab.changed();
 		const nudged =
 		{
 			pushes: pushes.length,
@@ -1300,7 +1303,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 		};
 		// Hidden, the object lets go of the socket; the hourly catch-up does not open it again.
 		tab.visible(false);
-		await until(async () => (await signalLog())[0]?.closed === true);
+		await (await store()).signalClosed();
 		pushes.length = 0;
 		// The rows one catch-up costs: the price of each nudge, and of the hourly poll.
 		const {rowsRead, rowsWritten} = await (await store()).measuredSyncAlarm();
@@ -1367,7 +1370,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 		const before = await send("sync-status", "GET");
 		refreshNeeded = true;
 		const due = await (await store()).fetch("http://localhost/__sync-due-now");
-		await until(async () => field((await send("sync-status", "GET")).body, "phase") === "needs_seed");
+		await settled();
 		const stopped =
 		{
 			syncStatus: await send("sync-status", "GET"),
@@ -1389,7 +1392,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 				mirror: true,
 			},
 		);
-		await until(async () => field((await send("sync-status", "GET")).body, "phase") === "idle");
+		await settled();
 		expect(
 			{
 				before,
@@ -1435,14 +1438,13 @@ describe("importing an account from workflowy.com over its stored session", () =
 	{
 		// A visible tab holds the signal socket, which a refused session closes.
 		const tab = await openTab();
-		const signalsBefore = (await signalLog()).length;
 		tab.visible(true);
-		await until(async () => (await signalLog()).length > signalsBefore && tab.frames.includes("tree.changed"));
+		await tab.changed();
 		sessionsExpired = true;
 		pushes.length = 0;
 		upstreamCalls.length = 0;
 		const due = await (await store()).fetch("http://localhost/__sync-due-now");
-		await until(async () => (await connectionStatus()) === "expired");
+		await settled();
 		const queued = await send(
 			"nodes",
 			"POST",
@@ -1452,7 +1454,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 			},
 		);
 		// The write arms the outbox job; its alarm clears it without a drain, since sync is paused.
-		await until(async () => (await alarmDue("outbox")) === null);
+		await settled();
 		const paused =
 		{
 			due: due.status,
@@ -1469,7 +1471,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 		pushes.length = 0;
 		upstreamCalls.length = 0;
 		const signedIn = await connect();
-		await until(async () => pushes.length > 1 && (await outbox()).pending === 0);
+		await settled();
 		const resumed =
 		{
 			signedIn: signedIn.body,
@@ -1572,13 +1574,15 @@ describe("importing an account from workflowy.com over its stored session", () =
 	{
 		treeStalls = true;
 		upstreamCalls.length = 0;
+		// Earlier tests' imports parked their own first chunks, so the wait counts only what this run parks.
+		const parkMark = await (await store()).parkMark();
 		const started = await send("workflowy-import", "POST");
 		// The first chunk lands in R2 while the body is still arriving: the tree is never held whole.
-		await until(async () => (await parkedObjects()).some((key) => key.endsWith("/chunks/0.json")));
+		await (await store()).parked("/chunks/0.json", parkMark);
 		const parkedMidDownload = (await parkedObjects()).map((key) => key.replace(/^imports\/[^/]+\/[^/]+\//u, ""));
 		await (await store()).fetch("http://localhost/__abort").catch(() => null);
 		// Only the alarm the download armed before it started wakes the new instance; no status read helps it along.
-		await until(async () => (await alarmDue("import")) === null);
+		await settled();
 		treeStalls = false;
 		stalledTree?.close();
 		const run = (await send("workflowy-import", "GET")).body as

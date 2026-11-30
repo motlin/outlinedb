@@ -5,6 +5,7 @@ import * as dbSchema from "@outlinedb/shared/db";
 import {drizzle} from "drizzle-orm/durable-sqlite";
 import type {OpInput, OpName, OpOutput, OpResult} from "@outlinedb/web/server-app";
 import {AlarmSchedule} from "../src/alarm-schedule";
+import {AlarmRuns} from "./alarm-runs";
 import {deriveCredentialsKey, openSecret} from "../src/credentials-crypto";
 import type {RowCounts} from "../src/row-meter";
 import {UserStore} from "../src/user-store";
@@ -21,14 +22,101 @@ type Cursor = SqlStorageCursor<Record<string, SqlStorageValue>>;
  */
 const metering = new AsyncLocalStorage<"unmetered" | Cursor[]>();
 
+/**
+ * The keys written to a bucket, in the order they landed, each awaitable by its ending, so a test can wait for an object
+ * while the write is under way. A wait counts only keys landed since a mark taken before the write began, so a key an
+ * earlier run wrote never satisfies it.
+ */
+class BucketWrites
+{
+	private readonly keys: string[] = [];
+	private readonly waiting:
+	{
+		suffix: string;
+		resolve: () => void;
+	}[] = [];
+
+	/** The bucket, recording each key it puts once the put lands. */
+	watch(bucket: R2Bucket): R2Bucket
+	{
+		return new Proxy(
+			bucket,
+			{
+				get: (target, property) =>
+				{
+					if (property === "put")
+					{
+						return async (...args: Parameters<R2Bucket["put"]>) =>
+						{
+							const put = await target.put(...args);
+							this.landed(args[0]);
+							return put;
+						};
+					}
+					const value: unknown = Reflect.get(target, property);
+					if (typeof value !== "function")
+					{
+						return value;
+					}
+					return (...args: unknown[]): unknown => Reflect.apply(value, target, args);
+				},
+			},
+		);
+	}
+
+	/** A mark for {@link written}: how many keys have landed so far. */
+	mark(): number
+	{
+		return this.keys.length;
+	}
+
+	/** Resolve once a key ending in `suffix` has landed since `mark`. */
+	async written(suffix: string, mark: number): Promise<void>
+	{
+		if (this.keys.slice(mark).some((key) => key.endsWith(suffix)))
+		{
+			return;
+		}
+		await new Promise<void>((resolve) =>
+		{
+			this.waiting.push(
+				{
+					suffix,
+					resolve,
+				},
+			);
+		});
+	}
+
+	private landed(key: string): void
+	{
+		this.keys.push(key);
+		for (const waiter of this.waiting.filter(({suffix}) => key.endsWith(suffix)))
+		{
+			this.waiting.splice(this.waiting.indexOf(waiter), 1);
+			waiter.resolve();
+		}
+	}
+}
+
 /** Test-only subclass exposing the DO's raw SQLite state. */
 export class ProbeStore extends UserStore
 {
 	private calls = 0;
+	private readonly alarmRuns = new AlarmRuns(this.ctx.storage);
+	private readonly snapshotWrites: BucketWrites;
 
 	constructor(ctx: DurableObjectState, env: ConstructorParameters<typeof UserStore>[1])
 	{
-		super(ctx, env);
+		const snapshotWrites = new BucketWrites();
+		super(
+			ctx,
+			{
+				...env,
+				SNAPSHOTS: snapshotWrites.watch(env.SNAPSHOTS),
+			},
+		);
+		this.snapshotWrites = snapshotWrites;
 		const {sql} = ctx.storage;
 		const metered = sql.exec.bind(sql);
 		// The prototype's exec, which the row meter shadows with its own property.
@@ -72,6 +160,35 @@ export class ProbeStore extends UserStore
 	override workflowyImportStatus(): WorkflowyImportView
 	{
 		return metering.run("unmetered", () => super.workflowyImportStatus());
+	}
+
+	override async alarm(): Promise<void>
+	{
+		await this.alarmRuns.run(async () => super.alarm());
+	}
+
+	/** Resolve once the alarm runs the tests' requests armed for now have all finished, and none is due. */
+	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
+	async alarmsSettled(): Promise<void>
+	{
+		await this.alarmRuns.settled();
+	}
+
+	/** A mark in the log of objects parked in R2, taken before a run starts, so {@link parked} waits for that run alone. */
+	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
+	parkMark(): number
+	{
+		return this.snapshotWrites.mark();
+	}
+
+	/**
+	 * Resolve once an object whose key ends in `suffix` is parked in R2 after `mark`, though the run may still be under
+	 * way; what earlier runs parked never counts.
+	 */
+	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
+	async parked(suffix: string, mark: number): Promise<void>
+	{
+		await this.snapshotWrites.written(suffix, mark);
 	}
 
 	/** Drain the outbox as the alarm does, counting only the rows the drain read and wrote, and why it failed. */
@@ -139,10 +256,16 @@ export class ProbeStore extends UserStore
 		{
 			connection.frames.push(String(event.data));
 		});
-		server.addEventListener("close", () =>
-		{
-			connection.closed = true;
-		});
+		this.signalCloses.push(
+			new Promise((resolve) =>
+			{
+				server.addEventListener("close", () =>
+				{
+					connection.closed = true;
+					resolve();
+				});
+			}),
+		);
 		this.signalConnections.push(connection);
 		this.signalServer = server;
 		return Promise.resolve(
@@ -163,7 +286,16 @@ export class ProbeStore extends UserStore
 		frames: string[];
 		closed: boolean;
 	}[] = [];
+	/** Settles as the signal socket of the same index closes. */
+	private readonly signalCloses: Promise<void>[] = [];
 	private signalServer: WebSocket | undefined;
+
+	/** Resolve once the newest signal socket closes. */
+	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
+	async signalClosed(): Promise<void>
+	{
+		await this.signalCloses.at(-1);
+	}
 
 	/** Every signal socket the object opened, as JSON: where it went, with which cookie, what it sent, whether it closed. */
 	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC

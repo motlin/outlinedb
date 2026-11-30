@@ -1,13 +1,7 @@
 import {afterAll, beforeAll, describe, expect, it} from "vite-plus/test";
 import {readJson, startHarness} from "./harness";
-import type {UserStore} from "../src/user-store";
 import type {Harness} from "./harness";
-
-const sleep = async (ms: number): Promise<void> =>
-	new Promise((resolve) =>
-	{
-		setTimeout(resolve, ms);
-	});
+import type {EmbeddingProbeStore} from "./embedding-probe-entry";
 
 interface EmbeddingState
 {
@@ -55,13 +49,20 @@ async function embeddingState(h: Harness): Promise<EmbeddingState>
 	return (await probe(h, "/__embeddings")) as EmbeddingState;
 }
 
-async function adminStatus(h: Harness): Promise<AdminStatus>
+async function store(h: Harness): Promise<DurableObjectStub<EmbeddingProbeStore>>
 {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Miniflare types its namespace with undici classes
-	const ns = (await h.mf.getDurableObjectNamespace("USER_STORE")) as unknown as DurableObjectNamespace<UserStore>;
+	const ns = (await h.mf.getDurableObjectNamespace(
+		"USER_STORE",
+	)) as unknown as DurableObjectNamespace<EmbeddingProbeStore>;
+	return ns.getByName("dev");
+}
+
+async function adminStatus(h: Harness): Promise<AdminStatus>
+{
 	// The RPC result is built in another realm, so compare it as JSON; structuredClone keeps that realm's prototypes.
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion, unicorn/prefer-structured-clone -- a JSON copy of the RPC result
-	return JSON.parse(JSON.stringify(await ns.getByName("dev").adminStatus())) as AdminStatus;
+	return JSON.parse(JSON.stringify(await (await store(h)).adminStatus())) as AdminStatus;
 }
 
 async function related(
@@ -98,18 +99,18 @@ async function related(
 	};
 }
 
-async function untilIdle(h: Harness, phase: string): Promise<AdminStatus>
+/** Wait out the embedding runs the requests so far armed, then read what they left. */
+async function settledEmbeddings(h: Harness): Promise<
 {
-	for (let i = 0; i < 200; i++)
-	{
-		const current = await adminStatus(h);
-		if (current.embeddings?.phase === phase && current.embeddings.queued === 0)
-		{
-			return current;
-		}
-		await sleep(50);
-	}
-	throw new Error(`embeddings did not reach ${phase}: ${JSON.stringify(await adminStatus(h))}`);
+	admin: AdminStatus["embeddings"];
+	state: EmbeddingState;
+}>
+{
+	await (await store(h)).alarmsSettled();
+	return {
+		admin: (await adminStatus(h)).embeddings,
+		state: await embeddingState(h),
+	};
 }
 
 describe("related notes on the Worker", () =>
@@ -170,12 +171,23 @@ describe("related notes on the Worker", () =>
 	{
 		await probe(h, "/__ai-status?value=requested");
 		await related(h, "garden");
-		await untilIdle(h, "ready");
-		await expect(embeddingState(h)).resolves.toStrictEqual(
+		const {admin, state} = await settledEmbeddings(h);
+		expect(
 			{
-				status: "finished",
-				indexed: ["garden", "kitchen"],
-				batches: [2],
+				phase: admin?.phase,
+				queued: admin?.queued,
+				state,
+			},
+		).toStrictEqual(
+			{
+				phase: "ready",
+				queued: 0,
+				state:
+				{
+					status: "finished",
+					indexed: ["garden", "kitchen"],
+					batches: [2],
+				},
 			},
 		);
 		await expect(related(h, "garden")).resolves.toStrictEqual(
@@ -190,15 +202,18 @@ describe("related notes on the Worker", () =>
 	{
 		await node(h, "pesto", "Pesto", "basil");
 		await related(h, "garden");
-		await untilIdle(h, "ready");
-		const state = await embeddingState(h);
+		const {admin, state} = await settledEmbeddings(h);
 		expect(
 			{
+				phase: admin?.phase,
+				queued: admin?.queued,
 				indexed: state.indexed,
 				last: state.batches.at(-1),
 			},
 		).toStrictEqual(
 			{
+				phase: "ready",
+				queued: 0,
 				indexed: ["basil", "garden", "kitchen"],
 				last: 1,
 			},
@@ -213,9 +228,7 @@ describe("related notes on the Worker", () =>
 
 	it("drops every vector of the account when the account is deleted", async () =>
 	{
-		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Miniflare types its namespace with undici classes
-		const ns = (await h.mf.getDurableObjectNamespace("USER_STORE")) as unknown as DurableObjectNamespace<UserStore>;
-		await ns.getByName("dev").deleteAccount();
+		await (await store(h)).deleteAccount();
 		await expect(probe(h, "/__vectors")).resolves.toStrictEqual([]);
 	});
 });

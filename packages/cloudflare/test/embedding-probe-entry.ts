@@ -5,6 +5,7 @@ import {drizzle} from "drizzle-orm/durable-sqlite";
 import type {Embedder} from "../src/embeddings";
 import {UserStore} from "../src/user-store";
 import worker from "../src/worker";
+import {AlarmRuns} from "./alarm-runs";
 import {FAR_FUTURE_DATE, systemTimeAt} from "@outlinedb/shared/temporal";
 
 /** A deterministic vector per text: letter counts, plus one so no vector is all zeros. */
@@ -32,6 +33,19 @@ export class EmbeddingProbeStore extends UserStore
 {
 	private readonly memoryIndex = new MemoryEmbeddingIndex();
 	private readonly embedded: string[][] = [];
+	private readonly alarmRuns = new AlarmRuns(this.ctx.storage);
+
+	override async alarm(): Promise<void>
+	{
+		await this.alarmRuns.run(async () => super.alarm());
+	}
+
+	/** Resolve once the alarm runs the tests' requests armed for now have all finished, and none is due. */
+	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
+	async alarmsSettled(): Promise<void>
+	{
+		await this.alarmRuns.settled();
+	}
 
 	protected override embeddingBindings():
 	{
