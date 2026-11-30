@@ -7,8 +7,9 @@ vi.mock("../src/client/hooks/use-saving.js", () => (
 	trackReplay: async <T>(promise: Promise<T>) => promise,
 }));
 
-const {planAddChild} = await import("../src/client/tree-ops.js");
+const {addChildRequest, planAddChild, planPrependChild} = await import("../src/client/tree-ops.js");
 const {createNode, insertOptimisticCreate} = await import("../src/client/hooks/use-nodes.js");
+const {pendingCreates} = await import("../src/client/pending-creates.js");
 
 const bodies: unknown[] = [];
 
@@ -36,6 +37,8 @@ function stubFetch(): void
 afterEach(() =>
 {
 	bodies.length = 0;
+	// The mutation's settle hook normally ends the optimistic create; without it the next create would wait on this one.
+	pendingCreates.end("new");
 });
 
 describe("create request body", () =>
@@ -47,39 +50,31 @@ describe("create request body", () =>
 			{
 				childCount: 2,
 				zoomedId: "p",
-				shapeLayout: null,
+				shapeLayout: "todo",
 			},
 		);
-		const request =
-		{
-			parent_id: plan.parent_id,
-			name: plan.name,
-			index: plan.index,
-			at_end: plan.at_end,
-		};
+		const request = addChildRequest(plan, "new");
 		insertOptimisticCreate(new QueryClient(), request);
 		await createNode(request);
 		expect(bodies).toStrictEqual([
 			{
+				id: "new",
 				parent_id: "p",
 				name: "",
+				layoutMode: "todo",
 			},
 		]);
 	});
 
-	it("still sends index and after_id for an exact-index create", async () =>
+	it("sends index 0 and after_id null, with no layout, for the tab bar's prepend plan", async () =>
 	{
 		stubFetch();
-		const request =
-		{
-			parent_id: "p",
-			name: "",
-			index: 0,
-		};
+		const request = addChildRequest(planPrependChild("p"), "new");
 		insertOptimisticCreate(new QueryClient(), request);
 		await createNode(request);
 		expect(bodies).toStrictEqual([
 			{
+				id: "new",
 				parent_id: "p",
 				name: "",
 				index: 0,

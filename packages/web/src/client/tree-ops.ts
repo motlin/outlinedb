@@ -75,15 +75,15 @@ export function dropIndex(
 	return target + (position === "below" ? 1 : 0);
 }
 
-/** Payload for the add-child button: an empty last child of the zoomed item. */
+/** Payload for an add-child command: an empty child of the zoomed item, last (the "+" button) or first (the tab bar's prepend). */
 export interface AddChildPlan
 {
 	parent_id: string | undefined;
 	index: number;
 	name: string;
 	layoutMode: string | null;
-	/** Append after the server's LIVE last child, not after the last row this client has cached. */
-	at_end: true;
+	/** True: append after the server's LIVE last child, not after the last row this client has cached. False: the exact slot `index`. */
+	at_end: boolean;
 }
 
 /**
@@ -174,20 +174,42 @@ export function planAddChild({
 	};
 }
 
-/** The create request that carries out `plan` under the client-generated `id`; a bullet stores no layout. */
+/**
+ * Plan the mobile tab bar's "+" (upstream `prepend_child`, `WF.Item.add({priority: 0})`): an empty first child of the
+ * zoomed item. Upstream calls no `shapeLike` here, so the new row is a plain bullet whatever its siblings are.
+ */
+export function planPrependChild(zoomedId: string | null): AddChildPlan
+{
+	return {
+		parent_id: zoomedId ?? undefined,
+		index: 0,
+		name: "",
+		layoutMode: null,
+		at_end: false,
+	};
+}
+
+/** The create request that carries out `plan` under the client-generated `id`: `at_end` and `layoutMode` only when they say something, so a bullet stores no layout and an exact-index create names its slot. */
 export function addChildRequest(
 	plan: AddChildPlan,
 	id: string,
-): Omit<AddChildPlan, "layoutMode"> &
+): Omit<AddChildPlan, "layoutMode" | "at_end"> &
 {
 	id: string;
+	at_end?: true;
 	layoutMode?: string;
 }
 {
-	const {layoutMode, ...rest} = plan;
+	const {layoutMode, at_end: atEnd, ...rest} = plan;
 	return {
 		id,
 		...rest,
+		...(atEnd
+			?
+				{
+					at_end: true,
+				}
+			: {}),
 		...(layoutMode === null
 			? {}
 			:

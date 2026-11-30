@@ -1,5 +1,5 @@
 import {useQueryClient} from "@tanstack/react-query";
-import {useCreateNode, useChildren} from "../hooks/use-nodes.js";
+import {useCreateNode} from "../hooks/use-nodes.js";
 import {useNavigateToToday} from "../hooks/use-navigate-to-today.js";
 import {useStableNavigate} from "../hooks/use-stable-navigate.js";
 import {isAndroid} from "../is-mobile.js";
@@ -8,7 +8,7 @@ import {cachedResolvedId} from "../node-cache.js";
 import {stepNav} from "../navigation.js";
 import {activeZoomedId, useOutlineStore} from "../stores/outline.js";
 import {useSheetStore} from "../stores/sheet.js";
-import {lastChildShapeLayout, planAddChild} from "../tree-ops.js";
+import {addChildRequest, planPrependChild} from "../tree-ops.js";
 import type {FaIconKey} from "./fa-icons.js";
 import {FaIcon} from "./fa-icons.js";
 
@@ -79,7 +79,7 @@ function focusMobileSearch(): void
 	});
 }
 
-/** The tab bar wired to the leftbar, history, add-child, today and search commands. */
+/** The tab bar wired to the leftbar, history, prepend-child, today and search commands. */
 export function MobileTabBar()
 {
 	const queryClient = useQueryClient();
@@ -87,7 +87,6 @@ export function MobileTabBar()
 	const navigateToToday = useNavigateToToday();
 	const createNode = useCreateNode();
 	const zoomedId = useOutlineStore(activeZoomedId);
-	const {data: children} = useChildren(zoomedId);
 	const canGoBack = useOutlineStore(
 		(state) => (state.panes.length > 0 ? state.mainPaneHistory.back : state.nav.back).length > 0,
 	);
@@ -101,29 +100,8 @@ export function MobileTabBar()
 	}
 	const addChild = () =>
 	{
-		const existing = children ?? [];
-		const plan = planAddChild(
-			{
-				childCount: existing.length,
-				zoomedId,
-				shapeLayout: lastChildShapeLayout(queryClient, zoomedId, existing.at(-1)),
-			},
-		);
 		const id = crypto.randomUUID();
-		createNode.mutate(
-			{
-				id,
-				parent_id: plan.parent_id,
-				name: plan.name,
-				index: 0,
-				...(plan.layoutMode === null
-					? {}
-					:
-						{
-							layoutMode: plan.layoutMode,
-						}),
-			},
-		);
+		createNode.mutate(addChildRequest(planPrependChild(zoomedId), id));
 		useOutlineStore.getState().resumeEditing(id, 0);
 	};
 	const buttons: TabBarButton[] = [
