@@ -104,6 +104,12 @@ Pass the printed element as `name` to `outlinedb_node_create`. `startMonth`/`sta
 <b><i>bold and italic</i></b>
 ```
 
+### What names do not keep
+
+- Workflowy flattens a newline in a node name to a space.
+- Two `*` in one name become `<i>...</i>`, even inside `<code>`. Write `&#42;` for a literal asterisk.
+- A note keeps newlines, tabs, `*`, `<` and `&` byte for byte, so code belongs in a note, not a name.
+
 ## Colors
 
 Colors use `<span>` with CSS classes:
