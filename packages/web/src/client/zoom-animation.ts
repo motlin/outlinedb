@@ -1,3 +1,6 @@
+import type {QueryClient} from "@tanstack/react-query";
+import {isBoard} from "./board.js";
+import {readNode} from "./node-cache.js";
 /** Upstream's zoom transition length. */
 export const ZOOM_MS = 200;
 /** Fallback for the animations' finish, should one never settle. */
@@ -404,13 +407,14 @@ function zoomTitleElement(): HTMLElement | null
 	return document.querySelector<HTMLElement>(".project.root");
 }
 
-/** Whether this browser should play the zoom animation; `board` says if either side is a board. */
-export function zoomAnimationEnabled(board: boolean): boolean
+/** Whether this browser should play the zoom animation from `fromId` to `toId` (null for Home): never when either side is a board. */
+export function zoomAnimationEnabled(queryClient: QueryClient, fromId: string | null, toId: string | null): boolean
 {
+	const board = (id: string | null) => id !== null && isBoard(readNode(queryClient, id)?.data.layoutMode);
 	return zoomAnimationAllowed(
 		{
 			mobile: document.body.classList.contains("is-mobile"),
-			board,
+			board: board(fromId) || board(toId),
 			reducedMotion: globalThis.matchMedia("(prefers-reduced-motion: reduce)").matches,
 		},
 	);

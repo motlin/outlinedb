@@ -110,9 +110,8 @@ export async function zoomTo(
 	// zoomed node, so zooming out is `last_selected` or zooming home from a node.
 	const isOut = focus === "last_selected" || (destination === null && zoomedNodeId !== null);
 	const movingId = isOut ? zoomedNodeId : targetId;
-	const isBoard = (id: string | null) => id !== null && readNode(queryClient, id)?.data.layoutMode === "board";
 	const animate =
-		paneId === null && movingId !== null && zoomAnimationEnabled(isBoard(zoomedNodeId) || isBoard(destination));
+		paneId === null && movingId !== null && zoomAnimationEnabled(queryClient, zoomedNodeId, destination);
 	const runStep = async (step: ZoomStep): Promise<void> =>
 	{
 		switch (step)

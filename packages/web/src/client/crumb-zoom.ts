@@ -3,7 +3,6 @@ import type {QueryClient} from "@tanstack/react-query";
 import {useCallback} from "react";
 import {useStableNavigate} from "./hooks/use-stable-navigate.js";
 import {goToNode} from "./navigation.js";
-import {readNode} from "./node-cache.js";
 import {useOutlineStore} from "./stores/outline.js";
 import type {NavigateFn} from "./stores/outline.js";
 import {ZOOMING_CLASS, runZoomAnimation, waitForAnyZoomRow, zoomAnimationEnabled} from "./zoom-animation.js";
@@ -77,8 +76,7 @@ async function zoomOutToCrumb(
 {
 	const from = useOutlineStore.getState().zoomedNodeId;
 	goToNode(navigate, ancestorId);
-	const isBoard = (id: string | null) => id !== null && readNode(queryClient, id)?.data.layoutMode === "board";
-	if (rows.length === 0 || !zoomAnimationEnabled(isBoard(from) || isBoard(ancestorId)))
+	if (rows.length === 0 || !zoomAnimationEnabled(queryClient, from, ancestorId))
 	{
 		return;
 	}
