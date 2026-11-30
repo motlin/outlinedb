@@ -421,6 +421,20 @@ describe("remote transactions reach the nodes change feed", () =>
 									nm: "New",
 									no: "Its note",
 									ct: 1000,
+									// Captured from workflowy.com: a calendar day logs its kept metadata in the tree.
+									metadata:
+									{
+										layoutMode: "board",
+										restorableUniqueNode: true,
+										numbered_start: 4,
+										calendar:
+										{
+											level: "day",
+											value: "2",
+											timestamp: 4_071_013_200_000,
+											dateId: 20_990_102,
+										},
+									},
 									ch: [
 										{
 											id: "C",
@@ -482,6 +496,20 @@ describe("remote transactions reach the nodes change feed", () =>
 			{
 				...shape(body),
 				contents: contents(body),
+				meta: Object.fromEntries(
+					body.children.flatMap(({nodes}) =>
+						nodes
+							.filter((n) => n.id === "N")
+							.map((n) => [
+								n.id,
+								{
+									data: n.data,
+									numberedStart: n.numberedStart,
+									calendar: n.calendar,
+								},
+							]),
+					),
+				),
 			},
 		).toStrictEqual(
 			{
@@ -544,6 +572,26 @@ describe("remote transactions reach the nodes change feed", () =>
 						note: null,
 						completedAt: null,
 						modifiedAt: REPLAY_SEC,
+					},
+				},
+				meta:
+				{
+					N:
+					{
+						data:
+						{
+							layoutMode: "board",
+						},
+						numberedStart: 4,
+						calendar:
+						{
+							level: "day",
+							dateId: 20_990_102,
+							root: false,
+							foundDates: null,
+							dayPrefix: null,
+							restorableUniqueNode: true,
+						},
 					},
 				},
 			},

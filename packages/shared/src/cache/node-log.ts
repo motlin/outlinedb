@@ -41,7 +41,7 @@ import {normalizeLayoutMode} from "./cache-temporal.js";
 import type {LoggedOp} from "./relationship-log.js";
 import type {UnitOfWork} from "./node-composite.js";
 import {inIds} from "./in-ids.js";
-import {writeInternalMetadata} from "./internal-metadata.js";
+import {keptInternalMetadata, writeInternalMetadata} from "./internal-metadata.js";
 import type {InternalMetadata} from "./internal-metadata.js";
 import {DEFAULT_ORDER_KEY, orderKeysFor} from "./order-key.js";
 import {pendingAspects} from "./outbox.js";
@@ -243,12 +243,30 @@ interface CreatedNode
 	createdAt: Date;
 	completedAt: Date | null;
 	layoutMode: string | null;
+	/** The tree's kept metadata (calendar, numbered_start, ...) without `s3File`, which `file-log.ts` writes. */
+	internal: InternalMetadata | undefined;
 	/** Set when a later op in the batch edits the node; else its `createdAt`. */
 	modifiedAt?: Date;
 }
 
 const noteOrNull = (note: string | null | undefined): string | null =>
 	note === undefined || note === null || note === "" ? null : note;
+
+/** A created tree's kept metadata, minus `s3File`; undefined when nothing is left. */
+function createdInternalMetadata(metadata: unknown): InternalMetadata | undefined
+{
+	if (typeof metadata !== "object" || metadata === null || Array.isArray(metadata))
+	{
+		return undefined;
+	}
+	const kept = keptInternalMetadata(Object.fromEntries(Object.entries(metadata)));
+	if (kept === undefined)
+	{
+		return undefined;
+	}
+	const {s3File: _s3File, ...rest} = kept;
+	return Object.keys(rest).length === 0 ? undefined : rest;
+}
 
 function layoutModeOf(metadata: unknown): string | null
 {
@@ -500,6 +518,7 @@ class TreeModel
 					createdAt: new Date(createdAt * 1000),
 					completedAt: tree.cp === undefined ? null : new Date(this.toUnixSec(tree.cp) * 1000),
 					layoutMode: layoutModeOf(tree.metadata),
+					internal: createdInternalMetadata(tree.metadata),
 				},
 			);
 			this.parents.set(tree.id, parentId);
@@ -887,6 +906,14 @@ function writeModel(unitOfWork: UnitOfWork, model: TreeModel): string[]
 			)
 			.run();
 	}
+	writeInternalMetadata(
+		unitOfWork,
+		new Map(
+			[...model.created].flatMap(([id, node]) =>
+				node.internal === undefined ? [] : [[id, node.internal] as const],
+			),
+		),
+	);
 	writeRestored(unitOfWork, model, orderKeys);
 	const kept = (id: string): boolean => !model.deleted.has(id) && !model.created.has(id) && !model.restored.has(id);
 	const contentIds = new Set([...model.startParents.keys(), ...model.changes.keys()].filter(kept));
