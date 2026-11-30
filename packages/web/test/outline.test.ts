@@ -513,13 +513,36 @@ describe("outline store expansion", () =>
 			);
 		});
 
-		it("retries a page-load GET through an API restart (502, refused connection) without logging", async () =>
+		it("makes one attempt on a restarting API's 502, empty body or dropped connection and asks to reload", async () =>
 		{
-			const {store, loadExpansion} = await loadModules();
-			const errors = vi.spyOn(console, "error").mockImplementation(() => {});
-			vi.useFakeTimers();
-			fetchMock
-				.mockImplementationOnce(async () =>
+			async function loadAgainst(answer: () => Promise<Response>)
+			{
+				const {store, loadExpansion} = await loadModules();
+				const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+				fetchMock.mockReset();
+				fetchMock.mockImplementation(answer);
+				vi.useFakeTimers();
+				const loading = loadExpansion();
+				await vi.runAllTimersAsync();
+				await loading;
+				const logged = [...errors.mock.calls];
+				vi.useRealTimers();
+				errors.mockRestore();
+				return {
+					expandedIds: store.getState().expandedIds,
+					calls: calls(),
+					notifications: store.getState().errorNotifications.map(({message, type}) => (
+					{
+						message,
+						type,
+					})),
+					errors: logged,
+				};
+			}
+
+			const results =
+			{
+				badGateway: await loadAgainst(async () =>
 					Promise.resolve(
 						new Response(
 							"Bad Gateway",
@@ -528,51 +551,34 @@ describe("outline store expansion", () =>
 							},
 						),
 					),
-				)
-				.mockImplementationOnce(async () => Promise.reject(new TypeError("Failed to fetch")))
-				.mockImplementationOnce(async () =>
-					Promise.resolve(
-						Response.json(
-							{
-								version: "aaaaaaaaaaaaaaaa",
-								expandedIds: ["a"],
-							},
-						),
-					),
-				);
-			const loading = loadExpansion();
-			await vi.runAllTimersAsync();
-			await loading;
-			const logged = [...errors.mock.calls];
-			vi.useRealTimers();
-			errors.mockRestore();
-			expect(
+				),
+				emptyBody: await loadAgainst(async () => Promise.resolve(new Response(""))),
+				refused: await loadAgainst(async () => Promise.reject(new TypeError("Failed to fetch"))),
+			};
+
+			const once = (detail: string) => (
+			{
+				expandedIds: new Set(),
+				calls: [
+					{
+						url: "/api/v1/expansion",
+						method: undefined,
+						body: undefined,
+					},
+				],
+				notifications: [
+					{
+						message: `Could not load expanded levels (${detail}); the API may be restarting. Reload to try again.`,
+						type: "error",
+					},
+				],
+				errors: [],
+			});
+			expect(results).toStrictEqual(
 				{
-					expandedIds: store.getState().expandedIds,
-					calls: calls(),
-					errors: logged,
-				},
-			).toStrictEqual(
-				{
-					expandedIds: new Set(["a"]),
-					calls: [
-						{
-							url: "/api/v1/expansion",
-							method: undefined,
-							body: undefined,
-						},
-						{
-							url: "/api/v1/expansion",
-							method: undefined,
-							body: undefined,
-						},
-						{
-							url: "/api/v1/expansion",
-							method: undefined,
-							body: undefined,
-						},
-					],
-					errors: [],
+					badGateway: once("HTTP 502"),
+					emptyBody: once("HTTP 200 with a body that is not JSON"),
+					refused: once("Failed to fetch"),
 				},
 			);
 		});

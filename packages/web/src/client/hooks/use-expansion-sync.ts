@@ -35,12 +35,6 @@ const EXPANSION_FETCH_TIMEOUT_MS = 30_000;
  */
 const LOCAL_CHANGE_GRACE_MS = 5000;
 
-/**
- * The page-load GET waits out an API server restart (the dev proxy's 502/504, or a refused connection) on this backoff,
- * about 23s in all, instead of logging an error and leaving the page without the account's expanded levels.
- */
-const LOAD_RETRY_DELAYS_MS = [1000, 2000, 4000, 8000, 8000];
-
 let loading: Promise<void> | undefined;
 let loadSettled = false;
 /** The change feed's cursor: the `version` of the last answer applied. */
@@ -61,27 +55,52 @@ export async function loadExpansion(): Promise<void>
 
 async function fetchInitial(): Promise<void>
 {
+	let response: Response;
 	try
 	{
-		const response = await fetchThroughRestart("/api/v1/expansion", LOAD_RETRY_DELAYS_MS);
-		if (response.status === 503)
-		{
-			disableExpansionPersistence();
-			return;
-		}
-		if (!response.ok)
-		{
-			console.error(`Failed to load expansion: ${response.status}`);
-			return;
-		}
-		const body = await readJson<ExpansionChangesResponse>(response);
-		applyExpandedIds(body.expandedIds ?? []);
-		({version} = body);
+		response = await fetchExpansionBody("/api/v1/expansion");
 	}
 	catch (error)
 	{
-		console.error("Failed to load expansion", error);
+		notifyLoadFailed(error instanceof Error ? error.message : String(error));
+		return;
 	}
+	if (response.status === 503)
+	{
+		disableExpansionPersistence();
+		return;
+	}
+	if (!response.ok)
+	{
+		notifyLoadFailed(`HTTP ${response.status}`);
+		return;
+	}
+	let body: ExpansionChangesResponse;
+	try
+	{
+		body = await readJson<ExpansionChangesResponse>(response);
+	}
+	catch
+	{
+		notifyLoadFailed(`HTTP ${response.status} with a body that is not JSON`);
+		return;
+	}
+	applyExpandedIds(body.expandedIds ?? []);
+	({version} = body);
+}
+
+/**
+ * The page load found no expanded levels to show. `tsx watch` restarts the dev API on each save while Vite reloads the
+ * page, so the first GET can land in the restart window, where the proxy answers 502/504, an empty body or a dropped
+ * connection. Say so on the page instead of retrying out of sight.
+ */
+function notifyLoadFailed(detail: string): void
+{
+	useOutlineStore
+		.getState()
+		.addErrorNotification(
+			`Could not load expanded levels (${detail}); the API may be restarting. Reload to try again.`,
+		);
 }
 
 /**
@@ -178,33 +197,6 @@ async function fetchExpansionBody(url: string): Promise<Response>
 	{
 		clearTimeout(timer);
 	}
-}
-
-/** GET `url`, retrying after each delay while the API server is restarting; the last attempt's outcome is returned. */
-async function fetchThroughRestart(url: string, retryDelaysMs: readonly number[]): Promise<Response>
-{
-	for (const delayMs of retryDelaysMs)
-	{
-		try
-		{
-			// oxlint-disable-next-line no-await-in-loop -- each retry waits on the one before it.
-			const response = await fetchExpansionBody(url);
-			if (response.status !== 502 && response.status !== 504)
-			{
-				return response;
-			}
-		}
-		catch
-		{
-			// A refused connection: the API server is between processes.
-		}
-		// oxlint-disable-next-line no-await-in-loop -- the backoff is sequential by design.
-		await new Promise((resolve) =>
-		{
-			setTimeout(resolve, delayMs);
-		});
-	}
-	return fetchExpansionBody(url);
 }
 
 function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>): boolean
