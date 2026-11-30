@@ -2488,12 +2488,6 @@ code
 	}
 }
 
-/* Jump menu (upstream switcher): the dialog shadow that upstream's desktop: shadow utility names */
-.dialog-backdrop .wf-dialog
-{
-	box-shadow: var(--wf-box-shadow-m);
-}
-
 /* ================================
    Related Nodes Panel Styles
    ================================ */

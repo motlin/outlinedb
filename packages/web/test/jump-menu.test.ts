@@ -528,4 +528,10 @@ describe("jump menu styles", () =>
 		const styles = readFileSync(fileURLToPath(new URL("../src/client/styles.css", import.meta.url)), "utf8");
 		expect(hasSelector(styles, /\.jump-menu-/u)).toBe(false);
 	});
+
+	it("adds no box-shadow to .dialog-backdrop .wf-dialog", () =>
+	{
+		const styles = readFileSync(fileURLToPath(new URL("../src/client/styles.css", import.meta.url)), "utf8");
+		expect(hasSelector(styles, /\.dialog-backdrop \.wf-dialog/u)).toBe(false);
+	});
 });
