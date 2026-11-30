@@ -694,7 +694,6 @@ function BacklinksSection({rootId, items, depth}: {rootId: string; items: Backli
 						<OutlineRow
 							key={item.node.id}
 							backlinkCrumbs={item.crumbs}
-							fitCrumbs
 							depth={depth + 1}
 							node={item.node}
 						/>
@@ -822,7 +821,6 @@ function FoundDatesSection({dayId, items, depth}: {dayId: string; items: FoundDa
 						<OutlineRow
 							key={item.node.id}
 							backlinkCrumbs={item.crumbs}
-							fitCrumbs
 							depth={depth + 1}
 							node={item.node}
 						/>
@@ -1019,7 +1017,7 @@ function ReferencesRootChildren({targetId, addChild}: {targetId: string; addChil
 	return (
 		<div className={ROOT_CHILDREN_CLASS}>
 			{items.map((item) => (
-				<OutlineRow key={item.node.id} backlinkCrumbs={item.crumbs} fitCrumbs depth={1} node={item.node} />
+				<OutlineRow key={item.node.id} backlinkCrumbs={item.crumbs} depth={1} node={item.node} />
 			))}
 			{addChild}
 		</div>

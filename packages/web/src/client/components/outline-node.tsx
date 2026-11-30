@@ -40,7 +40,7 @@ import {useRowState} from "../hooks/use-row-state.js";
 import {isSearchExpanded} from "../search-filter.js";
 import {SLIDE_WAIT_MS, expansionSlide, pendingSlideAction} from "../children-slide.js";
 import {isSearchHalfExpanded, searchClasses, withClasses} from "../search-classes.js";
-import {FlatCrumbs, LeftCollapsingCrumbs} from "./breadcrumbs.js";
+import {LeftCollapsingCrumbs} from "./breadcrumbs.js";
 import {EditableNote} from "./editable-note.js";
 import {DayTitlePrefix} from "./day-title-prefix.js";
 import {editableText} from "./editable-text.js";
@@ -649,12 +649,10 @@ function rowProjectClassName(
 }
 
 /**
- * Upstream's backlink breadcrumbs (`ui.item.name.beforebegin.backlink_breadcrumbs`):
- * the source's ancestors in gray above the backlink row, with Home only for a
- * top-level source. A local adaptation lays backlink crumbs out flat, without the
- * header's truncation engine; Found Dates crumbs (`fitted`) collapse from the left to fit.
+ * Upstream's backlink and Found Dates crumbs (`sE4`, `My0`): `GuiCrumbs.Widget{threeDotPosition:"left", hideCurrent,
+ * showHome: source is top level, minItemWidth 80, useProjectClientRect}`.
  */
-function BacklinkCrumbs({crumbs, fitted}: {crumbs: BacklinkCrumb[]; fitted: boolean})
+function BacklinkCrumbs({crumbs}: {crumbs: BacklinkCrumb[]})
 {
 	const items =
 		crumbs.length === 0
@@ -672,7 +670,7 @@ function BacklinkCrumbs({crumbs, fitted}: {crumbs: BacklinkCrumb[]; fitted: bool
 				}));
 	return (
 		<div className="text-xs mobile:text-s text-tertiary mt-m ml-xl mobile:ml-2xl leading-s">
-			{fitted ? <LeftCollapsingCrumbs crumbs={items} /> : <FlatCrumbs crumbs={items} />}
+			<LeftCollapsingCrumbs crumbs={items} useProjectClientRect />
 		</div>
 	);
 }
@@ -688,7 +686,6 @@ export const OutlineRow = memo(function OutlineRow({
 	node,
 	depth = 1,
 	backlinkCrumbs,
-	fitCrumbs = false,
 	number,
 	boardRole,
 	columnMode,
@@ -706,8 +703,6 @@ export const OutlineRow = memo(function OutlineRow({
 	depth?: number;
 	/** A backlink item's source crumbs, rendered before `.name`. */
 	backlinkCrumbs?: BacklinkCrumb[];
-	/** Collapse the crumbs from the left to fit the row, as Found Dates rows do. */
-	fitCrumbs?: boolean;
 	/** The row is a column or card of a board. */
 	boardRole?: BoardRowRole;
 	/** A column's search mode: unmatched columns render collapsed (see `boardColumnsVisibleInSearch`). */
@@ -873,7 +868,7 @@ export const OutlineRow = memo(function OutlineRow({
 							}
 			}
 		>
-			{backlinkCrumbs ? <BacklinkCrumbs crumbs={backlinkCrumbs} fitted={fitCrumbs} /> : null}
+			{backlinkCrumbs ? <BacklinkCrumbs crumbs={backlinkCrumbs} /> : null}
 			<NodeName
 				depth={depth}
 				editingClickPosition={editingClickPosition}

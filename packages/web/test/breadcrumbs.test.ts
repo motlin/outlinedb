@@ -134,8 +134,9 @@ vi.stubGlobal(
 	},
 );
 
-const {Breadcrumbs, BreadcrumbOverflowMenu, FlatCrumbs, LeftCollapsingCrumbs, handleCrumbClick, preventCrumbMouseDown} =
+const {Breadcrumbs, BreadcrumbOverflowMenu, LeftCollapsingCrumbs, handleCrumbClick, preventCrumbMouseDown} =
 	await import("../src/client/components/breadcrumbs.js");
+const {createBreadcrumbLayout} = await import("../src/client/breadcrumb-layout.js");
 
 const CRUMB_CLASS =
 	"breadcrumb-item flex-shrink-0 whitespace-nowrap overflow-hidden truncate {state}\n    data-hj-suppress hover:pointer-fine:opacity-100 hover:pointer-fine:underline cursor-pointer";
@@ -424,6 +425,7 @@ function renderLeft(
 		name?: string | null;
 		dayDateId?: number | null;
 	}[],
+	useProjectClientRect = false,
 ): string
 {
 	return renderToStaticMarkup(
@@ -431,13 +433,116 @@ function renderLeft(
 			LeftCollapsingCrumbs,
 			{
 				crumbs,
+				useProjectClientRect,
 			},
 		),
 	);
 }
 
-describe("LeftCollapsingCrumbs labels", () =>
+/** The BCT fixture's crumbs: the sandbox, then eight nested 66-character ancestors. */
+const NINE_BCT_CRUMBS = [
+	{
+		id: "sandbox-uuid",
+		isRoot: false,
+		name: "🧪 Sync sandbox",
+	},
+	...Array.from(
+		{
+			length: 8,
+		},
+		(_, index) => (
+		{
+			id: `bct${index + 1}-uuid`,
+			isRoot: false,
+			name: `BCT level ${index + 1} with a fairly long ancestor name for crumb truncation`,
+		}),
+	),
+];
+
+/** The crumbs' `[id, max-width]` pairs and top-level tags, as upstream's Widget lays them out at `width`. */
+function leftLayoutAt(width: number):
 {
+	tags: string[];
+	maxWidths: [string, number | null][];
+}
+{
+	const layout = createBreadcrumbLayout(
+		{
+			minItemWidth: 80,
+			threeDotPosition: "left",
+		},
+		(label) => label.length * 7,
+	);
+	const visible = layout.calculateVisibleItems(
+		NINE_BCT_CRUMBS.map(({id, name}) => (
+		{
+			id,
+			label: name,
+		})),
+		width,
+		[],
+	);
+	const groups = layout.getItemGroups(visible);
+	const tags = groups.flatMap((items) => (items[0]?.group === 1 ? ["div"] : items.map(() => "a")));
+	return {
+		tags: tags.flatMap((tag, index) => (index === 0 ? [tag] : ["svg", tag])),
+		maxWidths: groups
+			.filter((items) => items[0]?.group !== 1)
+			.flat()
+			.map((item) => [item.id, item.truncateWidth]),
+	};
+}
+
+function leftMarkupLayout(html: string):
+{
+	tags: string[];
+	maxWidths: [string, number | null][];
+}
+{
+	return {
+		tags: childTags(html),
+		maxWidths: [
+			...html.matchAll(
+				/<a class="[^"]*"(?: style="max-width:([\d.]+)px")? href="[^"]*" data-item-id="([^"]+)"/gu,
+			),
+		].map(([, width, id]) => [id, Number(width) || null]),
+	};
+}
+
+describe("LeftCollapsingCrumbs", () =>
+{
+	it("lays out for width 0 on the first frame with useProjectClientRect, like upstream's Widget", () =>
+	{
+		const layout = leftLayoutAt(0);
+		expect(layout.tags[0]).toBe("div");
+		expect(leftMarkupLayout(renderLeft(NINE_BCT_CRUMBS, true))).toStrictEqual(layout);
+	});
+
+	it("lays out for innerWidth on the first frame without useProjectClientRect", () =>
+	{
+		expect(leftMarkupLayout(renderLeft(NINE_BCT_CRUMBS))).toStrictEqual(leftLayoutAt(1272));
+	});
+
+	it("separates crumbs with a chevron", () =>
+	{
+		expect(
+			renderLeft([
+				{
+					id: "a-uuid",
+					isRoot: false,
+					name: "A",
+				},
+				{
+					id: "b-uuid",
+					isRoot: false,
+					name: "B",
+				},
+			]),
+		).toBe(
+			`${CONTAINER_OPEN}<a class="${crumbClass(false)}" href="/#/a-uuid" data-item-id="a-uuid">A</a>${SEPARATOR}<a class="${crumbClass(false)}" href="/#/b-uuid" data-item-id="b-uuid">B</a></div>`,
+		);
+	});
+
 	it("prefixes a today crumb with Today when the calendar keeps Friendly day names", () =>
 	{
 		calendarSettingsState.dayPrefix = true;
@@ -484,99 +589,6 @@ describe("LeftCollapsingCrumbs labels", () =>
 		dateSettingsState.dateFormat = "ddd, MMM D";
 		expect(html.slice(html.indexOf("<a "))).toBe(
 			`<a class="${crumbClass(false)}" href="/#/day-uuid" data-item-id="day-uuid">03/05/2020</a></div>`,
-		);
-	});
-});
-
-function renderFlat(
-	crumbs:
-	{
-		id: string;
-		isRoot: boolean;
-		name?: string | null;
-		dayDateId?: number | null;
-	}[],
-): string
-{
-	return renderToStaticMarkup(
-		createElement(
-			FlatCrumbs,
-			{
-				crumbs,
-			},
-		),
-	);
-}
-
-describe("FlatCrumbs labels", () =>
-{
-	it("prefixes a today crumb with Today when the calendar keeps Friendly day names", () =>
-	{
-		calendarSettingsState.dayPrefix = true;
-		expect(
-			renderFlat([
-				{
-					id: "day-uuid",
-					isRoot: false,
-					name: todayName(),
-					dayDateId: todayDay().dateId,
-				},
-			]),
-		).toBe(
-			`${CONTAINER_OPEN}<a class="${crumbClass(false)}" href="/#/day-uuid" data-item-id="day-uuid">Today, ${todayLabel()}</a></div>`,
-		);
-	});
-
-	it("drops the Today prefix when the calendar turns Friendly day names off", () =>
-	{
-		calendarSettingsState.dayPrefix = false;
-		const html = renderFlat([
-			{
-				id: "day-uuid",
-				isRoot: false,
-				name: todayName(),
-				dayDateId: todayDay().dateId,
-			},
-		]);
-		calendarSettingsState.dayPrefix = true;
-		expect(html).toBe(
-			`${CONTAINER_OPEN}<a class="${crumbClass(false)}" href="/#/day-uuid" data-item-id="day-uuid">${todayLabel()}</a></div>`,
-		);
-	});
-
-	it("formats a date crumb with the account's date format", () =>
-	{
-		dateSettingsState.dateFormat = "MM/DD/YYYY";
-		const html = renderFlat([
-			{
-				id: "day-uuid",
-				isRoot: false,
-				name: '<time startYear="2020" startMonth="3" startDay="5">x</time>',
-			},
-		]);
-		dateSettingsState.dateFormat = "ddd, MMM D";
-		expect(html).toBe(
-			`${CONTAINER_OPEN}<a class="${crumbClass(false)}" href="/#/day-uuid" data-item-id="day-uuid">03/05/2020</a></div>`,
-		);
-	});
-
-	it("separates crumbs with a chevron", () =>
-	{
-		expect(
-			renderFlat([
-				{
-					id: "a-uuid",
-					isRoot: false,
-					name: "A",
-				},
-				{
-					id: "b-uuid",
-					isRoot: false,
-					name: "B",
-				},
-			]),
-		).toBe(
-			`${CONTAINER_OPEN}<a class="${crumbClass(false)}" href="/#/a-uuid" data-item-id="a-uuid">A</a>${SEPARATOR}<a class="${crumbClass(false)}" href="/#/b-uuid" data-item-id="b-uuid">B</a></div>`,
 		);
 	});
 });

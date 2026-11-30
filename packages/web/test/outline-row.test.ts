@@ -126,6 +126,11 @@ vi.mock("../src/client/components/node-context-menu.js", () => (
 	ItemMenuTrigger: () => null,
 }));
 
+vi.mock(import("../src/client/breadcrumb-layout.js"), async (importOriginal) => (
+{
+	...(await importOriginal()),
+	measureCrumbLabel: (label: string) => label.length * 7,
+}));
 const {OutlineRow} = await import("../src/client/components/outline-node.js");
 const {expandArrow} = await import("../src/client/components/expand-arrow.js");
 
@@ -342,6 +347,48 @@ describe("OutlineRow name and content markup", () =>
 			),
 		).toBe(
 			expectedRow("font-custom project task done", "name", '<span class="innerContentContainer">Alice</span>'),
+		);
+	});
+});
+
+describe("OutlineRow backlink crumbs", () =>
+{
+	it("collapses the crumbs from the left for width 0 on the first frame, like upstream's Widget", () =>
+	{
+		const html = renderToStaticMarkup(
+			createElement(
+				QueryClientProvider,
+				{
+					client: new QueryClient(),
+				},
+				createElement(
+					OutlineRow,
+					{
+						node: makeNode({}),
+						backlinkCrumbs: Array.from(
+							{
+								length: 9,
+							},
+							(_, index) => (
+							{
+								id: `crumb${index}`,
+								name: `BCT level ${index} with a fairly long ancestor name for crumb truncation`,
+							}),
+						),
+					},
+				),
+			),
+		);
+		expect(
+			{
+				ellipsis: html.includes('data-icon="ellipsis"'),
+				crumbs: [...html.matchAll(/data-item-id="(crumb\d)"/gu)].map(([, id]) => id),
+			},
+		).toStrictEqual(
+			{
+				ellipsis: true,
+				crumbs: ["crumb7", "crumb8"],
+			},
 		);
 	});
 });

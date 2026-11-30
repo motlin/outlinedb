@@ -333,7 +333,7 @@ describe("OutlineChildren Found Dates section", () =>
 		expect(render("day").includes("Found Dates")).toBe(false);
 	});
 
-	it("collapses a found row's leftmost crumbs into an ellipsis and truncates the rest to fit, like upstream's GuiCrumbs", () =>
+	it("lays a found row's crumbs out for width 0 on the first frame, like upstream's GuiCrumbs with useProjectClientRect", () =>
 	{
 		const deep = ["Alpha", "Bravo", "Charlie", "Delta", "Echo"].map((name) => (
 		{
@@ -346,14 +346,7 @@ describe("OutlineChildren Found Dates section", () =>
 				items: [foundItem("due", deep)],
 			},
 		);
-		vi.stubGlobal(
-			"window",
-			{
-				innerWidth: 400,
-			},
-		);
 		const html = render("day");
-		vi.unstubAllGlobals();
 		const trail = html.slice(html.indexOf(CRUMBS_WRAPPER) + CRUMBS_WRAPPER.length);
 		expect(
 			{
@@ -372,9 +365,8 @@ describe("OutlineChildren Found Dates section", () =>
 				ellipsis: true,
 				ellipsisFirst: true,
 				visible: [
-					["charlie", 94],
-					["delta", 94],
-					["echo", 95],
+					["delta", 48],
+					["echo", 48],
 				],
 			},
 		);

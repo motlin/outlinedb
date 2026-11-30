@@ -1,4 +1,4 @@
-import {Fragment, useMemo, useRef, useState} from "react";
+import {useMemo, useRef, useState} from "react";
 import type {MouseEvent} from "react";
 import {createBreadcrumbLayout, crumbInputsFromKey, crumbInputsKey, measureCrumbLabel} from "../breadcrumb-layout.js";
 import type {BreadcrumbLayoutOptions, LayoutCrumb} from "../breadcrumb-layout.js";
@@ -560,29 +560,6 @@ function useCrumbDateOptions(): CrumbDateOptions
 	};
 }
 
-/** A backlink's ancestors laid out flat, without the header's truncation engine. */
-export function FlatCrumbs({crumbs}: {crumbs: Crumb[]})
-{
-	const {navigateToNode} = useNodeNavigation();
-	const dateOptions = useCrumbDateOptions();
-	return (
-		<div className="breadcrumbs grow shrink min-w-0 flex gap-m items-center text-s leading-base overflow-hidden">
-			{crumbs.map((crumb, index) => (
-				<Fragment key={crumb.id}>
-					{index > 0 ? <BreadcrumbSeparator /> : null}
-					<BreadcrumbItem
-						crumb={crumb}
-						current={false}
-						truncateWidth={null}
-						onNavigate={navigateToNode}
-						dateOptions={dateOptions}
-					/>
-				</Fragment>
-			))}
-		</div>
-	);
-}
-
 // Upstream's Found Dates crumbs pass `sizes: {minItemWidth: 80}` and `threeDotPosition: "left"`.
 const leftCollapseLayout = createBreadcrumbLayout(
 	{
@@ -600,18 +577,26 @@ export function LeftCollapsingCrumbs({
 	crumbs,
 	currentId = "",
 	onNavigate,
+	useProjectClientRect = false,
 }: {
 	crumbs: Crumb[];
 	/** The crumb drawn as `current opacity-100`; none by default. */
 	currentId?: string;
 	/** Replaces the default zoom, e.g. to close a dialog first. */
 	onNavigate?: (nodeId: string | null) => void;
+	/** Fit the closest `.project` row instead of the crumbs, starting from width 0, as backlink rows do. */
+	useProjectClientRect?: boolean;
 })
 {
 	const navigation = useNodeNavigation();
 	const navigateToNode = onNavigate ?? navigation.navigateToNode;
 	const containerRef = useRef<HTMLDivElement>(null);
-	const [containerLeft, containerWidth] = useContainerRect(containerRef);
+	const [containerLeft, containerWidth] = useContainerRect(
+		containerRef,
+		{
+			useProjectClientRect,
+		},
+	);
 	const windowWidth = useWindowWidth();
 	const dateOptions = useCrumbDateOptions();
 	const inputs = crumbs.map((crumb) => (
