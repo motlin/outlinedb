@@ -10,6 +10,7 @@ import type {CommandContext} from "../keys/dispatch.js";
 import {hint} from "../keys/hint.js";
 import {readNode} from "../node-cache.js";
 import {buildSelectionMenu} from "../selection-menu-model.js";
+import {qualifyMultiSelect} from "../app-menu.js";
 import type {SelectionMenuEntry} from "../selection-menu-model.js";
 import {activeZoomedId, useOutlineStore} from "../stores/outline.js";
 import {currentSelectionView} from "../hooks/use-selection-keymap.js";
@@ -290,22 +291,21 @@ function selectionMenuModel(
 	};
 	const registry = activeCommandRegistry();
 	const nodes = items.map((id) => readNode(queryClient, id));
-	const qualifiers = new Set<string>();
-	if (
-		items.some((id) =>
-		{
-			const parentId = readNode(queryClient, id)?.parent_id ?? null;
-			const grandparentId = parentId === null ? null : (readNode(queryClient, parentId)?.parent_id ?? null);
-			return grandparentId !== null && readNode(queryClient, grandparentId)?.data.layoutMode === "table";
-		})
-	)
-	{
-		qualifiers.add("has_table_cell");
-	}
-	if (items.some((id) => projectElement(id)?.closest("[data-pane-id]") != null))
-	{
-		qualifiers.add("has_pane_item");
-	}
+	const qualifiers = new Set(
+		qualifyMultiSelect(
+			items,
+			{
+				inSidePane: (id) => projectElement(id)?.closest("[data-pane-id]") != null,
+				isTableCell: (id) =>
+				{
+					const parentId = readNode(queryClient, id)?.parent_id ?? null;
+					const grandparentId =
+						parentId === null ? null : (readNode(queryClient, parentId)?.parent_id ?? null);
+					return grandparentId !== null && readNode(queryClient, grandparentId)?.data.layoutMode === "table";
+				},
+			},
+		),
+	);
 	const entries = buildSelectionMenu(
 		{
 			available: (id) => registry[id] !== undefined && registry[id].available?.(ctx) !== false,
