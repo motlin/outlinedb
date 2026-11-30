@@ -1052,6 +1052,14 @@ describe("outline tab renders", () =>
 						},
 					);
 				}
+				if (url.endsWith("/api/v1/expansion/left-bar"))
+				{
+					return Response.json(
+						{
+							keys: [],
+						},
+					);
+				}
 				if (url.includes("/expansion"))
 				{
 					return Response.json({});
