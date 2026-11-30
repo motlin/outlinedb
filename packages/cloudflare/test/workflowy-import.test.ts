@@ -1,6 +1,7 @@
 import {afterAll, beforeAll, describe, expect, it} from "vite-plus/test";
 import {readJson, startHarness} from "./harness";
 import type {Harness} from "./harness";
+import {field} from "./json-field";
 import type {ProbeStore} from "./probe-entry";
 import {POLL_MS, pollResult, sleep, uuid} from "./sync-upstream";
 
@@ -1670,16 +1671,6 @@ describe("importing an account from workflowy.com over its stored session", () =
 		);
 	}, 60_000);
 });
-
-/** A field of a parsed JSON body, which must be an object, as `Reflect.get` requires. */
-function field(body: unknown, key: string): unknown
-{
-	if (typeof body !== "object" || body === null)
-	{
-		throw new TypeError(`expected an object to read ${key} from, got ${JSON.stringify(body)}`);
-	}
-	return Reflect.get(body, key);
-}
 
 /** A connection body with its `lastSyncAt` timestamp replaced by its type, so expectations stay exact. */
 function typedSyncTime(body: unknown): unknown

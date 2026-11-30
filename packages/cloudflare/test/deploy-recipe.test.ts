@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
 import {spawnSync} from "node:child_process";
 import {existsSync, readFileSync} from "node:fs";
+import {field} from "./json-field";
 
 const root = new URL("../../..", import.meta.url).pathname;
 
@@ -119,11 +120,11 @@ describe("built wrangler.json", () =>
 			},
 		);
 		expect(build.status, build.stderr).toBe(0);
-		const built:
-		{
-			vars?: Record<string, string>;
-		} = JSON.parse(readFileSync(`${root}packages/web/dist/outlinedb/worker/wrangler.json`, "utf8"));
-		const names = Object.keys(built.vars ?? {});
+		const vars = field(
+			JSON.parse(readFileSync(`${root}packages/web/dist/outlinedb/worker/wrangler.json`, "utf8")),
+			"vars",
+		);
+		const names = typeof vars === "object" && vars !== null ? Object.keys(vars) : [];
 		expect(names.filter((name) => ["OUTLINEDB_CREDENTIALS_KEY"].includes(name))).toStrictEqual([]);
 	}, 240_000);
 });

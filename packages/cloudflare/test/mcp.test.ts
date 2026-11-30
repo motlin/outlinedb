@@ -8,6 +8,7 @@ import {afterAll, beforeAll, describe, expect, it} from "vite-plus/test";
 import {origin, signUp, startAuthHarness, turnstile} from "./auth-harness";
 import type {AuthHarness, SignedUp} from "./auth-harness";
 import {authDb, startHarness} from "./harness";
+import {field} from "./json-field";
 import type {Harness} from "./harness";
 import
 {
@@ -114,12 +115,6 @@ function toolText(body: string): string
 {
 	const [block] = CallToolResultSchema.parse(rpcResult(body)).content;
 	return block?.type === "text" ? block.text : "";
-}
-
-/** A field of a parsed JSON value, or undefined when the value is not an object. */
-function field(value: unknown, key: string): unknown
-{
-	return typeof value === "object" && value !== null ? Reflect.get(value, key) : undefined;
 }
 
 /** The `name` of each row in a tool's JSON array text. */

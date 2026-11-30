@@ -1,5 +1,6 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
+import {field} from "./json-field";
 
 function readWranglerConfig(): Record<string, unknown>
 {
@@ -9,8 +10,14 @@ function readWranglerConfig(): Record<string, unknown>
 		.filter((line) => !line.trim().startsWith("//"))
 		.join("\n")
 		.replaceAll(/,(\s*[}\]])/gu, "$1");
-	const parsed: Record<string, unknown> = JSON.parse(json);
-	return parsed;
+	const parsed: unknown = JSON.parse(json);
+	if (typeof parsed !== "object" || parsed === null)
+	{
+		throw new TypeError("wrangler.jsonc does not hold an object");
+	}
+	return {
+		...parsed,
+	};
 }
 
 describe("wrangler.jsonc", () =>
@@ -106,8 +113,7 @@ describe("wrangler.jsonc", () =>
 
 	it("never ships the log email sender", () =>
 	{
-		const vars = readWranglerConfig().vars as Record<string, unknown>;
-		expect(vars.EMAIL_PROVIDER).not.toBe("log");
+		expect(field(readWranglerConfig().vars, "EMAIL_PROVIDER")).not.toBe("log");
 	});
 
 	it("binds Cloudflare Email Service as EMAIL with no destination restriction", () =>
@@ -147,14 +153,15 @@ describe("wrangler.jsonc", () =>
 	{
 		const databases = readWranglerConfig().d1_databases;
 		expect(Array.isArray(databases)).toBe(true);
-		const [database] = databases as Record<string, unknown>[];
-		expect(database?.database_id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u);
-		expect(database?.database_id).not.toBe("00000000-0000-0000-0000-000000000000");
+		const database: unknown = Array.isArray(databases) ? databases[0] : undefined;
+		const databaseId = field(database, "database_id");
+		expect(databaseId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u);
+		expect(databaseId).not.toBe("00000000-0000-0000-0000-000000000000");
 		expect(databases).toStrictEqual([
 			{
 				binding: "AUTH_DB",
 				database_name: "outlinedb-auth",
-				database_id: database?.database_id,
+				database_id: databaseId,
 				migrations_dir: "migrations",
 			},
 		]);
