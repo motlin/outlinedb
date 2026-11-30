@@ -9,8 +9,8 @@ import type {SelectionView} from "./use-selection-keymap.js";
 
 const DRAGGING_CLASS = "item-selection--dragging";
 
-/** Each outline row's bullet, in display order; the zoomed title and the Backlinks header are not rows. */
-export const ROW_BULLET_SELECTOR = ".project:not(.root) > .name > a.bullet[data-item-id]:not(.bullet--backlink-root)";
+/** Each outline row's bullet (an `a` on desktop, a `div` on a phone), in display order; the zoomed title and the Backlinks header are not rows. */
+export const ROW_BULLET_SELECTOR = ".project:not(.root) > .name > .bullet[data-item-id]:not(.bullet--backlink-root)";
 
 /** Commit the edited text, stop editing, and drop the caret, so an item selection or bullet drag owns the keyboard. */
 export function leaveEditor(): void

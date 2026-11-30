@@ -3,6 +3,7 @@ import {renders} from "./helpers/render-counter.js"; // Before react-dom, which 
 import {afterEach, beforeEach, describe, expect, it, vi, afterAll, beforeAll} from "vite-plus/test";
 import type {Root} from "react-dom/client";
 import type {NodeResponse, OutlineViewList, OutlineViewResponse} from "../src/node-types.js";
+import type * as IsMobileModule from "../src/client/is-mobile.js";
 import {act, createElement} from "react";
 import {createRoot} from "react-dom/client";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
@@ -21,6 +22,22 @@ declare global
 	// React reads this to know act() wraps every update.
 	var IS_REACT_ACT_ENVIRONMENT: boolean | undefined;
 }
+
+const device = vi.hoisted(() => (
+{
+	mobile: false,
+}));
+vi.mock("../src/client/is-mobile.js", async (importOriginal) =>
+{
+	const original = await importOriginal<typeof IsMobileModule>();
+	return {
+		...original,
+		get IS_MOBILE()
+		{
+			return device.mobile;
+		},
+	};
+});
 
 describe("outline expand subtree", () =>
 {
@@ -1703,112 +1720,126 @@ describe("outline view renders", () =>
 
 describe("outline blank-space click", () =>
 {
-	it("edits the end of the last rendered row, not the last row of the outline, like upstream's WB4", async () =>
-	{
-		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-		const innerHeight = Object.getOwnPropertyDescriptor(globalThis, "innerHeight");
-		Object.defineProperty(
-			globalThis,
-			"innerHeight",
-			{
-				value: 900,
-				configurable: true,
-			},
-		);
-		const flat = Array.from(
-			{
-				length: 67,
-			},
-			(_, index): NodeResponse => (
-			{
-				id: `flat-${index}`,
-				parent_id: null,
-				name: `Flat ${index}`,
-				note: null,
-				priority: index,
-				data:
+	it.each([
+		{
+			layout: "desktop",
+			mobile: false,
+		},
+		{
+			layout: "phone",
+			mobile: true,
+		},
+	])(
+		"edits the end of the last rendered row, not the last row of the outline, like upstream's WB4 ($layout)",
+		async ({mobile}) =>
+		{
+			globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+			device.mobile = mobile;
+			const innerHeight = Object.getOwnPropertyDescriptor(globalThis, "innerHeight");
+			Object.defineProperty(
+				globalThis,
+				"innerHeight",
 				{
-					layoutMode: null,
+					value: 900,
+					configurable: true,
 				},
-				completedAt: null,
-				createdAt: 0,
-				modifiedAt: 0,
-				hasChildren: false,
-			}),
-		);
-		vi.stubGlobal(
-			"fetch",
-			vi.fn<typeof fetch>(async (input) =>
-			{
-				const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-				return Promise.resolve(
-					url.includes("/children")
-						? Response.json(flat)
-						: Response.json(
-								{},
-								{
-									status: 404,
-								},
-							),
-				);
-			}),
-		);
-		const queryClient = new QueryClient(
-			{
-				defaultOptions:
+			);
+			const flat = Array.from(
 				{
-					queries:
+					length: 67,
+				},
+				(_, index): NodeResponse => (
+				{
+					id: `flat-${index}`,
+					parent_id: null,
+					name: `Flat ${index}`,
+					note: null,
+					priority: index,
+					data:
 					{
-						retry: false,
-						staleTime: Number.POSITIVE_INFINITY,
+						layoutMode: null,
+					},
+					completedAt: null,
+					createdAt: 0,
+					modifiedAt: 0,
+					hasChildren: false,
+				}),
+			);
+			vi.stubGlobal(
+				"fetch",
+				vi.fn<typeof fetch>(async (input) =>
+				{
+					const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+					return Promise.resolve(
+						url.includes("/children")
+							? Response.json(flat)
+							: Response.json(
+									{},
+									{
+										status: 404,
+									},
+								),
+					);
+				}),
+			);
+			const queryClient = new QueryClient(
+				{
+					defaultOptions:
+					{
+						queries:
+						{
+							retry: false,
+							staleTime: Number.POSITIVE_INFINITY,
+						},
 					},
 				},
-			},
-		);
-		queryClient.setQueryData(nodeKeys.children(null), flat);
-		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
-		const container = document.createElement("div");
-		document.body.append(container);
-		const root = createRoot(container);
-		try
-		{
-			act(() =>
+			);
+			queryClient.setQueryData(nodeKeys.children(null), flat);
+			useOutlineStore.setState(useOutlineStore.getInitialState(), true);
+			const container = document.createElement("div");
+			document.body.append(container);
+			const root = createRoot(container);
+			try
 			{
-				root.render(
-					createElement(
-						QueryClientProvider,
-						{
-							client: queryClient,
-						},
-						createElement(MemoryRouter, null, createElement(OutlineView)),
-					),
-				);
-			});
-			await act(async () =>
-			{
-				await new Promise((resolve) =>
+				act(() =>
 				{
-					setTimeout(resolve, 20);
+					root.render(
+						createElement(
+							QueryClientProvider,
+							{
+								client: queryClient,
+							},
+							createElement(MemoryRouter, null, createElement(OutlineView)),
+						),
+					);
 				});
-			});
-			act(() =>
-			{
-				container.querySelector<HTMLElement>(".document-end")?.click();
-			});
-			expect(useOutlineStore.getState().editingId).toBe("flat-37");
-		}
-		finally
-		{
-			act(() =>
-			{
-				root.unmount();
-			});
-			container.remove();
-			vi.unstubAllGlobals();
-			if (innerHeight)
-			{
-				Object.defineProperty(globalThis, "innerHeight", innerHeight);
+				await act(async () =>
+				{
+					await new Promise((resolve) =>
+					{
+						setTimeout(resolve, 20);
+					});
+				});
+				act(() =>
+				{
+					container.querySelector<HTMLElement>(".document-end")?.click();
+				});
+				expect(useOutlineStore.getState().editingId).toBe("flat-37");
 			}
-		}
-	});
+			finally
+			{
+				act(() =>
+				{
+					root.unmount();
+				});
+				container.remove();
+				vi.unstubAllGlobals();
+				device.mobile = false;
+				if (innerHeight)
+				{
+					Object.defineProperty(globalThis, "innerHeight", innerHeight);
+				}
+			}
+		},
+	);
 });
