@@ -493,10 +493,25 @@ describe("design tokens", () =>
 				"--wf-content-padding-bottom": "unset",
 			},
 		);
-		expect(cssBlock(styles, "._theme-default")["--wf-ai-background"]).toBe(
-			"linear-gradient(90deg, #edf9ff 7.9%, #fff2fd 99.15%)",
-		);
-		expect(cssBlock(styles, "._theme-dark")["--wf-ai-background"]).toBe("linear-gradient(90deg, #1f3540, #362a3c)");
+		expect([
+			cssBlock(styles, "._theme-default, ._theme-vintage, ._theme-wood, ._theme-steel"),
+			cssBlock(styles, "._theme-dark, ._theme-space"),
+			cssBlock(styles, "._theme-hacker"),
+			cssBlock(styles, "._theme-default")["--wf-ai-background"],
+			cssBlock(styles, "._theme-dark")["--wf-ai-background"],
+		]).toStrictEqual([
+			{
+				"--wf-ai-background": "linear-gradient(90deg, #edf9ff 7.9%, #fff2fd 99.15%)",
+			},
+			{
+				"--wf-ai-background": "linear-gradient(90deg, #1f3540, #362a3c)",
+			},
+			{
+				"--wf-ai-background": "linear-gradient(90deg, #0b1d27, #270a24)",
+			},
+			undefined,
+			undefined,
+		]);
 		expect(cssBlock(styles, ".children, .draggableNameClone")).toStrictEqual(
 			{
 				"--wf-content-padding-top": "var(--font-descendant-padding-top)",
@@ -543,14 +558,22 @@ describe("design tokens", () =>
 		expect(declaredNames(styles, "--shadow-")).toStrictEqual(["--shadow-modal"]);
 	});
 
-	it("keeps the modal shadow per theme", () =>
+	it("declares the modal shadow on its consumer, per theme", () =>
 	{
 		expect([
-			cssBlock(styles, "._theme-default")["--shadow-modal"],
-			cssBlock(styles, "._theme-dark")["--shadow-modal"],
+			cssBlock(styles, ".error-notification")["--shadow-modal"],
+			cssBlock(styles, "._theme-dark .error-notification"),
+			...[":root", "._theme-default", "._theme-dark"].map(
+				(selector) => cssBlock(styles, selector)["--shadow-modal"],
+			),
 		]).toStrictEqual([
 			"0 4px 24px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.05)",
-			"0 4px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1)",
+			{
+				"--shadow-modal": "0 4px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1)",
+			},
+			undefined,
+			undefined,
+			undefined,
 		]);
 	});
 

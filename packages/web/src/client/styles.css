@@ -159,16 +159,6 @@
 
 	/* 500px overhang matches production Workflowy */
 	--name-left-overhang: 500px;
-
-	/* Tag colors */
-
-	/* Default (uncolored) tag/mention text - matches production workflowy.com */
-
-	/* Colored tag pill backgrounds + text - sampled from production workflowy.com */
-
-	/* Light theme (default) */
-
-	--shadow-modal: 0 4px 24px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.05);
 }
 
 ._theme-default
@@ -234,9 +224,6 @@
 	--wf-border-danger: var(--wf-red-500);
 	--wf-border-warning: var(--wf-yellow-200);
 	--wf-border-success: var(--wf-green-700);
-
-	--wf-ai-background: linear-gradient(90deg, #edf9ff 7.9%, #fff2fd 99.15%);
-	--shadow-modal: 0 4px 24px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.05);
 }
 
 ._theme-dark
@@ -302,9 +289,25 @@
 	--wf-border-danger: var(--wf-red-500);
 	--wf-border-warning: var(--wf-yellow-200);
 	--wf-border-success: var(--wf-green-700);
+}
 
+._theme-default,
+._theme-vintage,
+._theme-wood,
+._theme-steel
+{
+	--wf-ai-background: linear-gradient(90deg, #edf9ff 7.9%, #fff2fd 99.15%);
+}
+
+._theme-dark,
+._theme-space
+{
 	--wf-ai-background: linear-gradient(90deg, #1f3540, #362a3c);
-	--shadow-modal: 0 4px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+._theme-hacker
+{
+	--wf-ai-background: linear-gradient(90deg, #0b1d27, #270a24);
 }
 
 /* Upstream nests these inside the theme class (CSS nesting); flattened here. */
@@ -2882,6 +2885,12 @@ body.moving *
 	border-radius: 8px;
 	box-shadow: var(--shadow-modal);
 	animation: slide-in 0.2s ease;
+	--shadow-modal: 0 4px 24px rgba(0, 0, 0, 0.2), 0 0 0 1px rgba(0, 0, 0, 0.05);
+}
+
+._theme-dark .error-notification
+{
+	--shadow-modal: 0 4px 24px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 
 @keyframes slide-in
