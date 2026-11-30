@@ -1281,6 +1281,75 @@ describe("remote transactions reach the nodes change feed", () =>
 			);
 		});
 
+		it("a remote metadata edit keeps the pending local layout and takes the remote name", async () =>
+		{
+			const {sqlite, db, api, adapter, changes} = setup();
+			open.push(sqlite);
+			const seeded = await changes(null);
+			writeLocally(db, (writer) =>
+			{
+				writer.updateNode(
+					"X",
+					{
+						layoutMode: "board",
+					},
+				);
+			});
+			respondWith(
+				api,
+				[
+					transaction(101, [
+						{
+							type: "edit",
+							data:
+							{
+								projectid: "X",
+								name: "Renamed",
+								metadataPatches: [
+									{
+										op: "replace",
+										path: ["layoutMode"],
+										value: "p",
+									},
+								],
+							},
+						},
+					]),
+				],
+				"101",
+			);
+
+			await adapter.catchUp();
+			const body = await changes(seeded.latest);
+
+			expect(
+				{
+					x: body.children
+						.flatMap(({nodes}) => nodes)
+						.filter((n) => n.id === "X")
+						.map((n) => (
+						{
+							name: n.name,
+							data: n.data,
+						})),
+					pending: state(db).pending,
+				},
+			).toStrictEqual(
+				{
+					x: [
+						{
+							name: "Renamed",
+							data:
+							{
+								layoutMode: "board",
+							},
+						},
+					],
+					pending: new Map([["X", new Set(["metadata"])]]),
+				},
+			);
+		});
+
 		it("a remote move keeps a node with a pending placement where the local move put it", async () =>
 		{
 			const {sqlite, db, api, adapter} = setup();

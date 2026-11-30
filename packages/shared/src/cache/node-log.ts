@@ -509,7 +509,7 @@ class TreeModel
 		{
 			kept.modifiedAt = change.modifiedAt;
 		}
-		if (change.internal !== undefined)
+		if (change.internal !== undefined && !this.localWins(id, "metadata"))
 		{
 			kept.internal = change.internal;
 			kept.layoutMode = change.layoutMode ?? null;
@@ -1104,7 +1104,7 @@ function writeKeptMetadata(
 	);
 }
 
-/** The ids of existing nodes the ops move, edit, complete or uncomplete. */
+/** The ids of existing nodes the ops move, edit (name, note or metadata), complete or uncomplete. */
 function namedNodeIds(ops: readonly LoggedOp[]): string[]
 {
 	const ids = new Set<string>();
