@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, describe, expect, it} from "vite-plus/test";
+import {afterAll, beforeAll, describe, expect, it, vi} from "vite-plus/test";
 import {connectClient, openHarness, seed} from "./harness.js";
 import type {Harness} from "./harness.js";
 import {stubPublicApi} from "./fake-upstream.js";
@@ -179,7 +179,9 @@ describe("read-only tool access", () =>
 
 	it("refuses to create a missing calendar day even with internal-API credentials", async () =>
 	{
-		const result = readOnlyCall(
+		// The fake upstream rejects the session, so the day lookup logs that it goes on without the entropy key.
+		const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+		const result = await readOnlyCall(
 			"outlinedb_calendar_day",
 			{
 				date: "2026-10-22",
@@ -188,14 +190,31 @@ describe("read-only tool access", () =>
 			harness.authStore,
 		);
 
-		await expect(result).resolves.toStrictEqual(
+		expect(
 			{
-				isError: true,
-				content: [
-					{
-						type: "text",
-						text: "Read-only access: calendar.ensure needs the mcp:write scope",
-					},
+				result,
+				errors: errors.mock.calls.map(([message, error]: unknown[]) => [
+					message,
+					error instanceof Error ? error.message : error,
+				]),
+			},
+		).toStrictEqual(
+			{
+				result:
+				{
+					isError: true,
+					content: [
+						{
+							type: "text",
+							text: "Read-only access: calendar.ensure needs the mcp:write scope",
+						},
+					],
+				},
+				errors: [
+					[
+						"Failed to read the account entropy key",
+						"Workflowy session rejected (404 page); run './bin/run.js internal login'",
+					],
 				],
 			},
 		);
