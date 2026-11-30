@@ -34,6 +34,7 @@ const storeState =
 	startEditing: vi.fn<(id: string) => void>(),
 	urlSearchQuery: null as string | null,
 	leftBarSectionExpansions: {} as Record<string, boolean>,
+	showCompleted: false,
 	setLeftBarSectionExpanded: vi.fn<(key: string, value: boolean) => void>(),
 };
 
@@ -65,7 +66,9 @@ const nodesById: Record<
 	{
 		id: string;
 		name: string;
-		completedAt: null;
+		completedAt: number | null;
+		note?: string | null;
+		hasChildren?: boolean;
 	}
 > = {};
 
@@ -120,7 +123,17 @@ vi.mock("../src/client/hooks/use-nodes.js", () => (
 	}),
 	useNode: (id: string | null) => (
 	{
-		data: id === null ? undefined : nodesById[id],
+		data:
+			id === null || !Object.hasOwn(nodesById, id)
+				? undefined
+				:
+					{
+						data:
+						{
+							layoutMode: null,
+						},
+						...nodesById[id],
+					},
 	}),
 }));
 const expansionState =
@@ -700,6 +713,94 @@ describe("Starred section", () =>
 		);
 	});
 
+	it("hides completed stars unless Show completed is on and empty stars always, keeping the section", () =>
+	{
+		const WRAPPER = '<div draggable="true" class="relative">';
+		nodesById.p =
+		{
+			id: "p",
+			name: "Page",
+			completedAt: null,
+		};
+		nodesById.d =
+		{
+			id: "d",
+			name: "Done",
+			completedAt: 1,
+		};
+		nodesById.e =
+		{
+			id: "e",
+			name: "",
+			completedAt: null,
+			note: null,
+			hasChildren: false,
+		};
+		const stars = [
+			star(
+				{
+					key: "p",
+					nodeId: "p",
+				},
+			),
+			star(
+				{
+					key: "d",
+					nodeId: "d",
+				},
+			),
+			star(
+				{
+					key: "e",
+					nodeId: "e",
+				},
+			),
+			star(
+				{
+					key: "d_q",
+					nodeId: "d",
+					query: "q",
+				},
+			),
+		];
+		const hidden = renderStarred(stars);
+		storeState.showCompleted = true;
+		const shown = renderStarred(stars);
+		storeState.showCompleted = false;
+		const onlyEmpty = renderStarred([stars[2]]);
+		const doneAnchor = shown.slice(
+			shown.indexOf('<a href="/#/d"'),
+			shown.indexOf(">", shown.indexOf('<a href="/#/d"')),
+		);
+		expect(
+			{
+				hiddenWrappers: hidden.split(WRAPPER).length - 1,
+				hiddenHasPage: hidden.includes(">Page<"),
+				hiddenHasDone: hidden.includes(">Done<"),
+				hiddenHasUntitled: hidden.includes("Untitled"),
+				shownWrappers: shown.split(WRAPPER).length - 1,
+				doneStruck: doneAnchor.includes("text-decoration:line-through;opacity:0.5"),
+				shownHasUntitled: shown.includes("Untitled"),
+				onlyEmptyWrappers: onlyEmpty.split(WRAPPER).length - 1,
+				onlyEmptyHeader: onlyEmpty.includes("Starred</div>"),
+				onlyEmptySpacer: onlyEmpty.includes('<div style="margin-bottom:24px"></div>'),
+			},
+		).toStrictEqual(
+			{
+				hiddenWrappers: 1,
+				hiddenHasPage: true,
+				hiddenHasDone: false,
+				hiddenHasUntitled: false,
+				shownWrappers: 3,
+				doneStruck: true,
+				shownHasUntitled: false,
+				onlyEmptyWrappers: 0,
+				onlyEmptyHeader: true,
+				onlyEmptySpacer: true,
+			},
+		);
+	});
+
 	it("renders no more stars than the render limit", () =>
 	{
 		nodesById.p =
@@ -766,6 +867,10 @@ describe("Starred section", () =>
 				name: "Child",
 				completedAt: null,
 				hasChildren: false,
+				data:
+				{
+					layoutMode: null,
+				},
 			},
 		] as never;
 		const html = renderToStaticMarkup(createElement(StarredSection));

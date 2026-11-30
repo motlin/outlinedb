@@ -183,16 +183,53 @@ describe("FilesListRows", () =>
 {
 	it("shows only live non-empty rows with raw name HTML when nothing is expanded", () =>
 	{
+		// Upstream's `WF.Item.empty` exceptions: an empty divider and an empty live file row still list.
+		const root = children.root;
+		children.root = [
+			...root,
+			node(
+				"V",
+				"",
+				{
+					hasChildren: false,
+					data:
+					{
+						layoutMode: "divider",
+					},
+				},
+			),
+			node(
+				"F",
+				"",
+				{
+					hasChildren: false,
+					attachment:
+					{
+						fileName: "f.txt",
+						fileType: "text/plain",
+						objectFolder: null,
+						imageOriginalWidth: null,
+						imageOriginalHeight: null,
+						imageOriginalPixels: null,
+						isAnimatedGif: false,
+						isDeleted: false,
+					},
+				},
+			),
+		];
 		const result = rows();
+		children.root = root;
 		expect(
 			{
 				labels: result.map(label),
+				hrefs: result.map((row) => /href="([^"]*)"/u.exec(row)?.[1]),
 				anchor: anchorTag(result[0] ?? ""),
 				inner: innerTag(result[0] ?? ""),
 			},
 		).toStrictEqual(
 			{
-				labels: ['<span class="colored c-blue">A</span>'],
+				labels: ['<span class="colored c-blue">A</span>', "Untitled", "Untitled"],
+				hrefs: ["/#/A", "/#/V", "/#/F"],
 				anchor: '<a href="/#/A" data-location-url="/#/A" draggable="false" class="flex justify-between items-center pr-m hover:cursor-pointer hover:no-underline left-bar-section-item font-custom " style="padding-left:12px;color:var(--wf-text-tertiary)">',
 				inner: '<div class="flex grow items-center min-w-0 h-[30px] pl-xs text-tertiary" style="font-weight:400">',
 			},

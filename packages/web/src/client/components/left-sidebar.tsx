@@ -16,6 +16,7 @@ import
 {
 	FilesListRows,
 	LeftBarRow,
+	isListed,
 	filesListArrow,
 	rowName,
 	useNodeRowName,
@@ -362,6 +363,13 @@ function StarredEntry({star, budget}: {star: Star; budget: number})
 	const {expanded, topUniqueId} = useStarExpanded(star);
 	const {moveStar} = useStarActions();
 	const setStarDragActive = useOutlineStore((state) => state.setStarDragActive);
+	const {data: node} = useNode(star.nodeId);
+	const showCompleted = useOutlineStore((state) => state.showCompleted);
+	// Upstream hides a loaded star whose page is completed (unless shown) or empty; a Home search never hides.
+	if (star.nodeId !== null && node !== undefined && !isListed(node, showCompleted))
+	{
+		return null;
+	}
 	return (
 		<Fragment>
 			{/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- upstream markup: a draggable wrapper */}

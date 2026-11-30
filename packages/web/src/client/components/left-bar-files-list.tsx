@@ -42,11 +42,18 @@ function filesListArrowStyle(noChildren: boolean, current: boolean): ArrowStyle
 	};
 }
 
-function isListed(node: NodeResponse, showCompleted: boolean): boolean
+/** Upstream's FilesList row filter (`Sh2` + `WF.Item.empty`): completed rows hide unless shown, empty rows always do. */
+// oxlint-disable-next-line react/only-export-components -- pure helper shared with the Starred section
+export function isListed(node: NodeResponse, showCompleted: boolean): boolean
 {
 	if (node.completedAt !== null && !showCompleted)
 	{
 		return false;
+	}
+	// `WF.Item.empty`'s `item:is-empty` middlewares: a divider or a live file row is never empty.
+	if (node.data.layoutMode === "divider" || node.attachment?.isDeleted === false)
+	{
+		return true;
 	}
 	return Boolean(node.name) || Boolean(node.note) || node.hasChildren !== false;
 }
