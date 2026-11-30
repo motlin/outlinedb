@@ -144,7 +144,12 @@ export default defineConfig(
 						include: domTests,
 						exclude: renderCountTests,
 						isolate: sharedProcess.isolate,
-						setupFiles: [...sharedProcess.setupFiles, "packages/web/test/setup/check-op-outputs.ts"],
+						// coalescing-timeout-provider gives every file the page's TanStack timeout provider, so a file that arms query timers before one that imports app.js leaves nothing to switch from. The render-count files each get a process of their own, so they need it no more than a page does.
+						setupFiles: [
+							...sharedProcess.setupFiles,
+							"packages/web/test/setup/check-op-outputs.ts",
+							"packages/web/test/setup/coalescing-timeout-provider.ts",
+						],
 					},
 				},
 				{
