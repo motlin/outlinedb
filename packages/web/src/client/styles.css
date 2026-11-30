@@ -91,7 +91,6 @@
 	--wf-black-opaque-30: rgba(0, 0, 0, 0.3);
 	--wf-black-opaque-60: rgba(0, 0, 0, 0.6);
 	--wf-black-opaque-70: rgba(0, 0, 0, 0.7);
-	--wf-drop-line-z-index: 400;
 	--safe-area-inset-top: env(safe-area-inset-top, 0px);
 	--safe-area-inset-right: env(safe-area-inset-right, 0px);
 	--safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
@@ -421,6 +420,9 @@ body
 	/* Upstream themes_design: declared on body, where the theme class sits */
 	--wf-shadow-elevated:
 		0px 3px 3px -2px rgba(0, 0, 0, 0.2), 0px 3px 4px 0px rgba(0, 0, 0, 0.2), 0px 1px 8px 0px rgba(0, 0, 0, 0.2);
+
+	/* Upstream wf-base declares the drop-line stacking level on body */
+	--wf-drop-line-z-index: 400;
 
 	/* Legacy aliases for local-only surfaces; they follow whichever ._theme-* is on body */
 	--color-bg: var(--wf-background-primary);
@@ -1523,22 +1525,26 @@ body.moving .expand
 	}
 }
 
-/* Bullet (wf-base). The anchor is 18px wide via its inline style; --line-height
-   and --wf-content-padding-top fall back to the default row metrics until the
-   name/content rows define them. content-box (the default) gives the measured
-   18x24 plus 4px top padding. */
+/* Upstream resets every anchor's underline; the row bullet anchor is the one
+   row anchor that needs it here (cursor: pointer comes from the UA link style). */
+a.bullet
+{
+	text-decoration: none;
+}
+
+/* Bullet (wf-base), verbatim. The anchor is 18px wide via its inline style;
+   .name defines --line-height and the rows define --wf-content-padding-top.
+   content-box (the default) gives the measured 18x24 plus 4px top padding. */
 .bullet
 {
 	display: flex;
 	position: absolute;
 	top: 0;
 	align-items: center;
-	height: var(--line-height, var(--font-default-line-height));
-	line-height: var(--line-height, var(--font-default-line-height));
-	padding-top: var(--wf-content-padding-top, 4px);
+	height: var(--line-height);
+	line-height: var(--line-height);
+	padding-top: var(--wf-content-padding-top);
 	color: var(--wf-text-secondary);
-	cursor: pointer;
-	text-decoration: none;
 }
 
 .bullet > .bulletHalo

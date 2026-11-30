@@ -657,18 +657,21 @@ describe("styles guard", () =>
 			expect(cssBlock(styles, ".itemMenu")["box-sizing"]).toBeUndefined();
 		});
 
-		it("lets the text span shrink to its text and drops the bullet underline", () =>
+		it("lets the text span shrink to its text and drops the bullet anchor underline", () =>
 		{
 			expect(
 				{
 					flex: cssBlock(styles, ".innerContentContainer").flex,
-					bulletDecoration: cssBlock(styles, ".bullet")["text-decoration"],
+					bulletDecoration: cssBlock(styles, "a.bullet"),
 					bulletFocus: hasSelector(styles, /\.bullet:focus/u),
 				},
 			).toStrictEqual(
 				{
 					flex: undefined,
-					bulletDecoration: "none",
+					bulletDecoration:
+					{
+						"text-decoration": "none",
+					},
 					bulletFocus: false,
 				},
 			);

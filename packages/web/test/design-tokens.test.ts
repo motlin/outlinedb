@@ -43,7 +43,6 @@ const PALETTE: Record<string, string> =
 	"--wf-black-opaque-30": "rgba(0, 0, 0, 0.3)",
 	"--wf-black-opaque-60": "rgba(0, 0, 0, 0.6)",
 	"--wf-black-opaque-70": "rgba(0, 0, 0, 0.7)",
-	"--wf-drop-line-z-index": "400",
 	"--safe-area-inset-top": "env(safe-area-inset-top, 0px)",
 	"--safe-area-inset-right": "env(safe-area-inset-right, 0px)",
 	"--safe-area-inset-bottom": "env(safe-area-inset-bottom, 0px)",
@@ -562,9 +561,28 @@ describe("design tokens", () =>
 		);
 	});
 
-	it("reads --wf-text-secondary for bullets", () =>
+	it("keeps upstream's verbatim .bullet base rule", () =>
 	{
-		expect(cssBlock(styles, ".bullet").color).toBe("var(--wf-text-secondary)");
+		expect(cssBlock(styles, ".bullet")).toStrictEqual(
+			{
+				display: "flex",
+				position: "absolute",
+				top: "0",
+				"align-items": "center",
+				height: "var(--line-height)",
+				"line-height": "var(--line-height)",
+				"padding-top": "var(--wf-content-padding-top)",
+				color: "var(--wf-text-secondary)",
+			},
+		);
+	});
+
+	it("declares --wf-drop-line-z-index on body, like upstream", () =>
+	{
+		expect([
+			cssBlock(styles, ":root")["--wf-drop-line-z-index"],
+			cssBlock(styles, "body")["--wf-drop-line-z-index"],
+		]).toStrictEqual([undefined, "400"]);
 	});
 
 	it("ports the row-text selection color and the main name border color", () =>
