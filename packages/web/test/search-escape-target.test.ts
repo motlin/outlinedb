@@ -183,4 +183,60 @@ describe("Escape cancelling a search from a child row", () =>
 			},
 		);
 	});
+	it("lets Escape reach the global handler while a requested menu is open, focusing search", () =>
+	{
+		const saved =
+		{
+			...storeState,
+		};
+		Object.assign(
+			storeState,
+			{
+				searchQuery: "",
+				searchInput: "",
+				editingId: null,
+				requestedMenus: new Set(["node_type_picker"]),
+			},
+		);
+		const container = document.createElement("div");
+		document.body.append(container);
+		root = createRoot(container);
+		act(() =>
+		{
+			root?.render(
+				createElement(
+					QueryClientProvider,
+					{
+						client: new QueryClient(),
+					},
+					createElement(Harness),
+				),
+			);
+		});
+		const event = new KeyboardEvent(
+			"keydown",
+			{
+				key: "Escape",
+				cancelable: true,
+			},
+		);
+
+		act(() =>
+		{
+			globalThis.dispatchEvent(event);
+		});
+		Object.assign(storeState, saved);
+
+		expect(
+			{
+				focusSearch: storeState.focusSearch.mock.calls.length,
+				prevented: event.defaultPrevented,
+			},
+		).toStrictEqual(
+			{
+				focusSearch: 1,
+				prevented: true,
+			},
+		);
+	});
 });

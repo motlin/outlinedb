@@ -117,8 +117,7 @@ function leaveEditor(): SearchReturn | null
 
 function popupOwnsEscape(): boolean
 {
-	const {presentationOpen, requestedMenus} = useOutlineStore.getState();
-	return isModalOpen() || presentationOpen || requestedMenus.size > 0;
+	return isModalOpen() || useOutlineStore.getState().presentationOpen;
 }
 
 /**

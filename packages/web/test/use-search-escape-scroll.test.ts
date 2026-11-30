@@ -19,6 +19,7 @@ const {act, createElement} = await import("react");
 const {createRoot} = await import("react-dom/client");
 const {QueryClient, QueryClientProvider} = await import("@tanstack/react-query");
 const {useSearchEscape} = await import("../src/client/hooks/use-search-escape.js");
+const {useOutlineStore} = await import("../src/client/stores/outline.js");
 
 let root: Root | undefined;
 
@@ -36,6 +37,11 @@ afterEach(() =>
 	root = undefined;
 	document.body.innerHTML = "";
 	globalThis.scrollTo(0, 0);
+	useOutlineStore.setState(
+		{
+			requestedMenus: new Map(),
+		},
+	);
 });
 
 function Harness(): null
@@ -152,5 +158,60 @@ describe("Escape to search and back", () =>
 		});
 
 		expect(document.activeElement?.id).toBe("srch-input");
+	});
+	it("focuses search when Escape comes from a focused requested menu such as the Turn-into picker", () =>
+	{
+		mount();
+		useOutlineStore.setState(
+			{
+				requestedMenus: new Map([
+					[
+						"node_type_picker",
+						{
+							target:
+							{
+								top: 0,
+								left: 0,
+							},
+							cmdContext:
+							{
+								nodeIds: [],
+							},
+							qualifiers: [],
+						},
+					],
+				]),
+			},
+		);
+		const menu = document.createElement("div");
+		menu.className = "relative outline-none menu";
+		menu.tabIndex = 0;
+		document.body.append(menu);
+		menu.focus();
+		const event = new KeyboardEvent(
+			"keydown",
+			{
+				key: "Escape",
+				cancelable: true,
+				bubbles: true,
+			},
+		);
+
+		act(() =>
+		{
+			menu.dispatchEvent(event);
+		});
+
+		expect(
+			{
+				active: document.activeElement?.id,
+				prevented: event.defaultPrevented,
+			},
+		).toStrictEqual(
+			{
+				active: "srch-input",
+				prevented: true,
+			},
+		);
 	});
 });
