@@ -1854,6 +1854,11 @@ describe("calendar layout route", () =>
 		it("applies the levels locally while workflowy.com is down, leaving pending rows, reports enabled, and undoes once", async () =>
 		{
 			const {request, send, calls, outline, pending} = app();
+			const logged: unknown[] = [];
+			vi.spyOn(console, "info").mockImplementation((message: unknown) =>
+			{
+				logged.push(message);
+			});
 			const before = outline(null);
 			const layout = await request("layout");
 			const applied = await send(
@@ -1895,6 +1900,7 @@ describe("calendar layout route", () =>
 					pendingAfterUndo: pending(),
 					nothing: await send("POST", "layout/undo"),
 					calls,
+					logged,
 				},
 			).toStrictEqual(
 				{
@@ -1978,6 +1984,12 @@ describe("calendar layout route", () =>
 						"getRootMeta dateFormat",
 						"getRootMeta weekStartDay",
 						"getSetting timezone",
+					],
+					logged: [
+						"calendar layout: applying under root cal",
+						"calendar layout: 5 writes under root cal",
+						"calendar layout: undoing under root cal",
+						"calendar layout: undoing under root cal",
 					],
 				},
 			);
@@ -2810,6 +2822,11 @@ describe("calendar in a standalone context", () =>
 		const {send, entropyKey, outline} = setup();
 		const rootId = calendarRootId(entropyKey);
 		await send("POST", "day/20261017/ensure");
+		const logged: unknown[] = [];
+		vi.spyOn(console, "info").mockImplementation((message: unknown) =>
+		{
+			logged.push(message);
+		});
 		const before = outline(null);
 
 		expect(
@@ -2830,6 +2847,7 @@ describe("calendar in a standalone context", () =>
 				undone: await send("POST", "layout/undo"),
 				afterUndo: outline(null),
 				nothing: await send("POST", "layout/undo"),
+				logged,
 			},
 		).toStrictEqual(
 			{
@@ -2876,6 +2894,12 @@ describe("calendar in a standalone context", () =>
 						error: "There is no calendar layout to undo",
 					},
 				},
+				logged: [
+					`calendar layout: applying under root ${rootId}`,
+					`calendar layout: 3 writes under root ${rootId}`,
+					`calendar layout: undoing under root ${rootId}`,
+					`calendar layout: undoing under root ${rootId}`,
+				],
 			},
 		);
 	});
