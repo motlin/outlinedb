@@ -172,7 +172,8 @@ const LEFT_BAR =
 	StarredSection: 1,
 	LeftBarSection: 1,
 	HomeSectionName: 1,
-	FilesListRows: 1,
+	// The first paint renders only the ruler, as upstream's lj4 limit starts at 0; the mount effect sets the real limit.
+	FilesListRows: 2,
 	NewNodeButton: 1,
 };
 

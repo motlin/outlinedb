@@ -415,15 +415,8 @@ export function nextLimit(current: number, computed: number): number
 /** Tracks the render limit of the list whose ruler element `ruler` is, from its `.scroller` ancestor. */
 export function useRenderLimit(ruler: {current: HTMLElement | null}): number
 {
-	const [limit, setLimit] = useState(() =>
-		renderLimit(
-			{
-				scrollTop: 0,
-				offsetHeight: 0,
-				rulerOffsetTop: 0,
-			},
-		),
-	);
+	// Upstream's lj4 starts at 0: the first paint renders no rows and the mount effect sets the real limit.
+	const [limit, setLimit] = useState(0);
 	useEffect(() =>
 	{
 		const element = ruler.current;

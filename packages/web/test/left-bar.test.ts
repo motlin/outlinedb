@@ -638,7 +638,14 @@ describe("Starred section", () =>
 	{
 		starred = stars;
 		storeState.leftBarSectionExpansions = {};
-		const html = renderToStaticMarkup(createElement(StarredSection))
+		const html = renderToStaticMarkup(
+			createElement(
+				StarredSection,
+				{
+					limit: 100,
+				},
+			),
+		)
 			.replaceAll(/ d="[^"]*"/gu, "")
 			.replaceAll(/<svg width="20"[\s\S]*?<\/svg>/gu, "TRI");
 		starred = [];
@@ -892,7 +899,14 @@ describe("Starred section", () =>
 				},
 			},
 		] as never;
-		const html = renderToStaticMarkup(createElement(StarredSection));
+		const html = renderToStaticMarkup(
+			createElement(
+				StarredSection,
+				{
+					limit: 100,
+				},
+			),
+		);
 		expansionState.keys = new Set();
 		rootChildren = [];
 		starred = [];

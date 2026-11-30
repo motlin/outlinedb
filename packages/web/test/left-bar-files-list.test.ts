@@ -539,22 +539,25 @@ describe("FilesListRows windowing", () =>
 		children.root = originalRoot;
 	});
 
+	function markup(limit?: number): string
+	{
+		return renderToStaticMarkup(
+			createElement(
+				FilesListRows,
+				{
+					parentId: "root",
+					depth: 0,
+					section: "home",
+					windowed: true,
+					limit,
+				},
+			),
+		);
+	}
+
 	function count(limit: number): number
 	{
-		return (
-			renderToStaticMarkup(
-				createElement(
-					FilesListRows,
-					{
-						parentId: "root",
-						depth: 0,
-						section: "home",
-						windowed: true,
-						limit,
-					},
-				),
-			).split("<a ").length - 1
-		);
+		return markup(limit).split("<a ").length - 1;
 	}
 
 	it("limits rows to the scroll window plus 100", () =>
@@ -584,6 +587,7 @@ describe("FilesListRows windowing", () =>
 				small: nextLimit(122, 150),
 				big: nextLimit(122, 200),
 				rendered: count(122),
+				firstPaint: markup(),
 			},
 		).toStrictEqual(
 			{
@@ -592,6 +596,7 @@ describe("FilesListRows windowing", () =>
 				small: 122,
 				big: 200,
 				rendered: 122,
+				firstPaint: "<div></div>",
 			},
 		);
 	});

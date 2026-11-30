@@ -298,7 +298,12 @@ describe("left bar starred requests", () =>
 						{
 							client: queryClient,
 						},
-						createElement(StarredSection),
+						createElement(
+							StarredSection,
+							{
+								limit: 100,
+							},
+						),
 					),
 				);
 			});
