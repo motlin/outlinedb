@@ -268,16 +268,6 @@ const SAMPLE_RULES: Record<string, Record<string, string>> =
 	{
 		width: "220px",
 	},
-	".w-px":
-	{
-		width: "1px",
-	},
-	".shadow-\\[0_2px_10px_rgba\\(0\\2c 0\\2c 0\\2c 0\\.5\\)\\]":
-	{
-		"--tw-shadow": "0 2px 10px rgba(0,0,0,0.5)",
-		"--tw-shadow-colored": "0 2px 10px var(--tw-shadow-color)",
-		"box-shadow": "var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)",
-	},
 };
 
 describe("wf-tailwind.css", () =>

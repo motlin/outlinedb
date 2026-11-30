@@ -206,9 +206,9 @@ describe("LeftBar shell", () =>
 			},
 		).toStrictEqual(
 			{
-				outer: '<div class="fixed left-0 bottom-0 transition-[top] duration-250 ease-base leftBar" style="z-index:200;top:49px;width:var(--safe-area-inset-right)">',
-				inner: '<div class="wf-left-bar absolute z-[2] box-border bg-primary  text-tertiary" style="top:12px;bottom:12px;left:-296px;width:296px;border-radius:0 6px 6px 0;transition:left 0.25s, bottom 0.25s">',
-				shadow: `<div class="${SHADOW} duration-250 ease-base" style="border-radius:0 6px 6px 0;box-shadow:var(--wf-box-shadow-m);opacity:0">`,
+				outer: '<div class="fixed left-0 bottom-0 transition-[top] duration-250 ease-base leftBar" style="z-index:200;top:49px;width:var(--safe-area-inset-left)">',
+				inner: '<div class="wf-left-bar absolute z-[2] box-border  bg-primary  text-tertiary" style="top:12px;bottom:12px;left:-296px;width:296px;border-radius:0 6px 6px 0;transition:left 0.25s, bottom 0.25s">',
+				shadow: `<div class="${SHADOW} duration-250 ease-base" style="border-radius:0 6px 6px 0;box-shadow:2px 0 10px -4px rgba(0,0,0,0.15);opacity:0">`,
 				scroller: `<div class="${SCROLLER} pt-3xl pb-m overflow-x-hidden scroller vertical-scrollable-container" style="padding-left:var(--safe-area-inset-left);overflow-y:hidden;scrollbar-gutter:stable">`,
 				pin: `<div role="button" tabindex="0" style="transform:rotate(135deg)" class="${PIN} transition-[transform] duration-250 ease-base iconButton lg shape-circle">`,
 				hoverTarget: true,
@@ -237,9 +237,9 @@ describe("LeftBar shell", () =>
 			},
 		).toStrictEqual(
 			{
-				outer: '<div class="fixed left-0 bottom-0 transition-[top] duration-250 ease-base leftBar" style="z-index:200;top:49px;width:var(--safe-area-inset-right)">',
-				inner: '<div class="wf-left-bar absolute z-[2] box-border bg-primary  text-tertiary" style="top:12px;bottom:12px;left:0;width:296px;border-radius:0 6px 6px 0;transition:left 0.25s, bottom 0.25s">',
-				shadow: `<div class="${SHADOW} duration-250 ease-base" style="border-radius:0 6px 6px 0;box-shadow:var(--wf-box-shadow-m);opacity:1">`,
+				outer: '<div class="fixed left-0 bottom-0 transition-[top] duration-250 ease-base leftBar" style="z-index:200;top:49px;width:var(--safe-area-inset-left)">',
+				inner: '<div class="wf-left-bar absolute z-[2] box-border  bg-primary  text-tertiary" style="top:12px;bottom:12px;left:0;width:296px;border-radius:0 6px 6px 0;transition:left 0.25s, bottom 0.25s">',
+				shadow: `<div class="${SHADOW} duration-250 ease-base" style="border-radius:0 6px 6px 0;box-shadow:2px 0 10px -4px rgba(0,0,0,0.15);opacity:1">`,
 				scroller: `<div class="${SCROLLER} pt-3xl pb-m overflow-x-hidden scroller vertical-scrollable-container" style="padding-left:var(--safe-area-inset-left);overflow-y:auto;scrollbar-gutter:stable">`,
 				pin: `<div role="button" tabindex="0" style="transform:rotate(135deg)" class="${PIN} transition-[transform] duration-250 ease-base iconButton lg shape-circle">`,
 				hoverTarget: true,
@@ -248,7 +248,7 @@ describe("LeftBar shell", () =>
 		);
 	});
 
-	it("renders the pinned bar full height with edge and resize target", () =>
+	it("renders the pinned bar full height with border, shadow and resize target", () =>
 	{
 		const html = render("alwaysOpen");
 		expect(
@@ -256,17 +256,17 @@ describe("LeftBar shell", () =>
 				outer: openTag(html, "fixed left-0"),
 				inner: openTag(html, "wf-left-bar"),
 				shadow: openTag(html, SHADOW),
-				edge: openTag(html, "absolute top-0 bottom-0 -right-px"),
+				edge: html.includes("-right-px w-px"),
 				resize: openTag(html, "resizeTarget"),
 				pin: openTag(html, PIN),
 				hoverTarget: html.includes("leftBarTopHiddenHoverTarget"),
 			},
 		).toStrictEqual(
 			{
-				outer: '<div class="fixed left-0 bottom-0 transition-[top] duration-250 ease-base leftBar" style="z-index:200;top:0;width:var(--safe-area-inset-right)">',
-				inner: '<div class="wf-left-bar absolute z-[2] box-border bg-secondary text-tertiary" style="top:0;bottom:0;left:0;width:296px;border-radius:0 0px 0px 0;overflow-x:hidden;transition:left 0.25s, bottom 0.25s">',
-				shadow: `<div class="${SHADOW} duration-250 ease-base" style="border-radius:0 0px 0px 0;box-shadow:var(--wf-box-shadow-m);opacity:0">`,
-				edge: '<div class="absolute top-0 bottom-0 -right-px w-px shadow-[0_2px_10px_rgba(0,0,0,0.5)]">',
+				outer: '<div class="fixed left-0 bottom-0 transition-[top] duration-250 ease-base leftBar" style="z-index:200;top:0;width:var(--safe-area-inset-left)">',
+				inner: '<div class="wf-left-bar absolute z-[2] box-border border-r border-solid border-primary bg-secondary text-tertiary" style="top:0;bottom:0;left:0;width:296px;border-radius:0 0px 0px 0;overflow-x:hidden;box-shadow:2px 0 10px -4px rgba(0,0,0,0.15);transition:left 0.25s, bottom 0.25s">',
+				shadow: `<div class="${SHADOW} duration-250 ease-base" style="border-radius:0 0px 0px 0;box-shadow:2px 0 10px -4px rgba(0,0,0,0.15);opacity:0">`,
+				edge: false,
 				resize: '<div class="resizeTarget absolute top-0 bottom-0 right-0 w-[4px] cursor-ew-resize">',
 				pin: `<div role="button" tabindex="0" style="transform:rotate(0deg)" class="${PIN} transition-[transform] duration-250 ease-base iconButton lg shape-circle">`,
 				hoverTarget: false,

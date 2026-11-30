@@ -768,11 +768,11 @@ export function LeftBar()
 			{
 				zIndex: 200,
 				top: pinned ? 0 : 49,
-				width: "var(--safe-area-inset-right)",
+				width: "var(--safe-area-inset-left)",
 			}}
 		>
 			<div
-				className={`wf-left-bar absolute z-[2] box-border ${pinned ? "bg-secondary" : "bg-primary "} text-tertiary`}
+				className={`wf-left-bar absolute z-[2] box-border ${pinned ? "border-r border-solid border-primary" : ""} ${pinned ? "bg-secondary" : "bg-primary "} text-tertiary`}
 				style={
 				{
 					top: pinned ? 0 : 12,
@@ -781,6 +781,7 @@ export function LeftBar()
 					width,
 					borderRadius,
 					overflowX: pinned ? "hidden" : undefined,
+					boxShadow: pinned ? "2px 0 10px -4px rgba(0,0,0,0.15)" : undefined,
 					transition: "left 0.25s, bottom 0.25s",
 				}}
 			>
@@ -789,7 +790,7 @@ export function LeftBar()
 					style={
 					{
 						borderRadius,
-						boxShadow: "var(--wf-box-shadow-m)",
+						boxShadow: "2px 0 10px -4px rgba(0,0,0,0.15)",
 						opacity: drawerOpen ? 1 : 0,
 					}}
 				/>
@@ -808,12 +809,7 @@ export function LeftBar()
 					<LeftBarSections />
 					<LeftBarDropBar />
 				</div>
-				{pinned ? (
-					<>
-						<div className="absolute top-0 bottom-0 -right-px w-px shadow-[0_2px_10px_rgba(0,0,0,0.5)]" />
-						<ResizeTarget onWidthChange={setLeftBarWidth} width={width} />
-					</>
-				) : null}
+				{pinned ? <ResizeTarget onWidthChange={setLeftBarWidth} width={width} /> : null}
 				<IconButton
 					className="absolute top-m right-m transition-[transform] duration-250 ease-base"
 					onClick={toggleLeftBar}
