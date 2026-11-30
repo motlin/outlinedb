@@ -4,7 +4,10 @@
  * - `move` and `bulk_move` set parents and sibling order. Upstream's index semantics (internal-api.md): a `move`'s
  *   `priority` is the slot after the node leaves its old place, and a `bulk_move`'s is the count of non-moved siblings
  *   before the block.
- * - `edit` sets the name and note (`description`) when it carries them.
+ * - `edit` sets the name and note (`description`) when it carries them, and applies its `metadataPatches` under the kept
+ *   keys (`calendar`, `layoutMode`, `numbered_start`, `table`, `restorableUniqueNode`, `priority`) to the node's kept
+ *   metadata, one patch at a time, skipping a patch whose parent object the cache lacks. `s3File` patches belong to
+ *   `file-log.ts` and `mirror`/`backlink`/`isReferencesRoot` ones to `relationship-log.ts`.
  * - `bulk_create` inserts its `project_trees` at `starting_priority`, children included.
  * - `complete` and `uncomplete` set and clear `completedAt`.
  * - `delete` ends the node's whole subtree, composites included.
@@ -34,6 +37,8 @@ import {and, asc, desc, eq, gt, isNull, lte, ne, sql} from "drizzle-orm";
 import {z} from "zod";
 import {mirrors, nodeContent, nodeMetadata, outbox} from "../db/schema.js";
 import type {NodeMetadataType} from "../db/schema.js";
+import {applyMetadataPatches, MetadataPatchSchema} from "../internal/metadata-patch.js";
+import type {MetadataPatch} from "../internal/metadata-patch.js";
 import {FAR_FUTURE_DATE, parseTemporalTimestamp, temporalTimestampJustBefore} from "../temporal/index.js";
 import {uuidToShortId} from "../workflowy/constants.js";
 import {readWorkflowyEpoch} from "./account-store.js";
@@ -41,7 +46,7 @@ import {normalizeLayoutMode} from "./cache-temporal.js";
 import type {LoggedOp} from "./relationship-log.js";
 import type {UnitOfWork} from "./node-composite.js";
 import {inIds} from "./in-ids.js";
-import {keptInternalMetadata, writeInternalMetadata} from "./internal-metadata.js";
+import {keptInternalMetadata, readInternalMetadata, writeInternalMetadata} from "./internal-metadata.js";
 import type {InternalMetadata} from "./internal-metadata.js";
 import {DEFAULT_ORDER_KEY, orderKeysFor} from "./order-key.js";
 import {pendingAspects} from "./outbox.js";
@@ -107,6 +112,7 @@ const EditSchema = z
 			projectid: z.string(),
 			name: z.string().optional(),
 			description: z.string().optional(),
+			metadataPatches: z.array(MetadataPatchSchema).optional(),
 		},
 	)
 	.loose();
@@ -233,7 +239,21 @@ interface NodeChange
 	note?: string | null;
 	completedAt?: Date | null;
 	modifiedAt?: Date;
+	/** The node's whole kept metadata after the batch's metadata patches. */
+	internal?: InternalMetadata;
+	/** `internal`'s layout mode, normalized for `node_metadata.layout_mode`. */
+	layoutMode?: string | null;
 }
+
+/** The top-level metadata keys whose `edit` patches this replay applies; other logs own the rest. */
+const PATCHED_METADATA_KEYS: ReadonlySet<string> = new Set([
+	"numbered_start",
+	"calendar",
+	"layoutMode",
+	"table",
+	"restorableUniqueNode",
+	"priority",
+]);
 
 /** A node the batch creates, written as fresh rows. */
 interface CreatedNode
@@ -489,6 +509,11 @@ class TreeModel
 		{
 			kept.modifiedAt = change.modifiedAt;
 		}
+		if (change.internal !== undefined)
+		{
+			kept.internal = change.internal;
+			kept.layoutMode = change.layoutMode ?? null;
+		}
 		this.changes.set(
 			id,
 			{
@@ -496,6 +521,47 @@ class TreeModel
 				...kept,
 			},
 		);
+	}
+
+	/**
+	 * The node's kept metadata and layout mode after `patches`, applied one at a time to what the batch has so far
+	 * (its earlier patches, its create, or the cache), skipping a patch whose parent object is missing so one drifted
+	 * field does not drop the rest. Undefined when the node is not live or no patch is under a kept key.
+	 */
+	patchedMetadata(
+		id: string,
+		patches: readonly MetadataPatch[],
+	): Pick<NodeChange, "internal" | "layoutMode"> | undefined
+	{
+		const kept = patches.filter(({path: [key]}) => key !== undefined && PATCHED_METADATA_KEYS.has(key));
+		if (kept.length === 0 || this.parentOf(id) === undefined)
+		{
+			return undefined;
+		}
+		let current =
+			this.changes.get(id)?.internal ??
+			(this.created.has(id)
+				? this.created.get(id)?.internal
+				: this.restored.has(id)
+					? this.restored.get(id)?.internal
+					: readInternalMetadata(this.unitOfWork.tx, [id]).get(id)) ??
+			{};
+		for (const patch of kept)
+		{
+			try
+			{
+				current = applyMetadataPatches(current, [patch]);
+			}
+			catch
+			{
+				// The cache lacks the object this field patch changes; the next full import brings it.
+			}
+		}
+		const internal = keptInternalMetadata(current) ?? {};
+		return {
+			internal,
+			layoutMode: layoutModeOf(internal),
+		};
 	}
 
 	create(parentId: string | null, index: number, trees: readonly CreatedTree[], opTime: number): void
@@ -853,13 +919,17 @@ function writeRestored(unitOfWork: UnitOfWork, model: TreeModel, orderKeys: Read
 						orderKey: orderKeys.get(id) ?? metadata.orderKey,
 						completedAt: change?.completedAt === undefined ? metadata.completedAt : change.completedAt,
 						modifiedAt: change?.modifiedAt ?? metadata.modifiedAt,
+						layoutMode: change?.layoutMode === undefined ? metadata.layoutMode : change.layoutMode,
 						...current,
 					},
 				)
 				.run();
 		}
 	}
-	writeInternalMetadata(unitOfWork, new Map([...model.restored].map(([id, node]) => [id, node.internal])));
+	writeInternalMetadata(
+		unitOfWork,
+		new Map([...model.restored].map(([id, node]) => [id, model.changes.get(id)?.internal ?? node.internal])),
+	);
 	reopenMirrors(unitOfWork, model.restored);
 }
 
@@ -906,14 +976,6 @@ function writeModel(unitOfWork: UnitOfWork, model: TreeModel): string[]
 			)
 			.run();
 	}
-	writeInternalMetadata(
-		unitOfWork,
-		new Map(
-			[...model.created].flatMap(([id, node]) =>
-				node.internal === undefined ? [] : [[id, node.internal] as const],
-			),
-		),
-	);
 	writeRestored(unitOfWork, model, orderKeys);
 	const kept = (id: string): boolean => !model.deleted.has(id) && !model.created.has(id) && !model.restored.has(id);
 	const contentIds = new Set([...model.startParents.keys(), ...model.changes.keys()].filter(kept));
@@ -973,9 +1035,11 @@ function writeModel(unitOfWork: UnitOfWork, model: TreeModel): string[]
 				stamped === undefined || (row.modifiedAt !== null && row.modifiedAt >= stamped)
 					? row.modifiedAt
 					: stamped,
+			layoutMode: change?.layoutMode === undefined ? row.layoutMode : change.layoutMode,
 		};
 		if (
 			next.orderKey === row.orderKey &&
+			next.layoutMode === row.layoutMode &&
 			next.completedAt?.getTime() === row.completedAt?.getTime() &&
 			next.modifiedAt?.getTime() === row.modifiedAt?.getTime()
 		)
@@ -993,7 +1057,51 @@ function writeModel(unitOfWork: UnitOfWork, model: TreeModel): string[]
 			)
 			.run();
 	}
+	writeKeptMetadata(unitOfWork, [
+		...[...model.created].map(([id, node]) => [id, node.internal] as const),
+		...[...model.changes].filter(([id]) => kept(id)).map(([id, change]) => [id, change.internal] as const),
+	]);
 	return deletedWithPendingEdits;
+}
+
+/**
+ * Write the nodes' kept metadata (an undefined entry is skipped), keeping each one's `s3File` as `file-log.ts` left it
+ * earlier in the unit of work, since this replay never sees attachments.
+ */
+function writeKeptMetadata(
+	unitOfWork: UnitOfWork,
+	entries: readonly (readonly [string, InternalMetadata | undefined])[],
+): void
+{
+	const written = entries.flatMap(([id, internal]) => (internal === undefined ? [] : [[id, internal] as const]));
+	if (written.length === 0)
+	{
+		return;
+	}
+	const stored = readInternalMetadata(
+		unitOfWork.tx,
+		written.map(([id]) => id),
+	);
+	writeInternalMetadata(
+		unitOfWork,
+		new Map(
+			written.map(([id, internal]) =>
+			{
+				const {s3File: _s3File, ...rest} = internal;
+				const s3File = stored.get(id)?.s3File;
+				return [
+					id,
+					s3File === undefined
+						? rest
+						:
+							{
+								...rest,
+								s3File,
+							},
+				];
+			}),
+		),
+	);
 }
 
 /** The ids of existing nodes the ops move, edit, complete or uncomplete. */
@@ -1029,11 +1137,12 @@ function applyOp(model: TreeModel, op: LoggedOp, opTime: number): void
 		const edit = EditSchema.safeParse(op.data);
 		if (edit.success)
 		{
-			const {projectid, name, description} = edit.data;
+			const {projectid, name, description, metadataPatches} = edit.data;
 			model.change(
 				projectid,
 				{
 					modifiedAt,
+					...model.patchedMetadata(projectid, metadataPatches ?? []),
 					...(name === undefined
 						? {}
 						:

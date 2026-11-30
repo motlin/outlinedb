@@ -1,3 +1,5 @@
+import {z} from "zod";
+
 /** One Immer patch, the format upstream uses for `metadataPatches` on `edit` ops. */
 export type MetadataPatch =
 	|
@@ -11,6 +13,38 @@ export type MetadataPatch =
 			op: "remove";
 			path: string[];
 	  };
+
+const PatchPathSchema = z.array(z.union([z.string(), z.number()]).transform(String));
+
+/** One logged `metadataPatches` entry, read leniently (numeric path keys become strings) into a {@link MetadataPatch}. */
+export const MetadataPatchSchema = z.union([
+	z
+		.object(
+			{
+				op: z.literal("remove"),
+				path: PatchPathSchema,
+			},
+		)
+		.transform((patch): MetadataPatch => (
+		{
+			op: patch.op,
+			path: patch.path,
+		})),
+	z
+		.object(
+			{
+				op: z.enum(["add", "replace"]),
+				path: PatchPathSchema,
+				value: z.unknown(),
+			},
+		)
+		.transform((patch): MetadataPatch => (
+		{
+			op: patch.op,
+			path: patch.path,
+			value: patch.value,
+		})),
+]);
 
 export interface MetadataPatchSet
 {

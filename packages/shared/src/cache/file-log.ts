@@ -5,8 +5,7 @@
  */
 
 import {z} from "zod";
-import {applyMetadataPatches} from "../internal/metadata-patch.js";
-import type {MetadataPatch} from "../internal/metadata-patch.js";
+import {applyMetadataPatches, MetadataPatchSchema} from "../internal/metadata-patch.js";
 import {readInternalMetadata, writeS3Files} from "./internal-metadata.js";
 import type {UnitOfWork} from "./node-composite.js";
 import type {LoggedOp} from "./relationship-log.js";
@@ -57,31 +56,11 @@ const BulkCreateSchema = z
 	)
 	.loose();
 
-const PatchSchema = z.union([
-	z
-		.object(
-			{
-				op: z.literal("remove"),
-				path: z.array(z.union([z.string(), z.number()]).transform(String)),
-			},
-		)
-		.loose(),
-	z
-		.object(
-			{
-				op: z.enum(["add", "replace"]),
-				path: z.array(z.union([z.string(), z.number()]).transform(String)),
-				value: z.unknown(),
-			},
-		)
-		.loose(),
-]);
-
 const EditSchema = z
 	.object(
 		{
 			projectid: z.string(),
-			metadataPatches: z.array(PatchSchema).optional(),
+			metadataPatches: z.array(MetadataPatchSchema).optional(),
 		},
 	)
 	.loose();
@@ -126,22 +105,7 @@ export function applyFileOps(unitOfWork: UnitOfWork, ops: readonly LoggedOp[]): 
 			{
 				continue;
 			}
-			const patches: MetadataPatch[] = (edit.data.metadataPatches ?? [])
-				.filter((patch) => patch.path[0] === "s3File")
-				.map((patch) =>
-					patch.op === "remove"
-						?
-							{
-								op: "remove",
-								path: patch.path,
-							}
-						:
-							{
-								op: patch.op,
-								path: patch.path,
-								value: patch.value,
-							},
-				);
+			const patches = (edit.data.metadataPatches ?? []).filter((patch) => patch.path[0] === "s3File");
 			if (patches.length === 0)
 			{
 				continue;

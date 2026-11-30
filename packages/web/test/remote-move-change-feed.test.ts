@@ -10,6 +10,8 @@ import
 	OutboxRecorder,
 	TRANSACTION_TIMEOUT_MS,
 	pendingAspects,
+	readInternalMetadata,
+	storeInternalMetadata,
 	storeTreeTxId,
 } from "@outlinedb/shared/cache";
 import * as schema from "@outlinedb/shared/db";
@@ -594,6 +596,208 @@ describe("remote transactions reach the nodes change feed", () =>
 						},
 					},
 				},
+			},
+		);
+	});
+
+	it("a remote metadata-only edit replays its patches: replace inside calendar, layoutMode and numbered_start, then remove calendar", async () =>
+	{
+		const {sqlite, db, api, adapter, changes} = setup();
+		open.push(sqlite);
+		storeInternalMetadata(
+			db,
+			new Map([
+				[
+					"X",
+					{
+						layoutMode: "board",
+						restorableUniqueNode: true,
+						calendar:
+						{
+							level: "day",
+							value: "2",
+							timestamp: 4_071_013_200_000,
+							dateId: 20_990_102,
+						},
+					},
+				],
+			]),
+		);
+		const seeded = await changes(null);
+		const meta = (body: NodeChangesResponse) =>
+			Object.fromEntries(
+				body.children.flatMap(({nodes}) =>
+					nodes
+						.filter((n) => n.id === "X" || n.id === "Y")
+						.map((n) => [
+							n.id,
+							{
+								data: n.data,
+								numberedStart: n.numberedStart,
+								calendar: n.calendar,
+							},
+						]),
+				),
+			);
+		vi.setSystemTime(T0 + TRANSACTION_TIMEOUT_MS + 70_000);
+		// Captured from workflowy.com: `item.setMetadata` logs field-level Immer patches and no name or note.
+		respondWith(
+			api,
+			[
+				transaction(101, [
+					{
+						type: "edit",
+						data:
+						{
+							projectid: "X",
+							metadataPatches: [
+								{
+									op: "replace",
+									path: ["calendar", "value"],
+									value: "3",
+								},
+								{
+									op: "replace",
+									path: ["calendar", "dateId"],
+									value: 20_990_103,
+								},
+								{
+									op: "replace",
+									path: ["calendar", "timestamp"],
+									value: 4_071_099_600_000,
+								},
+								{
+									op: "replace",
+									path: ["layoutMode"],
+									value: "p",
+								},
+								{
+									op: "add",
+									path: ["numbered_start"],
+									value: 4,
+								},
+							],
+						},
+					},
+				]),
+			],
+			"101",
+		);
+
+		await adapter.catchUp();
+		const replaced = await changes(seeded.latest);
+
+		vi.setSystemTime(T0 + TRANSACTION_TIMEOUT_MS + 80_000);
+		respondWith(
+			api,
+			[
+				transaction(102, [
+					{
+						type: "edit",
+						data:
+						{
+							projectid: "X",
+							metadataPatches: [
+								{
+									op: "remove",
+									path: ["calendar"],
+								},
+								{
+									op: "remove",
+									path: ["restorableUniqueNode"],
+								},
+							],
+						},
+					},
+					// Drift: the cache holds no `table` for Y, so the field patch is skipped and the layout still lands.
+					{
+						type: "edit",
+						data:
+						{
+							projectid: "Y",
+							metadataPatches: [
+								{
+									op: "replace",
+									path: ["table", "bg"],
+									value: "stripes",
+								},
+								{
+									op: "replace",
+									path: ["layoutMode"],
+									value: "board",
+								},
+							],
+						},
+					},
+				]),
+			],
+			"102",
+		);
+
+		await adapter.catchUp();
+		const removed = await changes(replaced.latest);
+
+		expect(
+			{
+				replaced: meta(replaced).X,
+				removed: meta(removed),
+				internal: readInternalMetadata(db, ["X", "Y"]),
+			},
+		).toStrictEqual(
+			{
+				replaced:
+				{
+					data:
+					{
+						layoutMode: "p",
+					},
+					numberedStart: 4,
+					calendar:
+					{
+						level: "day",
+						dateId: 20_990_103,
+						root: false,
+						foundDates: null,
+						dayPrefix: null,
+						restorableUniqueNode: true,
+					},
+				},
+				removed:
+				{
+					X:
+					{
+						data:
+						{
+							layoutMode: "p",
+						},
+						numberedStart: 4,
+						calendar: null,
+					},
+					Y:
+					{
+						data:
+						{
+							layoutMode: "board",
+						},
+						numberedStart: null,
+						calendar: null,
+					},
+				},
+				internal: new Map([
+					[
+						"X",
+						{
+							layoutMode: "p",
+							numbered_start: 4,
+						},
+					],
+					[
+						"Y",
+						{
+							layoutMode: "board",
+						},
+					],
+				]),
 			},
 		);
 	});
