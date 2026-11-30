@@ -483,8 +483,8 @@ describe("date picker popup", () =>
 				{
 					dots: html.includes("circle-small"),
 					toggle: /<label class="(toggle \w+)/u.exec(html)?.[1],
-					track: html.includes('bg-tint"><div class="w-[10px] h-[10px] rounded-circle bg-white'),
-					knob: html.includes("translate-x-[10px] mobile:translate-x-[22px]"),
+					track: html.includes('bg-tint"><div class="w-[15px] h-[15px] rounded-circle bg-white'),
+					knob: html.includes("duration-300\n          translate-x-[15px]"),
 				},
 			).toStrictEqual(
 				{

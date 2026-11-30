@@ -1191,6 +1191,7 @@ describe("Settings dialog", () =>
 		await open();
 		const toggle = section("Features").querySelector<HTMLElement>("label.toggle");
 		const classes = collapse(toggle?.className ?? "");
+		const html = toggle?.innerHTML;
 		await run(() =>
 		{
 			toggle?.click();
@@ -1199,13 +1200,15 @@ describe("Settings dialog", () =>
 			{
 				labels: rowLabels("Features"),
 				classes,
+				html,
 				set: calls.setShowKeyboardShortcuts.mock.calls,
 				bar: [calls.toggleRightBar.mock.calls, calls.toggleRightBarCollapsed.mock.calls],
 			},
 		).toStrictEqual(
 			{
 				labels: ["Keyboard shortcuts helper"],
-				classes: "toggle off inline-flex gap-m mobile:gap-l showKeyboardShortcuts cursor-pointer",
+				classes: "toggle off inline-flex items-center gap-l shrink-0 showKeyboardShortcuts cursor-pointer",
+				html: '<div class="inline-flex shrink-0 box-border w-[36px] h-[21px] p-[3px] rounded-pill\n        bg-tertiary"><div class="w-[15px] h-[15px] rounded-circle bg-white transition-transform duration-300\n          "></div></div>',
 				set: [[true]],
 				bar: [[], []],
 			},
@@ -1292,7 +1295,8 @@ describe("Settings dialog", () =>
 					["Workflowy AI", "LABS", LABS],
 					["Instant Presentations", "LABS", LABS],
 				],
-				datesClass: "toggle on inline-flex gap-m mobile:gap-l\n        dates\n        cursor-pointer",
+				datesClass:
+					"toggle on inline-flex items-center gap-l\n        shrink-0\n        dates\n        cursor-pointer",
 				hints: 20,
 				firstHint: visible[0]?.description,
 			},

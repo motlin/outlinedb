@@ -435,9 +435,14 @@ describe("mobile sheet", () =>
 			const host = document.createElement("div");
 			host.innerHTML = html;
 			const items = [...host.querySelectorAll(".cursor-pointer.px-l")];
+			const showCompleted = items
+				.find((item) => item.textContent === "Show completed")
+				?.querySelector("label.toggle");
 			expect(
 				{
 					itemClass: items[0]?.className,
+					toggleClass: showCompleted?.className.replaceAll(/\s+/gu, " "),
+					toggleChildren: showCompleted?.children.length,
 					itemCount: items.length,
 					redoDimmed: host.querySelectorAll(".opacity-30").length,
 					separators: host.querySelectorAll(".separator").length,
@@ -446,6 +451,8 @@ describe("mobile sheet", () =>
 				{
 					itemClass:
 						"flex items-center flex-row gap-m leading-base cursor-pointer px-l py-ml mobile:landscape:pl-safe-left mobile:landscape:pr-safe-right",
+					toggleClass: "toggle off inline-flex items-center gap-l shrink-0 cursor-pointer",
+					toggleChildren: 1,
 					itemCount: 10,
 					redoDimmed: 1,
 					separators: 7,

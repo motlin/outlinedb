@@ -20,7 +20,6 @@ const SETTINGS_CSS =
             [&>.toggle>div:first-child>div]:!h-[15px]
             [&>.toggle>div:first-child>div]:!w-[15px]
             [&>.toggle.on>div:first-child>div]:!translate-x-[15px]
-            [&>.toggle>div:last-child]:hidden
           `,
 } as const;
 
