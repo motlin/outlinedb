@@ -33,3 +33,7 @@ release. Add a tool name to select part of the graph. For example, run
 ## Formatting
 
 Formatting uses [oxfmt-next-line](https://www.npmjs.com/package/oxfmt-next-line), a fork of oxfmt that puts opening braces on their own line. mise installs it, and it reads `.oxfmtrc.json`. Run `just format` or `oxfmt-next-line`, not `vp fmt`: Vite+'s bundled oxfmt does not support next-line braces, so `vite.config.ts` has no `fmt` block and sets `check.fmt: false`, which makes `vp check` lint and type-check without formatting. The pre-commit `oxfmt` hook enforces formatting in CI.
+
+## Upstream parity
+
+OutlineDB matches workflowy.com's data semantics: what a change does to nodes, ordering, timestamps and mirrors. It does not copy workflowy.com's REST API. Keep URL shapes close to upstream's, while query parameters may differ and responses may carry more data. An input the server already knows, such as client expansion state, is a bug to fix rather than upstream behavior to keep. Parity investigations diff the resulting data, not request payloads. Propose an API redesign, such as a dedup or a merge of endpoints, to the maintainer before building it.
