@@ -160,6 +160,11 @@ function label(row: string): string
 	return /<span class="innerContentContainer">(.*?)<\/span><\/span><\/div>/u.exec(row)?.[1] ?? "";
 }
 
+function labelDiv(row: string): string
+{
+	return /<div class="grow py-xs truncate"[^>]*>.*?<\/div>/u.exec(row)?.[0] ?? "";
+}
+
 function anchorTag(row: string): string
 {
 	return row.slice(0, row.indexOf(">") + 1);
@@ -223,13 +228,17 @@ describe("FilesListRows", () =>
 			{
 				labels: result.map(label),
 				hrefs: result.map((row) => /href="([^"]*)"/u.exec(row)?.[1]),
+				divider: labelDiv(result[1] ?? ""),
 				anchor: anchorTag(result[0] ?? ""),
 				inner: innerTag(result[0] ?? ""),
 			},
 		).toStrictEqual(
 			{
-				labels: ['<span class="colored c-blue">A</span>', "Untitled", "Untitled"],
+				labels: ['<span class="colored c-blue">A</span>', "", "Untitled"],
 				hrefs: ["/#/A", "/#/V", "/#/F"],
+				// Upstream's divider `item:icon` decorator: a ruler, and no "Untitled" fallback beside an icon.
+				divider:
+					'<div class="grow py-xs truncate" data-expanded="false"><hr class="min-w-l w-full h-px border-0 border-t border-solid border-color text-center m-0 mt-xs"/><span style="pointer-events:none;white-space:nowrap"></span></div>',
 				anchor: '<a href="/#/A" data-location-url="/#/A" draggable="false" class="flex justify-between items-center pr-m hover:cursor-pointer hover:no-underline left-bar-section-item font-custom " style="padding-left:12px;color:var(--wf-text-tertiary)">',
 				inner: '<div class="flex grow items-center min-w-0 h-[30px] pl-xs text-tertiary" style="font-weight:400">',
 			},

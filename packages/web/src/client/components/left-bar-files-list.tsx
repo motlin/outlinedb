@@ -68,12 +68,13 @@ export function rowName({
 	dates,
 	prefix,
 }: {
+	/** Stored name HTML; `""` renders the label span empty, as upstream's tj4 does beside an `item:icon`. */
 	html?: string;
 	text?: string;
 	/** Render stored `<time>` markup as date pills with these settings, as outline rows do. */
 	dates?: DateSettings;
-	/** The friendly day prefix (`Today, `), a sibling before the label as upstream's `item:icon` decorator renders it. */
-	prefix?: string | null;
+	/** Upstream's `item:icon` before the label: the friendly day prefix (`Today, `) or a divider's ruler. */
+	prefix?: ReactNode;
 })
 {
 	const shown = html !== undefined && dates !== undefined ? addMonolithGuards(renderDatePills(html, dates)) : html;
@@ -89,7 +90,7 @@ export function rowName({
 			>
 				{shown === undefined ? (
 					<span className="innerContentContainer">{text}</span>
-				) : (
+				) : shown === "" ? null : (
 					<span
 						className="innerContentContainer"
 						// oxlint-disable-next-line react/no-danger -- node names are stored HTML; colors and formatting must survive
@@ -110,27 +111,31 @@ function dateOfId(dateId: number): Date
 	return new Date(Math.floor(dateId / 10_000), (Math.floor(dateId / 100) % 100) - 1, dateId % 100);
 }
 
-/** A node's left-bar label: its rich name with date pills, plus `Today, ` on a calendar day node. */
-export function useNodeRowName(node: Pick<NodeResponse, "name" | "calendar"> | undefined)
+/**
+ * A node's left-bar label: its rich name with date pills, after upstream's `item:icon` (a divider's ruler, or `Today, `
+ * on a calendar day node). An empty name reads "Untitled" only without an icon, as upstream's tj4.
+ */
+export function useNodeRowName(node: Pick<NodeResponse, "name" | "calendar" | "data"> | undefined)
 {
 	const dates = useDateSettings();
 	const dayPrefix = useDayPrefix(undefined);
 	const [now] = useState(() => new Date());
 	const dateId = node?.calendar?.level === "day" ? node.calendar.dateId : null;
-	const prefix = dateId !== null && dayPrefix ? friendlyPrefix(dateOfId(dateId), now) : null;
+	const friendly = dateId !== null && dayPrefix ? friendlyPrefix(dateOfId(dateId), now) : null;
+	const icon =
+		node?.data.layoutMode === "divider" ? (
+			<hr className="min-w-l w-full h-px border-0 border-t border-solid border-color text-center m-0 mt-xs" />
+		) : friendly === null ? null : (
+			`${friendly}, `
+		);
+	const name = node?.name ?? "";
 	return rowName(
 		{
-			html: nodeNameHtml(node?.name),
+			html: name === "" && icon === null ? "Untitled" : name,
 			dates,
-			prefix: prefix === null ? null : `${prefix}, `,
+			prefix: icon,
 		},
 	);
-}
-
-/** A node's rich name, or "Untitled" when it has none. */
-function nodeNameHtml(name: string | null | undefined): string
-{
-	return name === null || name === undefined || name === "" ? "Untitled" : name;
 }
 
 /** The expand triangle; clicks toggle without following the row's link. A plain element, not a component. */
