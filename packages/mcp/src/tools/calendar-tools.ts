@@ -79,3 +79,31 @@ export function registerCalendarTools(server: McpServer, store: StoreClient): vo
 		},
 	);
 }
+
+/** Calendar tools that write, registered only for a connection with write access. */
+export function registerCalendarWriteTools(server: McpServer, store: StoreClient): void
+{
+	server.registerTool(
+		"outlinedb_fix_photo_groups",
+		{
+			description:
+				"Unwrap blank photo-paste wrappers in the 📆 Calendar and put each pasted photo group in capture order (IMG_ filename sequence), deleting emptied wrappers. Only clusters with attachment rows (from backup imports) are examined; notExamined and attachmentsImportedThrough say how current that is. Answers {dryRun, found, toFix, leftAlone: {reason: count}, notExamined, attachmentsImportedThrough, groups, fixed, errors}.",
+			inputSchema:
+			{
+				dryRun: z.boolean().optional().describe("Report the groups and their planned order without writing"),
+				nodeId: z.string().optional().describe("Only the group with this wrapper or entry id (full or short)"),
+				batchSize: z
+					.number()
+					.int()
+					.positive()
+					.optional()
+					.describe("Fix at most this many groups (default all)"),
+			},
+		},
+		async (input) =>
+		{
+			const result = await store.call("calendar.fixPhotoGroups", input);
+			return result.ok ? jsonResult(result.value) : opError(result);
+		},
+	);
+}

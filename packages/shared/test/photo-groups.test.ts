@@ -6,9 +6,9 @@ import
 	describeStaleAttachmentData,
 	parseImageSequence,
 	planPhotoGroup,
-} from "../../src/services/photo-groups.js";
-import type {CachedNodeRow, PhotoGroupMember} from "../../src/services/photo-groups.js";
-import {systemTimeAt} from "@outlinedb/shared/temporal";
+} from "../src/cache/photo-groups.js";
+import type {CachedNodeRow, PhotoGroupMember} from "../src/cache/photo-groups.js";
+import {systemTimeAt} from "../src/temporal/constants.js";
 
 const CREATED_AT = 1_700_000_000;
 

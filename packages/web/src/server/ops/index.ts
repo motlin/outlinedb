@@ -38,6 +38,7 @@ import
 	nodesUpdate,
 } from "./nodes-write.js";
 import {outlineTagCounts} from "./outline.js";
+import {calendarFixPhotoGroups} from "./photo-groups.js";
 import {nodesDuplicate, nodesMove, nodesMoveOne, nodesTrees} from "./nodes-tree.js";
 import {preferencesGet, preferencesPatch} from "./preferences.js";
 import {whatsNewGet, whatsNewMarkRead} from "./whats-new.js";
@@ -55,6 +56,7 @@ export const Ops =
 	"account.ai": accountAi,
 	"cache.status": cacheStatus,
 	...calendarOps,
+	"calendar.fixPhotoGroups": calendarFixPhotoGroups,
 	"changes.list": changesList,
 	"customTree.get": customTreeGet,
 	"expansion.get": expansionGet,

@@ -32,12 +32,12 @@ describe("raw SQL statements", () =>
 			{
 				// sqlite_master is not in the Drizzle schema.
 				"packages/cli/src/commands/cache/temporal-rollback.ts": 1,
-				// Drizzle names a CTE's computed column without its CTE, ambiguous across the query's joins.
-				"packages/cli/src/commands/calendar/fix-photo-groups.ts": 1,
 				// sqlite_master and the FTS5 virtual table node_fts are not in the Drizzle schema.
 				"packages/cli/src/services/embedding-generator.ts": 3,
 				// FTS5 MATCH and rank on node_fts.
 				"packages/cli/src/services/search.ts": 1,
+				// Drizzle names a CTE's computed column without its CTE, ambiguous across the query's joins.
+				"packages/shared/src/cache/photo-groups.ts": 1,
 				// An insert from json_each: Drizzle's insert binds every value, past a Durable Object's parameter cap.
 				"packages/shared/src/cache/node-tags.ts": 1,
 				// total_changes(), a select without a FROM table.

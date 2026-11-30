@@ -1,7 +1,7 @@
 import type {McpServer} from "@modelcontextprotocol/sdk/server/mcp.js";
 import type {OpInput, OpName, OpOutput, OpResult, StoreClient} from "@outlinedb/web/server-app";
 import {registerCacheTools} from "./tools/cache-tools.js";
-import {registerCalendarTools} from "./tools/calendar-tools.js";
+import {registerCalendarTools, registerCalendarWriteTools} from "./tools/calendar-tools.js";
 import {registerNodeTools, registerNodeWriteTools} from "./tools/node-tools.js";
 import {registerSearchTools} from "./tools/search-tools.js";
 
@@ -65,6 +65,7 @@ export function registerOutlineTools(server: McpServer, store: StoreClient, acce
 	if (access.readOnly !== true)
 	{
 		registerNodeWriteTools(server, scoped);
+		registerCalendarWriteTools(server, scoped);
 	}
 	registerCalendarTools(server, scoped);
 	registerCacheTools(server, scoped);

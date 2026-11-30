@@ -30,6 +30,7 @@ const READ_TOOLS = [
 const ALL_TOOLS = [
 	"outlinedb_cache_status",
 	"outlinedb_calendar_day",
+	"outlinedb_fix_photo_groups",
 	"outlinedb_node_changes",
 	"outlinedb_node_complete",
 	"outlinedb_node_create",

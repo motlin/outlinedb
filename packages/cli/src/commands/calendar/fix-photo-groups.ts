@@ -1,148 +1,24 @@
 import {WorkflowyApiClient} from "@outlinedb/shared/api";
-import {currentVersion, DEFAULT_ORDER_KEY, WorkflowyWriteThroughClient} from "@outlinedb/shared/cache";
-import {nodeContent, s3Files} from "@outlinedb/shared/db";
-import {FAR_FUTURE_DATE} from "@outlinedb/shared/temporal";
-import {resolveIdOrShortId} from "@outlinedb/shared/utils";
-import {Command, Flags} from "@oclif/core";
-import {and, inArray, max, sql} from "drizzle-orm";
-import {createDatabase} from "../../db/index.js";
-import {CacheService} from "../../services/cache.js";
-import {drainAfterWrite, localDeletePlan, openLocalWrites} from "../../services/local-writes.js";
-import {logger} from "../../services/logger.js";
 import
 {
 	buildPhotoGroups,
 	countGroupsWithoutEvidence,
 	describeStaleAttachmentData,
+	loadPhotoEntryTitles,
+	loadPhotoGroupRows,
 	planPhotoGroup,
-} from "../../services/photo-groups.js";
-import type {CachedNodeRow, PhotoGroup} from "../../services/photo-groups.js";
+	WorkflowyWriteThroughClient,
+} from "@outlinedb/shared/cache";
+import type {PhotoGroup} from "@outlinedb/shared/cache";
+import {s3Files} from "@outlinedb/shared/db";
+import {resolveIdOrShortId} from "@outlinedb/shared/utils";
+import {Command, Flags} from "@oclif/core";
+import {max} from "drizzle-orm";
+import {createDatabase} from "../../db/index.js";
+import {CacheService} from "../../services/cache.js";
+import {drainAfterWrite, localDeletePlan, openLocalWrites} from "../../services/local-writes.js";
+import {logger} from "../../services/logger.js";
 import {listBackups, resolveBackupsDirectory} from "../../utils/backup-archive.js";
-
-interface CandidateRow
-{
-	id: string;
-	parent_id: string | null;
-	name: string | null;
-	note: string | null;
-	priority: number | null;
-	child_count: number;
-	created_at: number | null;
-	is_mirror: number;
-	file_name: string | null;
-	file_type: string | null;
-}
-
-/**
- * Load every node that could take part in a photo group: each parent of a blank
- * leaf, and the complete sibling sets around them. Partial sibling sets would let
- * two separate photo runs look adjacent, so the whole child list is needed.
- */
-function loadCandidateRows(database: ReturnType<typeof createDatabase>): CachedNodeRow[]
-{
-	// Raw SQL: Drizzle names a CTE's computed column (priority, n, rn) without its CTE, ambiguous across these joins.
-	const query = sql`
-		WITH cur AS (
-			SELECT
-				nc.id,
-				nc.name,
-				nc.note,
-				nc.parent_id,
-				ROW_NUMBER() OVER (
-					PARTITION BY nc.parent_id
-					ORDER BY COALESCE(nm.order_key, ${DEFAULT_ORDER_KEY}), COALESCE(nm.created_at, 0), nc.id
-				) - 1 AS priority,
-				nm.created_at
-			FROM node_content nc
-			LEFT JOIN node_metadata nm ON nm.node_id = nc.id AND nm.system_to = ${FAR_FUTURE_DATE}
-			WHERE nc.system_to = ${FAR_FUTURE_DATE}
-		),
-		counts AS (
-			SELECT parent_id, COUNT(*) AS n FROM cur WHERE parent_id IS NOT NULL GROUP BY parent_id
-		),
-		-- Attachments only land in the cache via backup imports, and older rows get
-		-- tombstoned, so take the newest row per node regardless of system_to.
-		latest_file AS (
-			SELECT node_id, file_name, file_type
-			FROM (
-				SELECT
-					node_id,
-					file_name,
-					file_type,
-					is_deleted,
-					ROW_NUMBER() OVER (PARTITION BY node_id ORDER BY system_from DESC) AS rn
-				FROM s3_files
-			)
-			WHERE rn = 1 AND COALESCE(is_deleted, 0) = 0
-		),
-		photo_parents AS (
-			SELECT DISTINCT cur.parent_id AS id
-			FROM cur
-			LEFT JOIN counts ON counts.parent_id = cur.id
-			WHERE cur.parent_id IS NOT NULL
-				AND COALESCE(counts.n, 0) = 0
-				AND TRIM(COALESCE(cur.name, '')) = ''
-				AND TRIM(COALESCE(cur.note, '')) = ''
-		),
-		scope AS (
-			SELECT id FROM photo_parents
-			UNION
-			SELECT parent_id AS id FROM cur WHERE id IN (SELECT id FROM photo_parents) AND parent_id IS NOT NULL
-		)
-		SELECT
-			cur.id,
-			cur.parent_id,
-			cur.name,
-			cur.note,
-			cur.priority,
-			cur.created_at,
-			COALESCE(counts.n, 0) AS child_count,
-			CASE WHEN mirrors.mirror_id IS NULL THEN 0 ELSE 1 END AS is_mirror,
-			latest_file.file_name,
-			latest_file.file_type
-		FROM cur
-		LEFT JOIN counts ON counts.parent_id = cur.id
-		LEFT JOIN latest_file ON latest_file.node_id = cur.id
-		LEFT JOIN mirrors ON mirrors.mirror_id = cur.id AND mirrors.system_to = ${FAR_FUTURE_DATE}
-		WHERE cur.id IN (SELECT id FROM scope) OR cur.parent_id IN (SELECT id FROM scope)
-	`;
-
-	return database.all<CandidateRow>(query).map((row) => (
-	{
-		id: row.id,
-		parentId: row.parent_id,
-		name: row.name,
-		note: row.note,
-		priority: row.priority ?? 0,
-		childCount: row.child_count,
-		createdAt: row.created_at,
-		isMirror: row.is_mirror === 1,
-		fileName: row.file_name,
-		fileType: row.file_type,
-	}));
-}
-
-function loadEntryTitles(database: ReturnType<typeof createDatabase>, entryIds: string[]): Map<string, string>
-{
-	if (entryIds.length === 0)
-	{
-		return new Map();
-	}
-
-	return new Map(
-		database
-			.select(
-				{
-					id: nodeContent.id,
-					name: nodeContent.name,
-				},
-			)
-			.from(nodeContent)
-			.where(and(currentVersion(nodeContent), inArray(nodeContent.id, entryIds)))
-			.all()
-			.map((row) => [row.id, (row.name ?? "").replaceAll(/<[^>]*>/gu, "").trim()]),
-	);
-}
 
 /**
  * Newest attachment row in the cache versus the newest backup sitting on disk.
@@ -230,7 +106,7 @@ export default class FixPhotoGroups extends Command
 
 		const database = createDatabase();
 		const cacheService = new CacheService(database);
-		const rows = loadCandidateRows(database);
+		const rows = loadPhotoGroupRows(database);
 
 		let groups = buildPhotoGroups(rows);
 		if (flags["node-id"])
@@ -280,7 +156,7 @@ export default class FixPhotoGroups extends Command
 
 		const batchSize = flags["batch-size"];
 		const toProcess = batchSize !== undefined && batchSize !== 0 ? fixable.slice(0, batchSize) : fixable;
-		const titles = loadEntryTitles(
+		const titles = loadPhotoEntryTitles(
 			database,
 			toProcess.map(({group}) => group.entryId),
 		);

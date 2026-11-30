@@ -1,6 +1,8 @@
 import {afterAll, afterEach, beforeAll, describe, expect, it, vi} from "vite-plus/test";
 import {readInternalMetadata, readPendingOutbox, storeInternalMetadata} from "@outlinedb/shared/cache";
+import {s3Files} from "@outlinedb/shared/db";
 import {calendarNodeId, WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
+import {FAR_FUTURE_DATE, systemTimeAt} from "@outlinedb/shared/temporal";
 import {callTool, openHarness, seed} from "./harness.js";
 import type {Harness} from "./harness.js";
 
@@ -77,6 +79,30 @@ beforeAll(() =>
 		},
 	);
 	insert("kid", "Gym", "d14");
+	// A blank wrapper holding three pasted photos in reverse capture order.
+	insert("photo-entry", "Drove to a friend's house", "d14");
+	insert("wrapper", "", "photo-entry");
+	for (const id of ["photo-1", "photo-2", "photo-3"])
+	{
+		insert(id, "", "wrapper");
+	}
+	harness.db
+		.insert(s3Files)
+		.values(
+			[
+				["photo-1", "IMG_0300.jpeg"],
+				["photo-2", "IMG_0200.jpeg"],
+				["photo-3", "IMG_0100.jpeg"],
+			].map(([nodeId, fileName]) => (
+			{
+				nodeId: nodeId ?? "",
+				fileName: fileName ?? "",
+				fileType: "image/jpeg",
+				systemFrom: systemTimeAt("2026-01-01 00:00:00.000"),
+				systemTo: FAR_FUTURE_DATE,
+			})),
+		)
+		.run();
 });
 
 afterAll(() =>
@@ -326,6 +352,132 @@ describe("outlinedb_node_create under a calendar month", () =>
 					dateId: 20_260_121,
 				},
 				fetches: 0,
+			},
+		);
+	});
+});
+
+describe("outlinedb_fix_photo_groups", () =>
+{
+	const photoIds = new Set(["photo-1", "photo-2", "photo-3", "wrapper"]);
+	const group =
+	{
+		entryId: "photo-entry",
+		entryTitle: "Drove to a friend's house",
+		wrapperId: "wrapper",
+		reason: "filenames descend",
+		photos: [
+			{
+				id: "photo-3",
+				fileName: "IMG_0100.jpeg",
+			},
+			{
+				id: "photo-2",
+				fileName: "IMG_0200.jpeg",
+			},
+			{
+				id: "photo-1",
+				fileName: "IMG_0300.jpeg",
+			},
+		],
+	};
+
+	function textOf(result: {content: unknown}): unknown
+	{
+		return JSON.parse(
+			(
+				result.content as
+				{
+					text: string;
+				}[]
+			)[0]?.text ?? "",
+		);
+	}
+
+	function state()
+	{
+		return {
+			entry: harness.cache.getChildren("photo-entry").map(({id}) => id),
+			wrapper: harness.cache.getChildren("wrapper").map(({id}) => id),
+			pending: readPendingOutbox(harness.db, 1000)
+				.filter(({nodeId}) => photoIds.has(nodeId))
+				.map(({nodeId, aspect}) => `${nodeId} ${aspect}`),
+		};
+	}
+
+	it("previews a reversed wrapped group without writing, then unwraps it in capture order and deletes the wrapper", async () =>
+	{
+		const preview = await callTool(
+			harness.store,
+			"outlinedb_fix_photo_groups",
+			{
+				dryRun: true,
+			},
+		);
+		const afterPreview = state();
+		const fixed = await callTool(harness.authStore, "outlinedb_fix_photo_groups", {});
+
+		expect(
+			{
+				preview:
+				{
+					isError: preview.isError,
+					value: textOf(preview),
+				},
+				afterPreview,
+				fixed:
+				{
+					isError: fixed.isError,
+					value: textOf(fixed),
+				},
+				afterFix: state(),
+			},
+		).toStrictEqual(
+			{
+				preview:
+				{
+					isError: undefined,
+					value:
+					{
+						dryRun: true,
+						found: 1,
+						toFix: 1,
+						leftAlone: {},
+						notExamined: 0,
+						attachmentsImportedThrough: "2026-01-01",
+						groups: [group],
+						fixed: 0,
+						errors: [],
+					},
+				},
+				afterPreview:
+				{
+					entry: ["wrapper"],
+					wrapper: ["photo-1", "photo-2", "photo-3"],
+					pending: [],
+				},
+				fixed:
+				{
+					isError: undefined,
+					value:
+					{
+						dryRun: false,
+						found: 1,
+						toFix: 1,
+						leftAlone: {},
+						notExamined: 0,
+						attachmentsImportedThrough: "2026-01-01",
+						groups: [group],
+						fixed: 1,
+						errors: [],
+					},
+				},
+				afterFix:
+				{
+					entry: ["photo-3", "photo-2", "photo-1"],
+					wrapper: [],
+					pending: ["photo-1 placement", "photo-2 placement", "photo-3 placement", "wrapper delete"],
+				},
 			},
 		);
 	});

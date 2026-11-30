@@ -232,3 +232,14 @@ export
 } from "./system-time.js";
 export type {UnitOfWorkStart} from "./system-time.js";
 export {WorkflowyWriteThroughClient} from "./workflowy-write-through-client.js";
+export
+{
+	buildPhotoGroups,
+	type CachedNodeRow,
+	countGroupsWithoutEvidence,
+	describeStaleAttachmentData,
+	loadPhotoEntryTitles,
+	loadPhotoGroupRows,
+	type PhotoGroup,
+	planPhotoGroup,
+} from "./photo-groups.js";
