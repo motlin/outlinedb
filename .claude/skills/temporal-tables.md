@@ -56,6 +56,7 @@ CREATE INDEX nodes_closed_at_idx ON nodes (system_to) WHERE system_to < 90071992
 ## Which Tables Are Temporal
 
 - Every table is temporal, and no column holds JSON.
+- Do not store a table or column that only records another table's relationship read from the other side: `virtualRootIds` is the `mirrors` table flipped, so it is derived on read. Derived index tables such as `node_fts*` and `node_tags` are not flips; the exemption below covers them.
 - Exemption: derived data rebuilt from temporal tables may be non-temporal, such as the `node_fts*` full-text tables and `node_tags`. SQLite and migration bookkeeping (`sqlite_sequence`, `__drizzle_migrations`) are also exempt.
 
 Example queries:
