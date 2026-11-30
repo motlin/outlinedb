@@ -38,7 +38,7 @@ vi.stubGlobal("addEventListener", () => {});
 
 const {useOutlineStore} = await import("../src/client/stores/outline.js");
 const {installSaveTracking, trackReplay} = await import("../src/client/hooks/use-saving.js");
-const {queryClientDefaults} = await import("../src/client/query-retry.js");
+const {queryClientDefaults} = await import("../src/client/query-defaults.js");
 
 function deferred()
 {

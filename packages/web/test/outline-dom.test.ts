@@ -14,7 +14,7 @@ import {scrollRowBudget} from "../src/client/render-window.js";
 import {OutlineRow} from "../src/client/components/outline-node.js";
 import {nodeKeys} from "../src/client/node-cache.js";
 import {fetchChildren} from "../src/client/hooks/use-nodes.js";
-import {queryClientDefaults} from "../src/client/query-retry.js";
+import {queryClientDefaults} from "../src/client/query-defaults.js";
 import {loadExpansion} from "../src/client/hooks/use-expansion-sync.js";
 
 declare global
@@ -947,18 +947,10 @@ describe("outline tab renders", () =>
 		},
 		(_, index) => row(index),
 	);
-	// The app's query defaults (60 s staleness, rows shared by id), without retries.
+	// The app's query defaults: 60 s staleness, rows shared by id, no retries.
 	const queryClient = new QueryClient(
 		{
-			defaultOptions:
-			{
-				...queryClientDefaults,
-				queries:
-				{
-					...queryClientDefaults.queries,
-					retry: false,
-				},
-			},
+			defaultOptions: queryClientDefaults,
 		},
 	);
 	const requests: string[] = [];

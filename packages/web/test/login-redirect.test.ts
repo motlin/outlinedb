@@ -13,7 +13,7 @@ import
 } from "../src/client/auth/login-redirect.js";
 import {readJson} from "../src/client/read-json.js";
 import {RequestStatusError, toRequestStatusError} from "../src/client/request-error.js";
-import {redirectOnAuthError} from "../src/client/query-retry.js";
+import {redirectOnAuthError} from "../src/client/query-defaults.js";
 
 function fakeLocation(pathname: string, search = "", hash = "")
 {

@@ -12,7 +12,7 @@ const {act, createElement} = await import("react");
 const {createRoot} = await import("react-dom/client");
 const {QueryClient, QueryClientProvider} = await import("@tanstack/react-query");
 const {useRowEmbed, usePreferences} = await import("../src/client/hooks/use-preferences.js");
-const {queryClientDefaults} = await import("../src/client/query-retry.js");
+const {queryClientDefaults} = await import("../src/client/query-defaults.js");
 
 let root: Root | undefined;
 let reads: number;

@@ -5,6 +5,7 @@ import {BrowserRouter, Link, Route, Routes, useNavigate, useSearchParams} from "
 import {Turnstile} from "../components/turnstile.js";
 import {hideLoadingScreenOnce, showLoadingScreen} from "../loading-screen.js";
 import {authClient, captchaHeaders} from "./auth-client.js";
+import {queryClientDefaults} from "../query-defaults.js";
 import {useAuthConfig} from "./auth-config.js";
 import {leaveAuth, safeNext, withImportOpen} from "./login-redirect.js";
 import "./auth.css";
@@ -532,13 +533,7 @@ export function AuthApp()
 		() =>
 			new QueryClient(
 				{
-					defaultOptions:
-					{
-						queries:
-						{
-							retry: false,
-						},
-					},
+					defaultOptions: queryClientDefaults,
 				},
 			),
 	);

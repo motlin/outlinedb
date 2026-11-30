@@ -1,6 +1,6 @@
 import {QueryClient} from "@tanstack/react-query";
 import {describe, expect, it} from "vite-plus/test";
-import {queryClientDefaults} from "../src/client/query-retry.js";
+import {queryClientDefaults} from "../src/client/query-defaults.js";
 import {shareById} from "../src/client/structural-sharing.js";
 
 const row = (id: string, priority: number) => (

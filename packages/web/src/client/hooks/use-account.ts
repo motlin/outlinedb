@@ -48,7 +48,6 @@ export function useAccount(): MentionAccount
 		{
 			queryKey: accountKeys.all,
 			staleTime: Infinity,
-			retry: false,
 			queryFn: async (): Promise<MentionAccount> => fetchMentionAccount(fetch),
 		},
 	);

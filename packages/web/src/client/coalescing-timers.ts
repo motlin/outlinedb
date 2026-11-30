@@ -1,7 +1,7 @@
 import {timeoutManager} from "@tanstack/react-query";
 import type {ManagedTimerId, TimeoutCallback, TimeoutProvider} from "@tanstack/react-query";
 
-/** Timeouts at least this long are batched: query staleness and garbage collection, never retries or debounces. */
+/** Timeouts at least this long are batched: query staleness and garbage collection, never debounces. */
 const COALESCE_FROM_MS = 1000;
 /** Batched timeouts fire on the next whole second at or after their deadline. */
 const GRANULARITY_MS = 1000;

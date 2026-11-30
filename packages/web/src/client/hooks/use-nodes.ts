@@ -665,7 +665,7 @@ function ignoreFailure(): void
 /**
  * Load what a zoom into `nodeId` renders besides its tree (the view load brings its lists and Backlinks sections), so
  * the new view lands in one commit: its detail and ancestor chain unless the cache already holds them (`useNode` and
- * `useAncestors` then seed from it). Failures are left to the hooks to retry; this never rejects.
+ * `useAncestors` then seed from it). A failure is left to the hooks, which fetch again when they mount; this never rejects.
  */
 export async function prefetchZoomView(queryClient: QueryClient, nodeId: string): Promise<void>
 {

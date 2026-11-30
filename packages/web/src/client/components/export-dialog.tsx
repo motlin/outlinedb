@@ -204,7 +204,6 @@ function ExportDialogBody({request, onClose}: {request: ExportRequest; onClose: 
 			queryKey: ["export-owner-email"],
 			queryFn: fetchOwnerEmail,
 			staleTime: Infinity,
-			retry: false,
 		},
 	);
 

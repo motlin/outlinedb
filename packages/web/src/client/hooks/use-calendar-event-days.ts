@@ -83,7 +83,6 @@ export async function prefetchCalendarDays(
 			{
 				queryKey: calendarDaysKey(visible, options),
 				queryFn: async () => fetchCalendarDays(visible, options),
-				retry: false,
 			},
 		)
 		.catch(() => {});

@@ -79,7 +79,7 @@ import {mobileSearchVisible} from "./mobile-search-model.js";
 import {shouldClearSelectionOnPageMouseDown} from "./page-mousedown.js";
 import {useRowHoverController} from "./hooks/use-row-hover.js";
 import {installSaveTracking} from "./hooks/use-saving.js";
-import {queryClientDefaults, redirectOnAuthError} from "./query-retry.js";
+import {queryClientDefaults, redirectOnAuthError} from "./query-defaults.js";
 import {AuthApp} from "./auth/auth-pages.js";
 import {isAuthPath, openImportFromUrl, subscribeToAuthExits} from "./auth/login-redirect.js";
 

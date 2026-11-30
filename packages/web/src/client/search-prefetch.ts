@@ -36,7 +36,6 @@ export async function prefetchSearchAncestors(
 					{
 						queryKey: nodeKeys.children(parentId),
 						queryFn: async () => fetchChildren(parentId),
-						retry: false,
 					},
 				)
 				.catch(() => {});
