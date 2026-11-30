@@ -156,10 +156,16 @@ function seeded(): QueryClient
 
 async function settled(queryClient: QueryClient): Promise<void>
 {
-	await vi.waitFor(() =>
-	{
-		expect(queryClient.isMutating()).toBe(0);
-	});
+	// Poll every millisecond: the fake server answers in-process, so the default 50 ms interval is mostly idle wait.
+	await vi.waitFor(
+		() =>
+		{
+			expect(queryClient.isMutating()).toBe(0);
+		},
+		{
+			interval: 1,
+		},
+	);
 }
 
 const view: ViewState =

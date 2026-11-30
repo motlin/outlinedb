@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import {afterEach, beforeAll, describe, expect, it, vi} from "vite-plus/test";
+import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {Root} from "react-dom/client";
 
 declare global
@@ -143,12 +143,22 @@ beforeAll(() =>
 	globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 });
 
+beforeEach(() =>
+{
+	vi.useFakeTimers(
+		{
+			toFake: ["setTimeout", "clearTimeout"],
+		},
+	);
+});
+
 afterEach(() =>
 {
 	act(() =>
 	{
 		root?.unmount();
 	});
+	vi.useRealTimers();
 	root = undefined;
 	document.body.innerHTML = "";
 	state =
@@ -178,14 +188,12 @@ function mount(): HTMLInputElement
 	return input;
 }
 
+/** Runs out the caret-word debounce on fake timers instead of sleeping through it. */
 async function settle(): Promise<void>
 {
 	await act(async () =>
 	{
-		await new Promise<void>((resolve) =>
-		{
-			setTimeout(resolve, 70);
-		});
+		await vi.advanceTimersByTimeAsync(70);
 	});
 }
 

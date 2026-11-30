@@ -344,15 +344,15 @@ describe("jump menu renders", () =>
 		},
 	);
 	let root: Root | undefined;
+	/** The query of every switcher search sent, in order. */
+	const searched: string[] = [];
 
+	/** Runs the typing debounce and the search it sends on fake timers, so no test sleeps through them. */
 	async function settle(): Promise<void>
 	{
 		await act(async () =>
 		{
-			await new Promise((resolve) =>
-			{
-				setTimeout(resolve, 250);
-			});
+			await vi.advanceTimersByTimeAsync(250);
 		});
 	}
 
@@ -388,9 +388,14 @@ describe("jump menu renders", () =>
 		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 		vi.stubGlobal(
 			"fetch",
-			vi.fn<typeof fetch>(async (request) =>
+			vi.fn<typeof fetch>(async (request, init) =>
 			{
 				const url = typeof request === "string" ? request : request instanceof URL ? request.href : request.url;
+				if (url.includes("/api/search/switcher") && typeof init?.body === "string")
+				{
+					const body = JSON.parse(init.body) as Record<string, unknown>;
+					searched.push(String(body.query));
+				}
 				return Promise.resolve(
 					url.includes("/api/search/switcher")
 						? Response.json(
@@ -411,6 +416,11 @@ describe("jump menu renders", () =>
 		useOutlineStore.setState(
 			{
 				jumpMenuOpen: true,
+			},
+		);
+		vi.useFakeTimers(
+			{
+				toFake: ["setTimeout", "clearTimeout"],
 			},
 		);
 		const container = document.createElement("div");
@@ -438,6 +448,7 @@ describe("jump menu renders", () =>
 		{
 			root?.unmount();
 		});
+		vi.useRealTimers();
 		vi.unstubAllGlobals();
 	});
 
@@ -453,7 +464,17 @@ describe("jump menu renders", () =>
 			renders.clear();
 			type("al");
 			await settle();
-			expect(renders.get("SwitcherOption") ?? 0).toBe(0);
+			expect(
+				{
+					searched,
+					optionRenders: renders.get("SwitcherOption") ?? 0,
+				},
+			).toStrictEqual(
+				{
+					searched: ["a", "al"],
+					optionRenders: 0,
+				},
+			);
 		});
 
 		it("scrolls a newly selected row into view with block nearest", async () =>

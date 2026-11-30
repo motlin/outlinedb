@@ -11,6 +11,7 @@ import {activeCommandRegistry} from "../src/client/hooks/use-global-keymap.js";
 import {nodeKeys} from "../src/client/node-cache.js";
 import {useOutlineStore} from "../src/client/stores/outline.js";
 import {undoHistory} from "../src/client/undo-history.js";
+import {TEXT_SAVE_DEBOUNCE_MS} from "../src/client/edit-debouncer.js";
 import type {ViewState} from "../src/client/undo-history.js";
 import {activeNoteContent, selectionTextOffsets} from "../src/client/caret-dom.js";
 
@@ -50,7 +51,7 @@ describe("undo caret after command", () =>
 		{
 			await new Promise((resolve) =>
 			{
-				setTimeout(resolve, 50);
+				setTimeout(resolve, 0);
 			});
 		});
 	}
@@ -467,7 +468,7 @@ describe("undo edited note", () =>
 		{
 			await new Promise((resolve) =>
 			{
-				setTimeout(resolve, 50);
+				setTimeout(resolve, 0);
 			});
 		});
 	}
@@ -590,6 +591,11 @@ describe("undo edited note", () =>
 	{
 		const element = noteElement();
 		element.textContent = text;
+		vi.useFakeTimers(
+			{
+				toFake: ["setTimeout", "clearTimeout"],
+			},
+		);
 		act(() =>
 		{
 			element.dispatchEvent(
@@ -601,14 +607,13 @@ describe("undo edited note", () =>
 				),
 			);
 		});
-		await settle();
+		// The save waits out the idle debounce; fake timers skip the wait instead of sleeping through it.
 		await act(async () =>
 		{
-			await new Promise((resolve) =>
-			{
-				setTimeout(resolve, 600);
-			});
+			await vi.advanceTimersByTimeAsync(TEXT_SAVE_DEBOUNCE_MS);
 		});
+		vi.useRealTimers();
+		await settle();
 	}
 
 	beforeEach(() =>
@@ -759,7 +764,7 @@ describe("undo edited row", () =>
 		{
 			await new Promise((resolve) =>
 			{
-				setTimeout(resolve, 50);
+				setTimeout(resolve, 0);
 			});
 		});
 	}

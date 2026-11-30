@@ -73,15 +73,24 @@ async function drain(): Promise<void>
 	});
 }
 
-async function settle(): Promise<void>
+/** One timer turn: the children batcher and the query client's notifications both run on zero timeouts. */
+async function tick(): Promise<void>
 {
 	await act(async () =>
 	{
 		await new Promise((resolve) =>
 		{
-			setTimeout(resolve, 50);
+			setTimeout(resolve, 0);
 		});
 	});
+}
+
+/** Let the last step's queued work start, wait until the client is idle, then let the last answer render. */
+async function settle(): Promise<void>
+{
+	await tick();
+	await drain();
+	await tick();
 }
 
 function bodyOf(init: RequestInit | undefined): string

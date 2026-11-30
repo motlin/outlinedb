@@ -260,20 +260,26 @@ async function save(queryClient: QueryClient, nodeId: string, name: string): Pro
 			name,
 		},
 	);
-	await vi.waitFor(() =>
-	{
-		expect(
-			{
-				mutating: queryClient.isMutating(),
-				fetching: queryClient.isFetching(),
-			},
-		).toStrictEqual(
-			{
-				mutating: 0,
-				fetching: 0,
-			},
-		);
-	});
+	// Poll every millisecond: the fake server answers in-process, so the default 50 ms interval is mostly idle wait.
+	await vi.waitFor(
+		() =>
+		{
+			expect(
+				{
+					mutating: queryClient.isMutating(),
+					fetching: queryClient.isFetching(),
+				},
+			).toStrictEqual(
+				{
+					mutating: 0,
+					fetching: 0,
+				},
+			);
+		},
+		{
+			interval: 1,
+		},
+	);
 }
 
 const noEffects =
