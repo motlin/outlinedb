@@ -26,7 +26,7 @@ import {outlineRootToShow} from "../show-zoom.js";
 import {isEntry} from "../item-selection.js";
 import {currentSelectionView, HOME_ROOT} from "../hooks/use-selection-keymap.js";
 import {dropHoverOf} from "../bullet-drag-state.js";
-import {rendersInstanceRow, rowLimit} from "../render-window.js";
+import {minimalDocumentHeight, rendersInstanceRow, rowLimit} from "../render-window.js";
 import {childInstance, instanceKey} from "../../mirror-path.js";
 import {MirrorInstanceContext} from "../mirror-instance-context.js";
 import {usePaneSearchQuery, usePrefetchSearchAncestors, useSearchFilter} from "../hooks/use-tree-search.js";
@@ -1224,6 +1224,22 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 		</SearchFilterContext.Provider>
 	);
 
+	// Upstream's `div.virtual-tail-spacer`: holds the height of the visible rows past the row budget, so the scrollbar
+	// reflects the whole outline. The page's spacer edits the last row on click like `.document-end`; a pane's has none.
+	const tailPixels = rowLimits.hiddenRows * minimalDocumentHeight();
+	const spacer =
+		tailPixels > 0 ? (
+			// oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a mouse shortcut to the last row; keyboard users move the caret with the arrow keys
+			<div
+				className="virtual-tail-spacer flex-grow flex-shrink-0 print:hidden"
+				style={
+				{
+					height: tailPixels,
+				}}
+				onClick={shell === "page" ? handleDocumentEndClick : undefined}
+			/>
+		) : null;
+
 	if (shell === "page")
 	{
 		return (
@@ -1232,6 +1248,7 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 				<UnconfirmedWritesNotice />
 				<WorkflowyImportNotice />
 				{rows}
+				{spacer}
 				{/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a mouse shortcut to the last row; keyboard users move the caret with the arrow keys */}
 				<div
 					className="document-end flex-grow flex-shrink-0 print:hidden"
@@ -1248,7 +1265,10 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 	return (
 		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a mouse shortcut to the last row; keyboard users move the caret with the arrow keys
 		<div className="outline-tree-container" onClick={handleBlankClick}>
-			<div className="scroller">{rows}</div>
+			<div className="scroller">
+				{rows}
+				{spacer}
+			</div>
 		</div>
 	);
 }

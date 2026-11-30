@@ -1418,12 +1418,18 @@ describe("OutlineTree row windowing", () =>
 				{
 					projects: html.split('class="font-custom project task').length - 1,
 					sentinels: html.split('<div class="render-sentinel"').length - 1,
+					// 250 - 24 rendered = 226 hidden rows x 24px.
+					spacers:
+						html.split(
+							'<div class="virtual-tail-spacer flex-grow flex-shrink-0 print:hidden" style="height:5424px"',
+						).length - 1,
 					addChild: html.includes("addChildButton"),
 				},
 			).toStrictEqual(
 				{
 					projects: 24,
 					sentinels: 0,
+					spacers: 1,
 					addChild: true,
 				},
 			);
@@ -1496,12 +1502,15 @@ describe("OutlineTree search windowing", () =>
 					projects: html.split('class="font-custom project').length - 1,
 					nestedRows: html.split("Child ").length - 1,
 					sentinels: html.split('<div class="render-sentinel"').length - 1,
+					spacer: /<div class="virtual-tail-spacer[^>]*>/u.exec(html)?.[0],
 				},
 			).toStrictEqual(
 				{
 					projects: 1 + 24,
 					nestedRows: 23,
 					sentinels: 0,
+					// 6000 visible matches - 24 rendered = 5976 hidden rows x 24px.
+					spacer: '<div class="virtual-tail-spacer flex-grow flex-shrink-0 print:hidden" style="height:143424px">',
 				},
 			);
 		}
@@ -1757,5 +1766,54 @@ describe("OutlineTree page shell", () =>
 				endsWithDocumentEnd: true,
 			},
 		);
+		expect(html.includes("virtual-tail-spacer")).toBe(false);
+	});
+
+	it("puts upstream's virtual tail spacer between the rows and .document-end when rows exceed the budget", () =>
+	{
+		const original = childrenByParent.get(null);
+		const rows = Array.from(
+			{
+				length: 30,
+			},
+			(_, index) =>
+				makeNode(
+					{
+						id: `p${index}`,
+						name: `Page ${index}`,
+						hasChildren: false,
+					},
+				),
+		);
+		childrenByParent.set(null, rows);
+		const client = new QueryClient();
+		client.setQueryData(nodeKeys.children(null), rows);
+		try
+		{
+			const html = renderToStaticMarkup(
+				createElement(
+					QueryClientProvider,
+					{
+						client,
+					},
+					createElement(
+						OutlineTree,
+						{
+							parentId: null,
+							shell: "page",
+						},
+					),
+				),
+			);
+			// 30 - 24 rendered (no viewport in tests) = 6 hidden rows x 24px.
+			expect(html.slice(html.indexOf('<div class="virtual-tail-spacer'))).toBe(
+				'<div class="virtual-tail-spacer flex-grow flex-shrink-0 print:hidden" style="height:144px"></div>' +
+					'<div class="document-end flex-grow flex-shrink-0 print:hidden" style="height:380px"></div>',
+			);
+		}
+		finally
+		{
+			childrenByParent.set(null, original ?? []);
+		}
 	});
 });
