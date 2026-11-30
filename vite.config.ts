@@ -415,6 +415,19 @@ export default defineConfig(
 					},
 				},
 				{
+					// The cloudflare tests are any-free, so they keep the unsafe-any rules the block above lifts; no-unsafe-type-assertion stays off for the Miniflare `as unknown as DurableObjectNamespace` casts.
+					files: ["packages/cloudflare/test/**/*.ts"],
+					rules:
+					{
+						"typescript/no-explicit-any": "error",
+						"typescript/no-unsafe-assignment": "error",
+						"typescript/no-unsafe-member-access": "error",
+						"typescript/no-unsafe-call": "error",
+						"typescript/no-unsafe-return": "error",
+						"typescript/no-unsafe-argument": "error",
+					},
+				},
+				{
 					files: ["**/*.test.ts", "**/*.test.tsx", "**/*.test.mts"],
 					rules:
 					{
