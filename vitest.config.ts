@@ -132,6 +132,7 @@ export default defineConfig(
 							"packages/shared/test/setup/strictly-increasing-clock.ts",
 							"packages/cli/test/setup/oclif-root.ts",
 							"packages/web/test/setup/check-op-outputs.ts",
+							"packages/shared/test/setup/unstubbed-fetch.ts",
 						],
 						globalSetup: ["packages/cli/test/setup/migrated-template.ts"],
 					},
@@ -149,7 +150,7 @@ export default defineConfig(
 							...sharedProcess.setupFiles,
 							"packages/web/test/setup/check-op-outputs.ts",
 							"packages/web/test/setup/coalescing-timeout-provider.ts",
-							"packages/web/test/setup/unstubbed-fetch.ts",
+							"packages/shared/test/setup/unstubbed-fetch.ts",
 						],
 					},
 				},
@@ -162,7 +163,7 @@ export default defineConfig(
 						setupFiles: [
 							"packages/shared/test/setup/strictly-increasing-clock.ts",
 							"packages/web/test/setup/check-op-outputs.ts",
-							"packages/web/test/setup/unstubbed-fetch.ts",
+							"packages/shared/test/setup/unstubbed-fetch.ts",
 						],
 					},
 				},
@@ -173,6 +174,7 @@ export default defineConfig(
 					{
 						name: "cloudflare",
 						include: ["packages/cloudflare/test/**/*.test.ts"],
+						setupFiles: ["packages/shared/test/setup/unstubbed-fetch.ts"],
 						globalSetup: [
 							"packages/cloudflare/test/setup/build-client.ts",
 							"packages/cloudflare/test/setup/bundle-workers.ts",
