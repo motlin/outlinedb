@@ -40,7 +40,7 @@ import {and, eq, gt, max, ne} from "drizzle-orm";
 import type {BetterSQLite3Database} from "drizzle-orm/better-sqlite3";
 import {readBackupFile} from "../utils/backup-archive.js";
 import {parseStrictInteger} from "../utils/parse-strict-number.js";
-import {contentMatches, metadataComparisonStats, metadataMatches, normalizeLayoutMode} from "./cache-temporal.js";
+import {contentMatches, metadataMatches, normalizeLayoutMode} from "./cache-temporal.js";
 import {logger} from "./logger.js";
 import {nonEmpty} from "../utils/non-empty.js";
 
@@ -472,9 +472,6 @@ export async function importBackup(
 	// The protected id set is filled once existingMetadataMap is loaded, below.
 	const protectedIds = new Set<string>();
 
-	// Reset diagnostic counters before comparison phase
-	metadataComparisonStats.reset();
-
 	let nodesAdded = 0;
 	let nodesUpdated = 0;
 	let nodesUnchanged = 0;
@@ -746,9 +743,6 @@ export async function importBackup(
 		logTiming(
 			`Classified: ${nodesAdded} new, ${nodesUpdated} changed, ${nodesUnchanged} unchanged, ${nodesPhasedOut} deleted`,
 		);
-
-		// Log diagnostic stats to identify which metadata field is causing mismatches
-		metadataComparisonStats.log();
 	}
 
 	// Normalize the bulk-export tree into the shared in-DB row shape, then hand

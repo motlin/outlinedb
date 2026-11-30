@@ -74,49 +74,6 @@ function dateToTimestamp(date: Date | null): number | null
 	return date ? Math.floor(date.getTime() / 1000) : null;
 }
 
-// Diagnostic counters for debugging metadata comparison mismatches
-export const metadataComparisonStats =
-{
-	createdAtMismatch: 0,
-	completedAtMismatch: 0,
-	layoutModeMismatch: 0,
-	orderKeyMismatch: 0,
-	total: 0,
-	diffCounts: new Map<number, number>(), // Track frequency of each diff value
-	reset()
-	{
-		this.createdAtMismatch = 0;
-		this.completedAtMismatch = 0;
-		this.layoutModeMismatch = 0;
-		this.orderKeyMismatch = 0;
-		this.total = 0;
-		this.diffCounts = new Map();
-	},
-	log()
-	{
-		if (this.total > 0)
-		{
-			console.log(
-				`[metadataMatches] Mismatches: ` +
-					`createdAt=${this.createdAtMismatch}, ` +
-					`completedAt=${this.completedAtMismatch}, ` +
-					`layoutMode=${this.layoutModeMismatch}, ` +
-					`orderKey=${this.orderKeyMismatch} ` +
-					`(total comparisons: ${this.total})`,
-			);
-			if (this.diffCounts.size > 0)
-			{
-				console.log(`[createdAt diff distribution]:`);
-				const sortedDiffs = [...this.diffCounts.entries()].toSorted((a, b) => b[1] - a[1]);
-				for (const [diff, count] of sortedDiffs.slice(0, 10))
-				{
-					console.log(`  diff=${diff}: ${count} occurrences`);
-				}
-			}
-		}
-	},
-};
-
 /**
  * Compare timestamps with 1-second tolerance.
  *
@@ -211,30 +168,6 @@ export function metadataMatches(
 	const completedAtMatch = timestampsMatch(existingCompletedAt, newData.completedAt);
 	const layoutModeMatch = existing.layoutMode === newData.layoutMode;
 	const orderKeyMatch = existing.orderKey === newData.orderKey;
-
-	metadataComparisonStats.total++;
-	if (!createdAtMatch)
-	{
-		metadataComparisonStats.createdAtMismatch++;
-		if (existingCreatedAt !== null && newData.createdAt !== null)
-		{
-			const diff = newData.createdAt - existingCreatedAt;
-			const count = metadataComparisonStats.diffCounts.get(diff) ?? 0;
-			metadataComparisonStats.diffCounts.set(diff, count + 1);
-		}
-	}
-	if (!completedAtMatch)
-	{
-		metadataComparisonStats.completedAtMismatch++;
-	}
-	if (!layoutModeMatch)
-	{
-		metadataComparisonStats.layoutModeMismatch++;
-	}
-	if (!orderKeyMatch)
-	{
-		metadataComparisonStats.orderKeyMismatch++;
-	}
 
 	return createdAtMatch && completedAtMatch && layoutModeMatch && orderKeyMatch;
 }

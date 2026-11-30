@@ -7,7 +7,7 @@ import {FAR_FUTURE_DATE, formatTemporalTimestamp} from "../temporal/index.js";
 import {WorkflowyNodeSchema} from "../types/index.js";
 import type {WorkflowyNode} from "../types/index.js";
 import {uuidToShortId} from "../workflowy/index.js";
-import {contentMatches, metadataComparisonStats, metadataMatches, normalizeLayoutMode} from "./cache-temporal.js";
+import {contentMatches, metadataMatches, normalizeLayoutMode} from "./cache-temporal.js";
 import {applyNodeRowsBatch, applyRows} from "./importer.js";
 import type {NormalizedRowsByTable} from "./importer.js";
 import {collectItemRelationships, emptyItemRelationships, mergeItemRelationships} from "./item-relationships.js";
@@ -187,7 +187,6 @@ export function beginApiImport(
 	const start = startUnitOfWork(options.timestamp);
 	const startTime = start.startedAt;
 	options.logger?.debug("[IMPORT-API] Starting import");
-	metadataComparisonStats.reset();
 	return {
 		database,
 		logger: options.logger,
@@ -815,7 +814,6 @@ export function importFromApi(
 		},
 		options.timestamp,
 	);
-	metadataComparisonStats.log();
 	if (validationErrors > 0)
 	{
 		options.logger?.warn(`Encountered ${validationErrors} validation errors during import`);

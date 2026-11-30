@@ -37,7 +37,6 @@ export
 	contentMatches,
 	currentVersion,
 	currentVersionLiteral,
-	metadataComparisonStats,
 	metadataMatches,
 	normalizeLayoutMode,
 } from "./cache-temporal.js";
