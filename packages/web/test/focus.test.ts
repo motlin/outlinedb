@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {caretAfterSelectionCommand} from "../src/client/focus-maintain.js";
+import {caretAfterMaintain} from "../src/client/focus-maintain.js";
 import type {NodeResponse} from "../src/node-types.js";
 import type {TreeSearchResult} from "../src/server/tree-search.js";
 import {searchFilter} from "../src/client/search-filter.js";
@@ -20,18 +20,20 @@ describe("focus maintain", () =>
 	};
 	const base =
 	{
-		firstId: "Bravo",
+		rememberedId: "Bravo",
 		before,
+		firstVisibleId: "Title",
 		selectionActive: false,
 		editorFocused: false,
+		paneActive: false,
 	};
 
-	describe("caretAfterSelectionCommand", () =>
+	describe("caretAfterMaintain", () =>
 	{
 		it("returns the end of the first selected row while it is still rendered", () =>
 		{
 			expect(
-				caretAfterSelectionCommand(
+				caretAfterMaintain(
 					{
 						...base,
 						rows: rows("Alpha", "Bravo", "Charlie"),
@@ -48,7 +50,7 @@ describe("focus maintain", () =>
 		it("falls to the row now at the same index when the first row is gone", () =>
 		{
 			expect(
-				caretAfterSelectionCommand(
+				caretAfterMaintain(
 					{
 						...base,
 						rows: rows("Alpha", "Charlie", "Delta"),
@@ -65,7 +67,7 @@ describe("focus maintain", () =>
 		it("falls to the previous sibling when the last child was removed", () =>
 		{
 			expect(
-				caretAfterSelectionCommand(
+				caretAfterMaintain(
 					{
 						...base,
 						rows: rows("Alpha"),
@@ -79,44 +81,51 @@ describe("focus maintain", () =>
 			);
 		});
 
-		it("falls to the first visible row when the parent has no children left", () =>
+		it("falls to the zoom title when the parent has no children left, unless a pane is active", () =>
 		{
-			expect(
-				caretAfterSelectionCommand(
+			const emptied =
+			{
+				...base,
+				before:
+				{
+					parentId: "Gone",
+					index: 0,
+				},
+				rows: [
 					{
-						...base,
-						before:
-						{
-							parentId: "Gone",
-							index: 0,
-						},
-						rows: [
-							{
-								id: "Zed",
-								parentId: "R",
-							},
-						],
+						id: "Zed",
+						parentId: "R",
+					},
+				],
+			};
+			expect([
+				caretAfterMaintain(emptied),
+				caretAfterMaintain(
+					{
+						...emptied,
+						paneActive: true,
 					},
 				),
-			).toStrictEqual(
+			]).toStrictEqual([
 				{
-					id: "Zed",
+					id: "Title",
 					offset: "end",
 				},
-			);
+				null,
+			]);
 		});
 
 		it("does nothing while the selection is active or an editor has focus", () =>
 		{
 			expect([
-				caretAfterSelectionCommand(
+				caretAfterMaintain(
 					{
 						...base,
 						selectionActive: true,
 						rows: rows("Bravo"),
 					},
 				),
-				caretAfterSelectionCommand(
+				caretAfterMaintain(
 					{
 						...base,
 						editorFocused: true,

@@ -1,26 +1,34 @@
 import type {FlatRow} from "./item-selection.js";
 
+/** Where `maintainFocus` found the remembered row: its parent and index among that parent's rendered children. */
+export interface FocusPosition
+{
+	parentId: string | null;
+	index: number;
+}
+
 /**
- * Upstream `WF.Focus.maintain` (`b80`): after a selection command clears the selection and leaves focus on the body,
- * the caret goes to the end of the first selected row, else the row now at its old index under the same parent,
- * else the previous sibling, else the first visible row.
+ * Upstream `WF.Focus.maintain` (`sw0`): once a command leaves nothing focused and no selection, the caret goes to the
+ * end of the remembered row if it is still rendered, else the row now at its old index under the same parent, else the
+ * previous sibling; with none of those, it stops when a pane is active, else falls back to the first row below the
+ * header (upstream `bq2`: the zoom title when zoomed).
  */
-export function caretAfterSelectionCommand({
-	firstId,
+export function caretAfterMaintain({
+	rememberedId,
 	before,
 	rows,
+	firstVisibleId,
 	selectionActive,
 	editorFocused,
+	paneActive,
 }: {
-	firstId: string;
-	before:
-	{
-		parentId: string | null;
-		index: number;
-	};
+	rememberedId: string;
+	before: FocusPosition;
 	rows: readonly FlatRow[];
+	firstVisibleId: string | null;
 	selectionActive: boolean;
 	editorFocused: boolean;
+	paneActive: boolean;
 }):
 {
 	id: string;
@@ -31,20 +39,17 @@ export function caretAfterSelectionCommand({
 	{
 		return null;
 	}
-	if (rows.some((row) => row.id === firstId))
-	{
-		return {
-			id: firstId,
-			offset: "end",
-		};
-	}
 	const siblings = rows.filter((row) => row.parentId === before.parentId);
-	const target = siblings[before.index] ?? siblings[before.index - 1] ?? rows[0];
-	return target === undefined
+	const id =
+		rows.find((row) => row.id === rememberedId)?.id ??
+		siblings[before.index]?.id ??
+		siblings[before.index - 1]?.id ??
+		(paneActive ? null : firstVisibleId);
+	return id === null
 		? null
 		:
 			{
-				id: target.id,
+				id,
 				offset: "end",
 			};
 }
@@ -53,12 +58,12 @@ export interface FocusMaintainEnv
 {
 	/** The row whose caret is kept: the edited row, else the first selection entry in insertion order. */
 	firstId: () => string | null;
-	position: (id: string) =>
-	{
-		parentId: string | null;
-		index: number;
-	};
+	position: (id: string) => FocusPosition;
 	rows: () => readonly FlatRow[];
+	/** Upstream `bq2`: the first row whose top is below the header, which is the zoom title when zoomed. */
+	firstVisibleId: () => string | null;
+	/** Whether a side pane holds focus, where upstream gives up instead of using `firstVisibleId`. */
+	paneActive: () => boolean;
 	selectionActive: () => boolean;
 	editorFocused: () => boolean;
 	resume: (id: string) => void;
@@ -66,30 +71,45 @@ export interface FocusMaintainEnv
 	defer: (callback: () => void) => void;
 }
 
-/** Upstream `WF.Focus.maintain(fn)`: run `fn`, then restore the caret if it left the selection without one. */
+/**
+ * The first half of upstream `WF.Focus.maintain`: remember the focused row (else the first selected one) and its place
+ * among its siblings now, and return the second half, which restores the caret once the command's writes settle.
+ */
+export function rememberFocus(env: FocusMaintainEnv): () => void
+{
+	const rememberedId = env.firstId();
+	const before = rememberedId === null ? null : env.position(rememberedId);
+	return () =>
+	{
+		if (rememberedId === null || before === null)
+		{
+			return;
+		}
+		env.defer(() =>
+		{
+			const caret = caretAfterMaintain(
+				{
+					rememberedId,
+					before,
+					rows: env.rows(),
+					firstVisibleId: env.firstVisibleId(),
+					selectionActive: env.selectionActive(),
+					editorFocused: env.editorFocused(),
+					paneActive: env.paneActive(),
+				},
+			);
+			if (caret !== null)
+			{
+				env.resume(caret.id);
+			}
+		});
+	};
+}
+
+/** Upstream `WF.Focus.maintain(fn)`: run `fn`, then restore the caret if it left nothing focused. */
 export function maintainFocus(fn: () => void, env: FocusMaintainEnv): void
 {
-	const firstId = env.firstId();
-	const before = firstId === null ? null : env.position(firstId);
+	const restore = rememberFocus(env);
 	fn();
-	if (firstId === null || before === null)
-	{
-		return;
-	}
-	env.defer(() =>
-	{
-		const caret = caretAfterSelectionCommand(
-			{
-				firstId,
-				before,
-				rows: env.rows(),
-				selectionActive: env.selectionActive(),
-				editorFocused: env.editorFocused(),
-			},
-		);
-		if (caret !== null)
-		{
-			env.resume(caret.id);
-		}
-	});
+	restore();
 }

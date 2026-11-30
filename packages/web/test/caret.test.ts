@@ -6,7 +6,6 @@ import
 	planVerticalCross,
 	backspaceDeleteTarget,
 	editedDeletePlan,
-	editingAfterMoveOut,
 	editingAfterRemoval,
 	firstLastNavigable,
 	horizontalTarget,
@@ -16,6 +15,7 @@ import
 	planHideCompletedFocus,
 	planNoteBoundary,
 } from "../src/client/caret-navigation.js";
+import {caretAfterMaintain} from "../src/client/focus-maintain.js";
 
 describe("caret dom", () =>
 {
@@ -502,42 +502,105 @@ describe("caret navigation", () =>
 		});
 	});
 
-	describe("editingAfterMoveOut", () =>
+	describe("caretAfterMaintain after Move To", () =>
 	{
-		it("continues on the next row when the moved row follows the zoom title", () =>
-		{
-			expect(editingAfterMoveOut(["root-title", "mover", "hub"], "mover", "root-title")).toStrictEqual(
+		// Upstream `WF.Focus.maintain` (`sw0`) around Move To, on the `Mid A/B/C` fixture under the zoom title `zoom`.
+		const children = (parentId: string, ...ids: string[]) =>
+			ids.map((id) => (
+			{
+				id,
+				parentId,
+			}));
+		const after = (
+			movedId: string,
+			before:
+			{
+				parentId: string;
+				index: number;
+			},
+			rows:
+			{
+				id: string;
+				parentId: string | null;
+			}[],
+		) =>
+			caretAfterMaintain(
 				{
-					nodeId: "hub",
-					caretOffset: 0,
+					rememberedId: movedId,
+					before,
+					rows,
+					firstVisibleId: "zoom",
+					selectionActive: false,
+					editorFocused: false,
+					paneActive: false,
 				},
 			);
-		});
 
-		it("continues at the end of the previous row otherwise", () =>
+		it("follows upstream's sibling order, then the zoom title, always at the end", () =>
 		{
-			expect(editingAfterMoveOut(["root-title", "a", "mover"], "mover", "root-title")).toStrictEqual(
+			expect([
+				after(
+					"mid-b",
+					{
+						parentId: "zoom",
+						index: 1,
+					},
+					children("zoom", "mid-a", "mid-c", "hub"),
+				),
+				after(
+					"mover",
+					{
+						parentId: "zoom",
+						index: 0,
+					},
+					children("zoom", "hub", "bold"),
+				),
+				after(
+					"bold",
+					{
+						parentId: "zoom",
+						index: 1,
+					},
+					[...children("zoom", "hub"), ...children("hub", "hub-child")],
+				),
+				after(
+					"only",
+					{
+						parentId: "nested",
+						index: 0,
+					},
+					children("zoom", "nested"),
+				),
+				after(
+					"mover",
+					{
+						parentId: "zoom",
+						index: 0,
+					},
+					[...children("zoom", "hub"), ...children("hub", "mover")],
+				),
+			]).toStrictEqual([
 				{
-					nodeId: "a",
-					caretOffset: Number.MAX_SAFE_INTEGER,
+					id: "mid-c",
+					offset: "end",
 				},
-			);
-			expect(editingAfterMoveOut(["a", "mover"], "mover", null)).toStrictEqual(
 				{
-					nodeId: "a",
-					caretOffset: Number.MAX_SAFE_INTEGER,
+					id: "hub",
+					offset: "end",
 				},
-			);
-		});
-
-		it("falls back to the zoom title when the moved row was its only child", () =>
-		{
-			expect(editingAfterMoveOut(["root-title", "mover"], "mover", "root-title")).toStrictEqual(
 				{
-					nodeId: "root-title",
-					caretOffset: Number.MAX_SAFE_INTEGER,
+					id: "hub",
+					offset: "end",
 				},
-			);
+				{
+					id: "zoom",
+					offset: "end",
+				},
+				{
+					id: "mover",
+					offset: "end",
+				},
+			]);
 		});
 	});
 

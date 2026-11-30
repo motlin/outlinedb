@@ -4,18 +4,18 @@ import type {QueryClient} from "@tanstack/react-query";
 import {useStableNavigate} from "./use-stable-navigate.js";
 import {caretAnchor, caretBoxes, caretTextOffset, editorElement, rowContent} from "../caret-dom.js";
 import type {AnchorRect} from "../caret-dom.js";
-import {editingAfterMoveOut} from "../caret-navigation.js";
+import {rememberFocus} from "../focus-maintain.js";
+import {liveFocusEnv} from "../focus-maintain-env.js";
 import {DEFAULT_CALENDAR_LEVELS, canMoveUnderCalendar, executeMoveTo, viewMovedTarget} from "../move-to.js";
 import type {LoadedMoveTarget} from "../move-to.js";
 import {goToNode} from "../navigation.js";
 import {MAIN_PANE_ID} from "../pane-ids.js";
 import {readNode} from "../node-cache.js";
-import {activePaneView, useOutlineStore} from "../stores/outline.js";
+import {useOutlineStore} from "../stores/outline.js";
 import type {CaretReturn} from "../stores/outline.js";
 import {captureOutlineView, runInUndoBatch} from "../undo-batch.js";
 import {fetchAncestors, fetchChildren, fetchNode, sendBlockMoves, useMoveNodes} from "./use-nodes.js";
 import {activeCommandRegistry} from "./use-global-keymap.js";
-import {currentNavigableIds} from "./use-visible-nodes.js";
 
 const NO_RECT: AnchorRect =
 {
@@ -62,7 +62,10 @@ export async function loadMoveTarget(id: string): Promise<LoadedMoveTarget>
 	};
 }
 
-/** Upstream's caret after a move: from the moved row to the previous visible row (or out of editing). */
+/**
+ * Upstream runs Move To inside `WF.Focus.maintain`: remember the edited row's place among its siblings before the move,
+ * leave it, and once the move settles put the caret at the end of the row `caretAfterMaintain` picks.
+ */
 export function leaveRow(queryClient: QueryClient, itemId: string): void
 {
 	const outline = useOutlineStore.getState();
@@ -70,21 +73,15 @@ export function leaveRow(queryClient: QueryClient, itemId: string): void
 	{
 		return;
 	}
-	const next = editingAfterMoveOut(currentNavigableIds(queryClient), itemId, activePaneView().zoomedNodeId);
-	if (next === null)
-	{
-		outline.stopEditing();
-	}
-	else
-	{
-		outline.resumeEditing(next.nodeId, next.caretOffset);
-	}
+	const restore = rememberFocus(liveFocusEnv(queryClient));
+	outline.stopEditing();
+	restore();
 }
 
 /**
  * Upstream Move To (`⌃⌘M`, bullet menu `Move To...`): clear the item selection, open the location picker at the caret
  * (or the first item's row), move the items (document order) into the chosen location as one block without expanding
- * it, and move the caret to the previous visible row.
+ * it, and keep a caret like upstream's `WF.Focus.maintain`.
  */
 export function useMoveTo(): (itemIds: readonly string[]) => Promise<void>
 {
