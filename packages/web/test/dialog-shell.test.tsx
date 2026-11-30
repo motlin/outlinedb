@@ -109,8 +109,16 @@ describe("DialogShell instant", () =>
 				},
 			),
 		);
-		expect(box().className).toBe(
-			DIALOG_CLASS.replace(" transition-[transform,opacity] duration-300 transition-base", ""),
+		expect(
+			{
+				box: collapse(box().className),
+				base: DIALOG_CLASS,
+			},
+		).toStrictEqual(
+			{
+				box: "wf-dialog dialog-box relative mt-[10vh] p-0 [--dialog-padding:0px] !w-[calc(100%-72px)] max-w-[576px] max-h-[80vh] shrink-0 gap-l flex flex-col rounded-m border border-solid border-primary text-primary bg-primary box-border select-text overflow-x-hidden overflow-y-auto overscroll-contain desktop:shadow-[var(--wf-box-shadow-m)] mobile:max-w-full mobile:border-0 mobile:!w-[100%] [@media(max-height:700px)]:!mt-0 [@media(max-height:700px)]:!h-full [@media(max-height:700px)]:max-h-none [@media(max-height:700px)]:!rounded-none [@media(max-height:700px)]:pl-[calc(var(--dialog-padding)+var(--safe-area-inset-left))] [@media(max-height:700px)]:pr-[calc(var(--dialog-padding)+var(--safe-area-inset-right))] [@media(max-height:700px)]:[--dialog-close-inset:var(--safe-area-inset-right)] [@media(max-width:576px)]:mt-0 [@media(max-width:576px)]:!w-full [@media(max-width:576px)]:h-full [@media(max-width:576px)]:max-h-none [@media(max-width:576px)]:!rounded-none [@media(max-width:576px)]:border-none [@media(max-width:576px)]:pl-[calc(var(--dialog-padding)+var(--safe-area-inset-left))] [@media(max-width:576px)]:pr-[calc(var(--dialog-padding)+var(--safe-area-inset-right))] [@media(max-width:576px)]:[--dialog-close-inset:var(--safe-area-inset-right)]",
+				base: "wf-dialog dialog-box relative mt-[10vh] p-0 [--dialog-padding:0px] !w-[calc(100%-72px)] max-w-[576px] max-h-[80vh] shrink-0 gap-l flex flex-col rounded-m border border-solid border-primary text-primary bg-primary box-border select-text overflow-x-hidden overflow-y-auto overscroll-contain transition-[transform,opacity] duration-300 transition-base desktop:shadow-[var(--wf-box-shadow-m)] mobile:max-w-full mobile:border-0 mobile:!w-[100%] [@media(max-height:700px)]:!mt-0 [@media(max-height:700px)]:!h-full [@media(max-height:700px)]:max-h-none [@media(max-height:700px)]:!rounded-none [@media(max-height:700px)]:pl-[calc(var(--dialog-padding)+var(--safe-area-inset-left))] [@media(max-height:700px)]:pr-[calc(var(--dialog-padding)+var(--safe-area-inset-right))] [@media(max-height:700px)]:[--dialog-close-inset:var(--safe-area-inset-right)] [@media(max-width:576px)]:mt-0 [@media(max-width:576px)]:!w-full [@media(max-width:576px)]:h-full [@media(max-width:576px)]:max-h-none [@media(max-width:576px)]:!rounded-none [@media(max-width:576px)]:border-none [@media(max-width:576px)]:pl-[calc(var(--dialog-padding)+var(--safe-area-inset-left))] [@media(max-width:576px)]:pr-[calc(var(--dialog-padding)+var(--safe-area-inset-right))] [@media(max-width:576px)]:[--dialog-close-inset:var(--safe-area-inset-right)]",
+			},
 		);
 		expect(scrim().className).toBe(SCRIM_CLASS);
 	});
@@ -131,10 +139,12 @@ describe("DialogShell", () =>
 		);
 		const backdrop = document.querySelector<HTMLElement>(".dialog-backdrop");
 		expect(backdrop?.className).toBe(
-			"fixed top-sat left-sal right-sar bottom-sab flex items-start justify-center print:hidden dialog-backdrop",
+			"fixed top-sat left-0 right-0 bottom-sab box-border pl-sal pr-sar [@media(max-height:700px)]:px-0 [@media(max-width:576px)]:px-0 flex items-start justify-center print:hidden dialog-backdrop",
 		);
 		expect(backdrop?.style.zIndex).toBe("600");
-		expect(collapse(box().className)).toContain("wf-dialog dialog-box relative mt-[10vh] p-xl");
+		expect(collapse(box().className)).toBe(
+			"wf-dialog dialog-box relative mt-[10vh] p-xl [--dialog-padding:1.5rem] !w-[calc(100%-72px)] max-w-[576px] max-h-[80vh] shrink-0 gap-l flex flex-col rounded-m border border-solid border-primary text-primary bg-primary box-border select-text overflow-x-hidden overflow-y-auto overscroll-contain transition-[transform,opacity] duration-300 transition-base desktop:shadow-[var(--wf-box-shadow-m)] mobile:max-w-full mobile:border-0 mobile:!w-[100%] [@media(max-height:700px)]:!mt-0 [@media(max-height:700px)]:!h-full [@media(max-height:700px)]:max-h-none [@media(max-height:700px)]:!rounded-none [@media(max-height:700px)]:pl-[calc(var(--dialog-padding)+var(--safe-area-inset-left))] [@media(max-height:700px)]:pr-[calc(var(--dialog-padding)+var(--safe-area-inset-right))] [@media(max-height:700px)]:[--dialog-close-inset:var(--safe-area-inset-right)] [@media(max-width:576px)]:mt-0 [@media(max-width:576px)]:!w-full [@media(max-width:576px)]:h-full [@media(max-width:576px)]:max-h-none [@media(max-width:576px)]:!rounded-none [@media(max-width:576px)]:border-none [@media(max-width:576px)]:pl-[calc(var(--dialog-padding)+var(--safe-area-inset-left))] [@media(max-width:576px)]:pr-[calc(var(--dialog-padding)+var(--safe-area-inset-right))] [@media(max-width:576px)]:[--dialog-close-inset:var(--safe-area-inset-right)]",
+		);
 		expect(box().textContent).toBe("body");
 	});
 
@@ -149,7 +159,9 @@ describe("DialogShell", () =>
 				},
 			),
 		);
-		expect(collapse(box().className)).toContain("wf-dialog dialog-box relative mt-[10vh] p-0 ");
+		expect(collapse(box().className)).toContain(
+			"wf-dialog dialog-box relative mt-[10vh] p-0 [--dialog-padding:0px] ",
+		);
 	});
 
 	it("enters after one frame", async () =>
@@ -308,7 +320,9 @@ describe("DialogTitle and DialogCloseButton", () =>
 			),
 		);
 		const button = document.querySelector<HTMLElement>(".group");
-		expect(button?.style.cssText).toBe("position: absolute; top: 30px; right: 30px;");
+		expect(button?.style.cssText).toBe(
+			"position: absolute; top: 30px; right: calc(30px + var(--dialog-close-inset, 0px));",
+		);
 		expect(button?.querySelector("svg")?.outerHTML).toBe(
 			'<svg class="relative" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke-linecap="round" stroke="var(--wf-text-tertiary)"><line x1="1" y1="1" x2="19" y2="19"></line><line x1="19" y1="1" x2="1" y2="19"></line></svg>',
 		);

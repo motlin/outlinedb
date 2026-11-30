@@ -41,3 +41,49 @@ describe("jump-menu chip utilities", () =>
 		expect(declarations(styles, ".button.secondary")).toContain("background: transparent");
 	});
 });
+
+/** The text of the top-level `@media(query) {` block. */
+function mediaBlock(css: string, query: string): string
+{
+	const start = css.indexOf(`\n@media(${query}) {`);
+	return css.slice(start, css.indexOf("\n}", start) + 1);
+}
+
+describe("dialog safe-area utilities", () =>
+{
+	it("defines upstream's --dialog-padding and full-bleed safe-area rules", () =>
+	{
+		const media = (query: string) =>
+		{
+			const block = mediaBlock(tailwind, query);
+			const prefix = String.raw`  .\[\@media\(${query.replace(":", String.raw`\:`)}\)\]\:`;
+			return [
+				String.raw`px-0`,
+				String.raw`pl-\[calc\(var\(--dialog-padding\)\+var\(--safe-area-inset-left\)\)\]`,
+				String.raw`pr-\[calc\(var\(--dialog-padding\)\+var\(--safe-area-inset-right\)\)\]`,
+				String.raw`\[--dialog-close-inset\:var\(--safe-area-inset-right\)\]`,
+			].map((suffix) => declarations(block, prefix + suffix));
+		};
+		const expected = [
+			"padding-left: 0px; padding-right: 0px",
+			"padding-left: calc(var(--dialog-padding) + var(--safe-area-inset-left))",
+			"padding-right: calc(var(--dialog-padding) + var(--safe-area-inset-right))",
+			"--dialog-close-inset: var(--safe-area-inset-right)",
+		];
+		expect(
+			{
+				none: declarations(tailwind, String.raw`.\[--dialog-padding\:0px\]`),
+				padded: declarations(tailwind, String.raw`.\[--dialog-padding\:1\.5rem\]`),
+				maxHeight: media("max-height:700px"),
+				maxWidth: media("max-width:576px"),
+			},
+		).toStrictEqual(
+			{
+				none: "--dialog-padding: 0px",
+				padded: "--dialog-padding: 1.5rem",
+				maxHeight: expected,
+				maxWidth: expected,
+			},
+		);
+	});
+});

@@ -58,7 +58,7 @@ describe("paste alert selection", () =>
 			expect(html).toContain(
 				'<div class="text-base leading-base ">Pasting more than 10000 items at a time is not supported.</div>',
 			);
-			expect(html).toContain("position:absolute;top:30px;right:30px");
+			expect(html).toContain("position:absolute;top:30px;right:calc(30px + var(--dialog-close-inset, 0px))");
 		});
 	});
 

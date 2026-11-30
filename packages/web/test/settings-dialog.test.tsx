@@ -336,7 +336,7 @@ describe("Settings dialog", () =>
 		).toStrictEqual(
 			{
 				backdrop:
-					"fixed top-sat left-sal right-sar bottom-sab flex items-start justify-center print:hidden dialog-backdrop",
+					"fixed top-sat left-0 right-0 bottom-sab box-border pl-sal pr-sar [@media(max-height:700px)]:px-0 [@media(max-width:576px)]:px-0 flex items-start justify-center print:hidden dialog-backdrop",
 				padded: true,
 				title: '<h1 class="title text-l leading-xs font-bold whitespace-nowrap overflow-hidden text-ellipsis mr-3xl" style="margin-right: 0px;">Settings</h1>',
 				version: "text-tertiary p-2xs cursor-pointer",

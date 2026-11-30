@@ -2,26 +2,29 @@ import {useEffect, useRef, useState} from "react";
 import type {CSSProperties, ReactNode, UIEventHandler} from "react";
 
 export const BACKDROP_CLASS =
-	"fixed top-sat left-sal right-sar bottom-sab flex items-start justify-center print:hidden dialog-backdrop";
+	"fixed top-sat left-0 right-0 bottom-sab box-border pl-sal pr-sar [@media(max-height:700px)]:px-0 [@media(max-width:576px)]:px-0 flex items-start justify-center print:hidden dialog-backdrop";
 
 export const SCRIM_CLASS =
 	"absolute inset-0 flex items-center justify-center bg-black transition-opacity duration-300 transition-base";
 
 // Upstream WF.DomKit.Dialog box.
 export const DIALOG_CLASS =
-	"wf-dialog dialog-box relative mt-[10vh] p-0 !w-[calc(100%-72px)] max-w-[576px] max-h-[80vh] shrink-0 gap-l flex flex-col rounded-m border border-solid border-primary text-primary bg-primary box-border select-text overflow-x-hidden overflow-y-auto overscroll-contain transition-[transform,opacity] duration-300 transition-base desktop:shadow-[var(--wf-box-shadow-m)] mobile:max-w-full mobile:border-0 mobile:!w-[100%] [@media(max-height:700px)]:!mt-0 [@media(max-height:700px)]:!h-full [@media(max-height:700px)]:max-h-none [@media(max-height:700px)]:!rounded-none [@media(max-width:576px)]:mt-0 [@media(max-width:576px)]:!w-full [@media(max-width:576px)]:h-full [@media(max-width:576px)]:max-h-none [@media(max-width:576px)]:!rounded-none [@media(max-width:576px)]:border-none";
+	"wf-dialog dialog-box relative mt-[10vh] p-0 [--dialog-padding:0px] !w-[calc(100%-72px)] max-w-[576px] max-h-[80vh] shrink-0 gap-l flex flex-col rounded-m border border-solid border-primary text-primary bg-primary box-border select-text overflow-x-hidden overflow-y-auto overscroll-contain transition-[transform,opacity] duration-300 transition-base desktop:shadow-[var(--wf-box-shadow-m)] mobile:max-w-full mobile:border-0 mobile:!w-[100%] [@media(max-height:700px)]:!mt-0 [@media(max-height:700px)]:!h-full [@media(max-height:700px)]:max-h-none [@media(max-height:700px)]:!rounded-none [@media(max-height:700px)]:pl-[calc(var(--dialog-padding)+var(--safe-area-inset-left))] [@media(max-height:700px)]:pr-[calc(var(--dialog-padding)+var(--safe-area-inset-right))] [@media(max-height:700px)]:[--dialog-close-inset:var(--safe-area-inset-right)] [@media(max-width:576px)]:mt-0 [@media(max-width:576px)]:!w-full [@media(max-width:576px)]:h-full [@media(max-width:576px)]:max-h-none [@media(max-width:576px)]:!rounded-none [@media(max-width:576px)]:border-none [@media(max-width:576px)]:pl-[calc(var(--dialog-padding)+var(--safe-area-inset-left))] [@media(max-width:576px)]:pr-[calc(var(--dialog-padding)+var(--safe-area-inset-right))] [@media(max-width:576px)]:[--dialog-close-inset:var(--safe-area-inset-right)]";
 
 /** Upstream exit length: the box stays mounted this long after `open` turns false. */
 const EXIT_MS = 100;
 
 export type DialogPadding = "xl" | "lg" | "none";
 
-/** The box class for a padding: `DIALOG_CLASS` carries `p-0`, the padded boxes swap it for `p-xl`. */
+/** The box class for a padding: `DIALOG_CLASS` carries `p-0 [--dialog-padding:0px]`, the padded boxes swap in `p-xl [--dialog-padding:1.5rem]`. */
 const BOX_TRANSITION = " transition-[transform,opacity] duration-300 transition-base";
 
 function dialogClass(padding: DialogPadding, instant: boolean): string
 {
-	const base = padding === "none" ? DIALOG_CLASS : DIALOG_CLASS.replace(" p-0 ", " p-xl ");
+	const base =
+		padding === "none"
+			? DIALOG_CLASS
+			: DIALOG_CLASS.replace(" p-0 [--dialog-padding:0px] ", " p-xl [--dialog-padding:1.5rem] ");
 	return instant ? base.replace(BOX_TRANSITION, "") : base;
 }
 
@@ -187,7 +190,7 @@ export function DialogCloseButton({
 						{
 							position: "absolute",
 							top: 30,
-							right: 30,
+							right: "calc(30px + var(--dialog-close-inset, 0px))",
 							...style,
 						}
 			}

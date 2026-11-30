@@ -268,10 +268,6 @@ const SAMPLE_RULES: Record<string, Record<string, string>> =
 	{
 		width: "220px",
 	},
-	".left-sal":
-	{
-		left: "var(--safe-area-inset-left)",
-	},
 	".w-px":
 	{
 		width: "1px",

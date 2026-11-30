@@ -167,7 +167,7 @@ describe("SwitcherDialog", () =>
 		).toStrictEqual(
 			{
 				className:
-					"fixed top-sat left-sal right-sar bottom-sab flex items-start justify-center print:hidden dialog-backdrop",
+					"fixed top-sat left-0 right-0 bottom-sab box-border pl-sal pr-sar [@media(max-height:700px)]:px-0 [@media(max-width:576px)]:px-0 flex items-start justify-center print:hidden dialog-backdrop",
 				style:
 				{
 					zIndex: 600,

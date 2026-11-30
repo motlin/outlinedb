@@ -36,7 +36,7 @@
  * Local appendix: dropped upstream, still used locally until their owners
  * switch to upstream's new classes (side-pane: panes; board-classes:
  * board-layout; calendar-picker-settings, calendar-layout-view: date-picker;
- * dialog-shell: dialog-safe-area-insets; left-sidebar edge: left-sidebar). Rules after
+ * left-sidebar edge: left-sidebar). Rules after
  * .min-w-[350px] are verbatim from css_tailwind.7d94a432a83c.css.
  */
 .box-content {
@@ -49,10 +49,6 @@
 
 .bottom-\[0px\] {
   bottom: 0px
-}
-
-.left-sal {
-  left: var(--safe-area-inset-left)
 }
 
 .w-\[10px\] {
