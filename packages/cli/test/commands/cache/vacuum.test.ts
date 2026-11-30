@@ -91,8 +91,8 @@ describe("cache:vacuum command", () =>
 		expect(result).toStrictEqual(
 			{
 				path: testDbPath,
-				sizeBeforeBytes: 9_138_176,
-				sizeAfterBytes: 692_224,
+				sizeBeforeBytes: 9_121_792,
+				sizeAfterBytes: 671_744,
 				freelistBefore: 2062,
 				freelistAfter: 0,
 			},
@@ -116,14 +116,14 @@ describe("cache:vacuum command", () =>
 		expect(stdout).toBe(
 			`🧹 Vacuuming cache database...\n  File: ${
 				testDbPath
-			}\n  Size before: 676.00 KB\n  Size after:  676.00 KB\n  Reclaimed:   0 bytes\n  Freelist pages: 0 → 0\n`,
+			}\n  Size before: 676.00 KB\n  Size after:  656.00 KB\n  Reclaimed:   20.00 KB\n  Freelist pages: 4 → 0\n`,
 		);
 		expect(result).toStrictEqual(
 			{
 				path: testDbPath,
 				sizeBeforeBytes: 692_224,
-				sizeAfterBytes: 692_224,
-				freelistBefore: 0,
+				sizeAfterBytes: 671_744,
+				freelistBefore: 4,
 				freelistAfter: 0,
 			},
 		);

@@ -795,7 +795,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 					// Every row the run read and wrote, index rows included, from the start request to the finish; the
 					// fetching marker written before the download is two reads and three writes of it, and recording the
 					// download is three more writes (its row and two index rows).
-					rowsRead: 3861,
+					rowsRead: 3689,
 					rowsWritten: 562,
 				},
 				// One account read and one tree read over the stored session, then a signed URL and a download per live

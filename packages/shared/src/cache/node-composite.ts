@@ -24,7 +24,6 @@ import
 	mirrors,
 	nodeContent,
 	nodeEmbeddings,
-	nodeLabelSuggestions,
 	nodeDisplayMetadata,
 	nodeMetadata,
 	nodeTableCellSizes,
@@ -116,11 +115,6 @@ export const NODE_COMPOSITE_PARTS: readonly CompositePart[] = [
 	{
 		table: aiMetadata,
 		owner: aiMetadata.nodeId,
-		references: [],
-	},
-	{
-		table: nodeLabelSuggestions,
-		owner: nodeLabelSuggestions.nodeId,
 		references: [],
 	},
 	{

@@ -109,6 +109,13 @@ export const journal =
 			tag: "0014_account_settings_strike_through_completed_todos",
 			breakpoints: true,
 		},
+		{
+			idx: 15,
+			version: "6",
+			when: 1_796_004_043_990,
+			tag: "0015_drop_node_label_suggestions",
+			breakpoints: true,
+		},
 	],
 } as const;
 
@@ -129,4 +136,5 @@ export const migrations: Record<string, string> =
 	m0012: "CREATE INDEX `account_outbox_pending_idx` ON `account_outbox` (`enqueued_at`,`subject`,`key`) WHERE system_to = 9007199254740991;--> statement-breakpoint\nCREATE INDEX `outbox_pending_idx` ON `outbox` (`enqueued_at`,`node_id`,`aspect`) WHERE system_to = 9007199254740991;\n",
 	m0013: "ALTER TABLE `outbox` ADD `left_out_op` text;--> statement-breakpoint\nCREATE INDEX `outbox_left_out_idx` ON `outbox` (`node_id`,`aspect`) WHERE system_to = 9007199254740991 AND left_out_op IS NOT NULL;\n",
 	m0014: "ALTER TABLE `account_settings` ADD `strike_through_completed_todos` integer;\n",
+	m0015: "DROP TABLE `node_label_suggestions`;\n",
 };

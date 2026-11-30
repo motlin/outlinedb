@@ -901,96 +901,23 @@ describe("node order key migration", () =>
 
 describe("node label suggestions migration", () =>
 {
-	describe("node_label_suggestions migration", () =>
+	it("drops the node_label_suggestions table and its indexes now that the label tagger lives in the gtd repo", () =>
 	{
-		it("creates the temporal label-suggestion table with its key, live-row unique index, and closed-row partial index", () =>
+		const sqlite = migratedMemoryDatabase();
+		try
 		{
-			const sqlite = migratedMemoryDatabase();
-			try
-			{
-				expect(
-					{
-						columns: sqlite
-							.prepare(
-								"SELECT name, type, \"notnull\", pk FROM pragma_table_info('node_label_suggestions') ORDER BY cid",
-							)
-							.all(),
-						indexes: sqlite
-							.prepare(
-								"SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = 'node_label_suggestions' AND sql IS NOT NULL ORDER BY name",
-							)
-							.all(),
-					},
-				).toStrictEqual(
-					{
-						columns: [
-							{
-								name: "node_id",
-								type: "TEXT",
-								notnull: 1,
-								pk: 1,
-							},
-							{
-								name: "label",
-								type: "TEXT",
-								notnull: 1,
-								pk: 2,
-							},
-							{
-								name: "label_kind",
-								type: "TEXT",
-								notnull: 1,
-								pk: 0,
-							},
-							{
-								name: "source",
-								type: "TEXT",
-								notnull: 1,
-								pk: 3,
-							},
-							{
-								name: "score",
-								type: "REAL",
-								notnull: 1,
-								pk: 0,
-							},
-							{
-								name: "content_from",
-								type: "INTEGER",
-								notnull: 1,
-								pk: 0,
-							},
-							{
-								name: "system_from",
-								type: "INTEGER",
-								notnull: 1,
-								pk: 4,
-							},
-							{
-								name: "system_to",
-								type: "INTEGER",
-								notnull: 1,
-								pk: 0,
-							},
-						],
-						indexes: [
-							{
-								name: "node_label_suggestions_closed_at_idx",
-								sql: "CREATE INDEX `node_label_suggestions_closed_at_idx` ON `node_label_suggestions` (`system_to`) WHERE system_to < 9007199254740991",
-							},
-							{
-								name: "node_label_suggestions_system_to_idx",
-								sql: "CREATE UNIQUE INDEX `node_label_suggestions_system_to_idx` ON `node_label_suggestions` (`node_id`,`label`,`source`,`system_to`)",
-							},
-						],
-					},
-				);
-			}
-			finally
-			{
-				sqlite.close();
-			}
-		});
+			expect(
+				sqlite
+					.prepare(
+						"SELECT type, name FROM sqlite_master WHERE tbl_name = 'node_label_suggestions' ORDER BY name",
+					)
+					.all(),
+			).toStrictEqual([]);
+		}
+		finally
+		{
+			sqlite.close();
+		}
 	});
 });
 
