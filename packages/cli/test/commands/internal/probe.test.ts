@@ -1,4 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {captureOutput} from "@oclif/test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -165,7 +166,11 @@ describe("internal probe command", () =>
 	{
 		const recorded: Recorded[] = [];
 		vi.stubGlobal("fetch", fakeFetch(recorded));
-		await Probe.run(["bootstrap", "--yes-live", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["bootstrap", "--yes-live", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		expect(recorded.map((request) => request.path)).toStrictEqual(["/get_initialization_data"]);
 		expect(fs.readFileSync(outPath, "utf8")).toBe(
 			[
@@ -187,7 +192,11 @@ describe("internal probe command", () =>
 	{
 		const recorded: Recorded[] = [];
 		vi.stubGlobal("fetch", fakeFetch(recorded));
-		await Probe.run(["poll", "--yes-live", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["poll", "--yes-live", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		const poll = recorded.find((request) => request.path === "/push_and_poll");
 		const form = new URLSearchParams(poll?.body);
 		expect([...form.keys()]).toStrictEqual([
@@ -224,7 +233,11 @@ describe("internal probe command", () =>
 	{
 		const recorded: Recorded[] = [];
 		vi.stubGlobal("fetch", fakeFetch(recorded, 403));
-		await Probe.run(["poll", "--no-crosscheck", "--yes-live", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["poll", "--no-crosscheck", "--yes-live", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		const poll = recorded.find((request) => request.path === "/push_and_poll");
 		expect(new URLSearchParams(poll?.body).has("crosscheck_user_id")).toBe(false);
 		expect(fs.readFileSync(outPath, "utf8")).toBe(
@@ -468,7 +481,11 @@ describe("internal probe error-shape", () =>
 				},
 			),
 		);
-		await Probe.run(["error-shape", "--yes-live", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["error-shape", "--yes-live", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 
 		expect(recorded.map((request) => request.path)).toStrictEqual([
 			"POST /api/v1/nodes/",
@@ -527,7 +544,11 @@ describe("internal probe error-shape", () =>
 				},
 			),
 		);
-		await Probe.run(["error-shape", "--yes-live", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["error-shape", "--yes-live", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		expect(fs.readFileSync(outPath, "utf8")).toBe(
 			[
 				"",
@@ -1081,7 +1102,11 @@ describe("internal probe root-meta", () =>
 	{
 		const recorded: Recorded[] = [];
 		vi.stubGlobal("fetch", rootMetaFetch(recorded, ACCOUNT_META));
-		await Probe.run(["root-meta", "--yes-live", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["root-meta", "--yes-live", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		expect(recorded.map((request) => request.path)).toStrictEqual(["/get_initialization_data"]);
 		expect(fs.readFileSync(outPath, "utf8")).toBe(
 			[
@@ -1119,7 +1144,11 @@ describe("internal probe root-meta", () =>
 	{
 		const recorded: Recorded[] = [];
 		vi.stubGlobal("fetch", rootMetaFetch(recorded, ACCOUNT_META));
-		await Probe.run(["root-meta-set", "--yes-live", "--yes-account-global", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["root-meta-set", "--yes-live", "--yes-account-global", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		expect(pushedOperations(recorded)).toStrictEqual([
 			[
 				{
@@ -1211,7 +1240,11 @@ describe("internal probe root-meta", () =>
 				},
 			),
 		);
-		await Probe.run(["root-meta-unset", "--yes-live", "--yes-account-global", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["root-meta-unset", "--yes-live", "--yes-account-global", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		expect(pushedOperations(recorded)).toStrictEqual([
 			[
 				{
@@ -1418,7 +1451,11 @@ describe("internal probe settings", () =>
 				},
 			),
 		);
-		await Probe.run(["settings", "--yes-live", "--yes-account-global", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["settings", "--yes-live", "--yes-account-global", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		expect(postedShowCompleted(recorded)).toStrictEqual(["yes", "no", "yes"]);
 		expect(
 			recorded
@@ -1452,7 +1489,11 @@ describe("internal probe settings", () =>
 				},
 			),
 		);
-		await Probe.run(["settings", "--yes-live", "--yes-account-global", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["settings", "--yes-live", "--yes-account-global", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		expect(postedShowCompleted(recorded)).toStrictEqual(["no", "yes", "no"]);
 	});
 
@@ -1605,7 +1646,11 @@ describe("internal probe calendar-ids", () =>
 				},
 			),
 		);
-		await Probe.run(["calendar-ids", "--yes-live", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["calendar-ids", "--yes-live", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		expect(recorded.map((request) => request.path)).toStrictEqual(["/get_initialization_data", "/get_user_data/"]);
 		expect(fs.readFileSync(outPath, "utf8")).toBe(
 			[
@@ -1639,7 +1684,11 @@ describe("internal probe calendar-ids", () =>
 				},
 			),
 		);
-		await Probe.run(["calendar-ids", "--yes-live", "--out", outPath]);
+		const {stdout} = await captureOutput(async () =>
+		{
+			await Probe.run(["calendar-ids", "--yes-live", "--out", outPath]);
+		});
+		expect(stdout).toBe(`${fs.readFileSync(outPath, "utf8")}\n`);
 		expect(fs.readFileSync(outPath, "utf8")).toBe(
 			[
 				"",
