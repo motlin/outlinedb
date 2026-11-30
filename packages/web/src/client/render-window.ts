@@ -9,38 +9,56 @@ import {isSearchExpanded, searchShowsCompleted, searchShowsNode} from "./search-
 /**
  * Row windowing, after upstream `WF.VirtualScrolling.useMaxToRender` / `useScrollableItem`: one row budget for the
  * whole outline, spent depth-first in document order, so a tree with thousands of visible rows (a broad search, a
- * deeply expanded page) mounts, and on Back unmounts, a bounded number of them. Upstream starts at a viewport of
- * minimal-height rows and adds 24 rows per screen scrolled; the local sentinel after the last row adds one step each
- * time it scrolls into view.
+ * deeply expanded page) mounts, and on Back unmounts, a bounded number of them. Upstream's budget is a viewport of
+ * minimal-height rows plus 24 rows per 576px scrolled, read from the scroll position both ways.
  */
 const MINIMAL_ROW_HEIGHT = 24;
 const ROW_STEP = 24;
+/** Upstream rounds the scroll position up to a 48px step before deriving the budget from it. */
+const SCROLL_STEP = 48;
 
-/** A viewport of minimal-height rows plus one step of slack below the fold. */
-export function initialRowBudget(viewportHeight: number): number
+/**
+ * Upstream `WF.VirtualScrolling.minimalDocumentHeight()`: the body's `--font-minimal-document-height`, or 24px.
+ */
+export function minimalDocumentHeight(): number
 {
-	return Math.ceil(viewportHeight / MINIMAL_ROW_HEIGHT) + ROW_STEP;
+	if (typeof document === "undefined")
+	{
+		return MINIMAL_ROW_HEIGHT;
+	}
+	// oxlint-disable-next-line unicorn/prefer-number-coercion -- like upstream, a "24px" value reads as 24, where Number() gives NaN
+	const value = Number.parseInt(
+		getComputedStyle(document.body).getPropertyValue("--font-minimal-document-height"),
+		10,
+	);
+	return value || MINIMAL_ROW_HEIGHT;
+}
+
+/** The scroll position rounded up to upstream's 48px step; the budget changes only when this does. */
+export function scrollStepTop(scrollTop: number): number
+{
+	return Math.ceil(scrollTop / SCROLL_STEP) * SCROLL_STEP;
 }
 
 /**
- * The rows a new view mounts in the commit that swaps it in: just a viewport of minimal-height rows. The step of
- * slack below the fold (`initialRowBudget`) mounts after that paint, so the swap's frame does not pay for rows
- * nobody sees yet. An unknown viewport (no window) gets one step.
+ * Upstream's unrounded budget `w`: a viewport of minimal-height rows plus a 24-row step for each screenful of
+ * minimal rows (576px at 24px) the stepped scroll position has reached.
  */
-export function firstPaintRowBudget(viewportHeight: number): number
+export function scrollRowBudget(viewportHeight: number, scrollTop: number, minimal = MINIMAL_ROW_HEIGHT): number
 {
-	return Math.max(ROW_STEP, Math.ceil(viewportHeight / MINIMAL_ROW_HEIGHT));
+	return viewportHeight / minimal + ROW_STEP * Math.ceil(scrollStepTop(scrollTop) / (minimal * ROW_STEP));
+}
+
+/** Upstream `e52`'s `Math.round`: 37.5 renders 38 rows, 34.17 renders 34. */
+export function renderedRowBudget(budget: number): number
+{
+	return Math.round(budget);
 }
 
 /** Upstream's `appState.printing ? Infinity : maxToRender`: a print renders every row. */
 export function printRowBudget(rows: number, printing: boolean): number
 {
 	return printing ? Number.POSITIVE_INFINITY : rows;
-}
-
-export function nextRowBudget(current: number): number
-{
-	return current + ROW_STEP;
 }
 
 /** What decides which rows the outline shows: expansion and completion, or the search while one is applied. */
@@ -231,7 +249,7 @@ export function viewParentIds(
  * The budget that renders `targetId`'s row: `budget` grown a step at a time until it reaches the row's place in
  * document order, or `budget` itself when the row already renders or does not show at all. Arrow keys move the caret
  * through cached rows, not mounted ones, so a move past the last mounted row grows the budget instead of waiting for
- * a scroll to reach the sentinel.
+ * a scroll to reach it.
  */
 export function rowBudgetToShow(
 	getChildren: (parentId: string | null) => NodeResponse[] | undefined,

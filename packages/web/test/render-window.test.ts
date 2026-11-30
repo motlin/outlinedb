@@ -5,13 +5,12 @@ import {searchFilter} from "../src/client/search-filter.js";
 import type {RowView} from "../src/client/render-window.js";
 import
 {
-	firstPaintRowBudget,
-	initialRowBudget,
-	nextRowBudget,
+	renderedRowBudget,
 	rowBudgetToShow,
 	rowLimit,
 	rowLimits,
 	rendersInstanceRow,
+	scrollRowBudget,
 	viewParentIds,
 } from "../src/client/render-window.js";
 
@@ -213,7 +212,7 @@ describe("rowLimits", () =>
 				new Map(),
 			),
 		};
-		const computed = rowLimits(() => many, null, initialRowBudget(900), wide);
+		const computed = rowLimits(() => many, null, 62, wide);
 		expect(
 			{
 				root: rowLimit(computed, null),
@@ -232,14 +231,24 @@ describe("rowLimits", () =>
 
 describe("row budget", () =>
 {
-	it("starts at a viewport of 24px rows plus one 24-row step, like upstream useMaxToRender, and grows a step at a time", () =>
+	it("is a viewport of 24px rows plus 24 rows per 576px of the scroll rounded up to 48px, like upstream $N4", () =>
 	{
-		expect([initialRowBudget(900), initialRowBudget(0), nextRowBudget(62)]).toStrictEqual([62, 24, 86]);
+		const budgets = [
+			scrollRowBudget(900, 0),
+			scrollRowBudget(900, 1),
+			scrollRowBudget(900, 576),
+			scrollRowBudget(900, 577),
+			scrollRowBudget(820, 0),
+		];
+		expect(budgets.slice(0, 4)).toStrictEqual([37.5, 61.5, 61.5, 85.5]);
+		expect(budgets[4]).toBeCloseTo(34.1667, 4);
 	});
 
-	it("paints a new view with a viewport of 24px rows, leaving the step of slack below the fold for after the paint", () =>
+	it("renders the budget rounded to the nearest row, like upstream e52", () =>
 	{
-		expect([firstPaintRowBudget(900), firstPaintRowBudget(0)]).toStrictEqual([38, 24]);
+		expect([renderedRowBudget(37.5), renderedRowBudget(34.1666), renderedRowBudget(61.5)]).toStrictEqual([
+			38, 34, 62,
+		]);
 	});
 });
 

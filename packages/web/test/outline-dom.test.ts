@@ -9,7 +9,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {MemoryRouter} from "react-router-dom";
 import {OutlineView} from "../src/client/app.js";
 import {useOutlineStore} from "../src/client/stores/outline.js";
-import {initialRowBudget} from "../src/client/render-window.js";
+import {scrollRowBudget} from "../src/client/render-window.js";
 import {OutlineRow} from "../src/client/components/outline-node.js";
 import {nodeKeys} from "../src/client/node-cache.js";
 import {fetchChildren} from "../src/client/hooks/use-nodes.js";
@@ -299,7 +299,7 @@ describe("outline expand subtree", () =>
 	{
 		return {
 			rootId,
-			limit: initialRowBudget(window.innerHeight),
+			limit: Math.round(scrollRowBudget(window.innerHeight, 1)),
 			showCompleted: useOutlineStore.getState().showCompleted,
 		};
 	}
@@ -1488,7 +1488,7 @@ describe("outline view load renders", () =>
 					viewBodiesWhenExpansionSettled: [
 						{
 							rootId: null,
-							limit: initialRowBudget(window.innerHeight),
+							limit: Math.round(scrollRowBudget(window.innerHeight, 1)),
 							showCompleted: useOutlineStore.getState().showCompleted,
 						},
 					],

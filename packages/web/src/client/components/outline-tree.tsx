@@ -460,37 +460,6 @@ function ZoomRootRow({nodeId, children}: {nodeId: string | null; children: React
 }
 
 /**
- * Zero-height marker after the outline's last rendered row while the row budget is spent; scrolling it into view
- * raises the budget. Keyed by the budget, so each step re-arms it while it stays in view. Local adaptation with no
- * upstream class equivalent.
- */
-function RenderSentinel({onReached}: {onReached: () => void})
-{
-	const ref = useRef<HTMLDivElement>(null);
-
-	useEffect(() =>
-	{
-		const observer = new IntersectionObserver((entries) =>
-		{
-			if (entries.some((entry) => entry.isIntersecting))
-			{
-				onReached();
-			}
-		});
-		if (ref.current)
-		{
-			observer.observe(ref.current);
-		}
-		return () =>
-		{
-			observer.disconnect();
-		};
-	}, [onReached]);
-
-	return <div className="render-sentinel" ref={ref} />;
-}
-
-/**
  * The references row's label. The caret can enter it (arrows walk the rows like any other), but upstream's name setter
  * is a no-op: typing, Enter and Backspace change nothing here.
  */
@@ -1119,7 +1088,7 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 	const queryClient = useQueryClient();
 	const search = useSearchFilter();
 	usePrefetchSearchAncestors(search);
-	const {rowLimits, budgetRows, growBudget} = useRowLimits(parentId, search);
+	const {rowLimits} = useRowLimits(parentId, search);
 	// The main outline scrolls the document while no pane is open: Back/Forward restore its scroll in the swap's frame.
 	const paneId = usePaneId();
 	const panesClosed = useOutlineStore((state) => state.panes.length === 0);
@@ -1254,7 +1223,6 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 			</RowLimitsContext.Provider>
 		</SearchFilterContext.Provider>
 	);
-	const sentinel = rowLimits.remaining === 0 ? <RenderSentinel key={budgetRows} onReached={growBudget} /> : null;
 
 	if (shell === "page")
 	{
@@ -1264,7 +1232,6 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 				<UnconfirmedWritesNotice />
 				<WorkflowyImportNotice />
 				{rows}
-				{sentinel}
 				{/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a mouse shortcut to the last row; keyboard users move the caret with the arrow keys */}
 				<div
 					className="document-end flex-grow flex-shrink-0 print:hidden"
@@ -1281,10 +1248,7 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 	return (
 		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a mouse shortcut to the last row; keyboard users move the caret with the arrow keys
 		<div className="outline-tree-container" onClick={handleBlankClick}>
-			<div className="scroller">
-				{rows}
-				{sentinel}
-			</div>
+			<div className="scroller">{rows}</div>
 		</div>
 	);
 }

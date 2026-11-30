@@ -33,7 +33,7 @@ import type
 } from "../../node-types.js";
 import type {OutlineViewRequest} from "../outline-view.js";
 import {seedOutlineView} from "../outline-view.js";
-import {initialRowBudget} from "../render-window.js";
+import {scrollRowBudget} from "../render-window.js";
 import {expandOrCollapseAll} from "../expansion.js";
 import type {TreeIndex} from "../expansion.js";
 import
@@ -561,7 +561,7 @@ async function loadRowSubtree(queryClient: QueryClient, rowId: string, paneId: s
 	const request =
 	{
 		rootId: rowId,
-		limit: initialRowBudget(typeof window === "undefined" ? 0 : window.innerHeight),
+		limit: Math.round(scrollRowBudget(typeof window === "undefined" ? 0 : window.innerHeight, 1)),
 		showCompleted: state.showCompleted,
 		...(paneId === MAIN_PANE_ID
 			? {}

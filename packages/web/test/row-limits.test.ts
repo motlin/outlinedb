@@ -7,7 +7,6 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import type {NodeResponse} from "../src/node-types.js";
 import {nodeKeys} from "../src/client/node-cache.js";
 import {useRowLimits} from "../src/client/hooks/use-row-limits.js";
-import {firstPaintRowBudget, initialRowBudget} from "../src/client/render-window.js";
 import {useOutlineStore} from "../src/client/stores/outline.js";
 
 declare global
@@ -52,8 +51,17 @@ afterEach(() =>
 
 describe("useRowLimits", () =>
 {
-	it("mounts a viewport of rows with the swap and adds the step below the fold after the paint", async () =>
+	it("follows the scroll position both ways, holding the budget while an item selection is active", () =>
 	{
+		const innerHeight = Object.getOwnPropertyDescriptor(globalThis, "innerHeight");
+		Object.defineProperty(
+			globalThis,
+			"innerHeight",
+			{
+				value: 900,
+				configurable: true,
+			},
+		);
 		const queryClient = new QueryClient();
 		queryClient.setQueryData(
 			nodeKeys.children(null),
@@ -70,41 +78,72 @@ describe("useRowLimits", () =>
 			budgets.push(useRowLimits(null, null).budgetRows);
 			return null;
 		}
-		root = createRoot(document.createElement("div"));
-		act(() =>
+		const scrollTo = (top: number) =>
 		{
-			root?.render(
-				createElement(
-					QueryClientProvider,
-					{
-						client: queryClient,
-					},
-					createElement(Probe),
-				),
-			);
-		});
-		const atSwap = budgets.at(-1);
-		await act(async () =>
-		{
-			await new Promise((resolve) =>
+			act(() =>
 			{
-				requestAnimationFrame(() =>
-				{
-					setTimeout(resolve, 10);
-				});
+				globalThis.scrollTo(0, top);
+				globalThis.dispatchEvent(new Event("scroll"));
 			});
-		});
-		expect(
+			return budgets.at(-1);
+		};
+		try
+		{
+			root = createRoot(document.createElement("div"));
+			act(() =>
 			{
-				atSwap,
-				afterPaint: budgets.at(-1),
-			},
-		).toStrictEqual(
+				root?.render(
+					createElement(
+						QueryClientProvider,
+						{
+							client: queryClient,
+						},
+						createElement(Probe),
+					),
+				);
+			});
+			const atTop = budgets.at(-1);
+			const scrolled = [scrollTo(1), scrollTo(577), scrollTo(0)];
+			scrollTo(577);
+			act(() =>
 			{
-				atSwap: firstPaintRowBudget(globalThis.innerHeight),
-				afterPaint: initialRowBudget(globalThis.innerHeight),
-			},
-		);
+				useOutlineStore.setState(
+					{
+						itemSelection:
+						{
+							...useOutlineStore.getState().itemSelection,
+							entries: [
+								{
+									id: "row-80",
+									leadOrder: 0,
+									subsumedIds: [],
+								},
+							],
+						},
+					},
+				);
+			});
+			const selectedBackAtTop = scrollTo(0);
+			expect(
+				{
+					budgets: [atTop, ...scrolled],
+					selectedBackAtTop,
+				},
+			).toStrictEqual(
+				{
+					budgets: [38, 62, 86, 38],
+					selectedBackAtTop: 86,
+				},
+			);
+		}
+		finally
+		{
+			globalThis.scrollTo(0, 0);
+			if (innerHeight)
+			{
+				Object.defineProperty(globalThis, "innerHeight", innerHeight);
+			}
+		}
 	});
 
 	it("grows the row budget when the caret moves onto a row past the last one rendered", () =>

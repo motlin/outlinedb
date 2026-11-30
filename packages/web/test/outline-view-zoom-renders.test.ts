@@ -24,6 +24,8 @@ const {afterNextPaint} = await import("../src/client/after-paint.js");
 const {RESIZE_DEBOUNCE_MS} = await import("../src/client/hooks/use-container-rect.js");
 
 const ROWS = 55;
+/** happy-dom's 768px viewport of 24px rows: the row budget at rest at the top, like upstream. */
+const VIEWPORT_ROWS = 32;
 
 function row(id: string, parentId: string | null, priority: number, hasChildren: boolean): NodeResponse
 {
@@ -73,11 +75,8 @@ const queryClient = new QueryClient(
 );
 let root: Root | undefined;
 
-/**
- * Waits out the row window's growth: the hook queues its step of slack below the fold with `afterNextPaint` when the
- * view commits, so a paint queued after that commit resolves after the step lands, however long the event loop stalls.
- */
-async function afterRowWindowGrows(): Promise<void>
+/** Waits out a paint after the view commits, so any render queued for after the paint has landed. */
+async function afterPaint(): Promise<void>
 {
 	await act(async () =>
 	{
@@ -177,15 +176,14 @@ const LEFT_BAR =
 	NewNodeButton: 1,
 };
 
-/** The outline's frame, rendered once for the first row window and again as the window grows to every row. */
+/** The outline's frame, rendered once for the row window, which holds while the scroll does not move. */
 const TREE_FRAME =
 {
-	OutlineTree: 2,
-	ZoomRootRow: 2,
-	RootOutlineChildren: 2,
-	OutlineChildren: 2,
-	RenderSentinel: 1,
-	AddChildButton: 2,
+	OutlineTree: 1,
+	ZoomRootRow: 1,
+	RootOutlineChildren: 1,
+	OutlineChildren: 1,
+	AddChildButton: 1,
 };
 
 beforeAll(async () =>
@@ -256,7 +254,7 @@ beforeAll(async () =>
 			),
 		);
 	});
-	await afterRowWindowGrows();
+	await afterPaint();
 	await afterCrumbsMeasure();
 	mounted = renderMap();
 });
@@ -272,8 +270,8 @@ afterAll(() =>
 
 describe("55-row OutlineView renders", () =>
 {
-	// 299 renders, from 570: each left-bar row is one component, and each outline row three.
-	it("mounts each component once, beyond the rows' three, the row window's second pass, and the crumbs' measure", () =>
+	// 245 renders, from 570: each left-bar row is one component, and each outline row three.
+	it("mounts each component once, beyond the rows' three, and the crumbs' measure", () =>
 	{
 		expect(mounted).toStrictEqual(
 			{
@@ -285,7 +283,7 @@ describe("55-row OutlineView renders", () =>
 				BreadcrumbItem: 2,
 				DocumentTitle: 1,
 				FaIcon: 18,
-				IconButton: 13,
+				IconButton: 12,
 				NewPaneIcon: 1,
 				...LEFT_BAR,
 				FilesListBranch: ROWS,
@@ -295,9 +293,9 @@ describe("55-row OutlineView renders", () =>
 				UnconfirmedWritesNotice: 2,
 				WorkflowyImportNotice: 1,
 				WorkflowyImportDialogHost: 1,
-				OutlineRow: ROWS,
-				NodeName: ROWS,
-				RestingText: ROWS,
+				OutlineRow: VIEWPORT_ROWS,
+				NodeName: VIEWPORT_ROWS,
+				RestingText: VIEWPORT_ROWS,
 			},
 		);
 	});
@@ -309,8 +307,8 @@ describe("55-row OutlineView renders", () =>
 		{
 			useOutlineStore.getState().zoom("parent");
 		});
-		await afterRowWindowGrows();
-		// 205 renders, from 523: no page shell, no left bar beyond the row that becomes current, no header icon that
+		await afterPaint();
+		// 136 renders, from 523: no page shell, no left bar beyond the row that becomes current, no header icon that
 		// did not change, and no row text twice.
 		expect(renderMap()).toStrictEqual(
 			{
@@ -319,7 +317,7 @@ describe("55-row OutlineView renders", () =>
 				// The tab title follows the zoom.
 				DocumentTitle: 1,
 				FaIcon: 2,
-				IconButton: 13,
+				IconButton: 12,
 				StarButton: 1,
 				StarIcon: 1,
 				GlobalCommands: 1,
@@ -328,10 +326,10 @@ describe("55-row OutlineView renders", () =>
 				MainOutline: 1,
 				SearchCountIndicator: 1,
 				...TREE_FRAME,
-				OutlineRow: ROWS,
-				NodeName: ROWS,
+				OutlineRow: VIEWPORT_ROWS,
+				NodeName: VIEWPORT_ROWS,
 				// The rows' and the zoomed title's.
-				RestingText: ROWS + 1,
+				RestingText: VIEWPORT_ROWS + 1,
 			},
 		);
 	});

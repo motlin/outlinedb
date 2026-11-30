@@ -2,7 +2,7 @@ import {useQuery, useQueryClient} from "@tanstack/react-query";
 import type {QueryClient} from "@tanstack/react-query";
 import {loadOutlineView, outlineViewCached, outlineViewKey} from "../outline-view.js";
 import type {OutlineViewShape} from "../outline-view.js";
-import {initialRowBudget} from "../render-window.js";
+import {scrollRowBudget} from "../render-window.js";
 import {poppedScrollY} from "../scroll-restoration.js";
 import {useOutlineStore} from "../stores/outline.js";
 import {usePaneExpandedIds, usePaneId} from "../components/pane-context.js";
@@ -12,8 +12,8 @@ import {adoptViewExpansion, initialExpansionPending} from "./use-expansion-sync.
 import {fetchOutlineView, prefetchZoomView} from "./use-nodes.js";
 
 /**
- * The view pane `paneId` with `expandedIds` shows now: the first row budget a new view reaches after its first paint,
- * down to `scrollY` below the top when Back/Forward will restore the view scrolled there.
+ * The view pane `paneId` with `expandedIds` shows now: the row budget at the first scroll step (one 24-row step past the
+ * fold), or at `scrollY` when Back/Forward will restore the view scrolled there.
  */
 export function outlineViewShape(
 	expandedIds: ReadonlySet<string>,
@@ -25,7 +25,9 @@ export function outlineViewShape(
 	return {
 		expandedIds,
 		showCompleted,
-		budget: initialRowBudget((typeof window === "undefined" ? 0 : window.innerHeight) + scrollY),
+		budget: Math.round(
+			scrollRowBudget(typeof window === "undefined" ? 0 : window.innerHeight, Math.max(1, scrollY)),
+		),
 		...(paneId === MAIN_PANE_ID
 			? {}
 			:

@@ -65,7 +65,7 @@ export function paneActivation(
  * Pane `paneId`'s outline scroller. While a pane is open every pane, the main one included, scrolls its own outline;
  * the single-document main outline scrolls the window (null here).
  */
-function paneScroller(paneId: string): Element | null
+export function paneScroller(paneId: string): Element | null
 {
 	return document.querySelector(`[data-pane-id="${paneId}"] .vertical-scrollable-container`);
 }

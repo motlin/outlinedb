@@ -1391,7 +1391,7 @@ describe("OutlineTree add-sibling button", () =>
 
 describe("OutlineTree row windowing", () =>
 {
-	it("renders the first rows of a long list up to the budget, then the add-child button and a growth sentinel", () =>
+	it("renders the first rows of a long list up to the budget, then the add-child button", () =>
 	{
 		const original = childrenByParent.get(null);
 		const rows = Array.from(
@@ -1423,7 +1423,7 @@ describe("OutlineTree row windowing", () =>
 			).toStrictEqual(
 				{
 					projects: 24,
-					sentinels: 1,
+					sentinels: 0,
 					addChild: true,
 				},
 			);
@@ -1501,7 +1501,7 @@ describe("OutlineTree search windowing", () =>
 				{
 					projects: 1 + 24,
 					nestedRows: 23,
-					sentinels: 1,
+					sentinels: 0,
 				},
 			);
 		}
