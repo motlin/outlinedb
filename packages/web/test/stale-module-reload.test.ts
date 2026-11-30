@@ -3,66 +3,45 @@ import {installStaleModuleReload} from "../src/client/stale-module-reload.js";
 
 type ErrorListener = (event: {error: unknown}) => void;
 
-/** A window whose error listeners the test fires, whose timers run on demand, and whose reloads are counted. */
-function fakeWindow(stored: Record<string, string> = {}, now = 1000)
+/** A page whose error events and Vite update events the test fires, and whose reloads and console lines are recorded. */
+function fakePage()
 {
-	const listeners: ErrorListener[] = [];
-	const timers:
-	{
-		run: () => void;
-		ms: number;
-	}[] = [];
-	const errors: unknown[][] = [];
+	const errorListeners: ErrorListener[] = [];
+	const updateListeners: (() => void)[] = [];
+	const logged: unknown[][] = [];
 	let reloads = 0;
-	const win =
-	{
-		addEventListener(type: "error", listener: ErrorListener)
+	installStaleModuleReload(
 		{
-			listeners.push(listener);
-		},
-		setTimeout(run: () => void, ms: number)
-		{
-			timers.push(
+			addEventListener(_type, listener)
+			{
+				errorListeners.push(listener);
+			},
+			location:
+			{
+				reload()
 				{
-					run,
-					ms,
+					reloads += 1;
 				},
-			);
-			return 0;
-		},
-		location:
-		{
-			reload()
+			},
+			console:
 			{
-				reloads += 1;
+				info(...args)
+				{
+					logged.push(args);
+				},
 			},
 		},
-		sessionStorage:
 		{
-			getItem: (key: string) => stored[key] ?? null,
-			setItem(key: string, value: string)
+			on(_event, listener)
 			{
-				stored[key] = value;
+				updateListeners.push(listener);
 			},
 		},
-		console:
-		{
-			error(...args: unknown[])
-			{
-				errors.push(args);
-			},
-		},
-		Date:
-		{
-			now: () => now,
-		},
-	};
+	);
 	return {
-		win,
-		stored,
-		fire(error: unknown)
+		fail(error: unknown)
 		{
-			for (const listener of listeners)
+			for (const listener of errorListeners)
 			{
 				listener(
 					{
@@ -71,18 +50,17 @@ function fakeWindow(stored: Record<string, string> = {}, now = 1000)
 				);
 			}
 		},
-		runTimers()
+		update()
 		{
-			for (const timer of timers.splice(0))
+			for (const listener of updateListeners)
 			{
-				timer.run();
+				listener();
 			}
 		},
 		state: () => (
 		{
-			timers: timers.map((timer) => timer.ms),
 			reloads,
-			errors,
+			logged,
 		}),
 	};
 }
@@ -93,83 +71,31 @@ const LINK_ERROR = new SyntaxError(
 
 describe("the dev-only stale module reload", () =>
 {
-	it("reloads a second after a module fails to link against a renamed export", () =>
+	it("waits for the next file change after a module fails to link, then reloads once for it", () =>
 	{
-		const page = fakeWindow();
-		installStaleModuleReload(page.win);
-		page.fire(LINK_ERROR);
-		const scheduled = page.state();
-		page.runTimers();
+		const page = fakePage();
+		page.update();
+		const beforeFailure = page.state().reloads;
+		page.fail(LINK_ERROR);
+		page.fail(LINK_ERROR);
+		const failed = page.state().reloads;
+		page.update();
 		expect(
 			{
-				scheduled,
+				beforeFailure,
+				failed,
 				after: page.state(),
-				stored: page.stored,
 			},
 		).toStrictEqual(
 			{
-				scheduled:
-				{
-					timers: [1000],
-					reloads: 0,
-					errors: [],
-				},
+				beforeFailure: 0,
+				failed: 0,
 				after:
 				{
-					timers: [],
 					reloads: 1,
-					errors: [],
-				},
-				stored:
-				{
-					"stale-module-reload": JSON.stringify(
-						{
-							since: 1000,
-							count: 1,
-						},
-					),
-				},
-			},
-		);
-	});
-
-	it("doubles the wait for each reload already in the burst", () =>
-	{
-		const page = fakeWindow(
-			{
-				"stale-module-reload": JSON.stringify(
-					{
-						since: 0,
-						count: 2,
-					},
-				),
-			},
-			5000,
-		);
-		installStaleModuleReload(page.win);
-		page.fire(LINK_ERROR);
-		page.fire(LINK_ERROR);
-		expect(
-			{
-				state: page.state(),
-				stored: page.stored,
-			},
-		).toStrictEqual(
-			{
-				state:
-				{
-					timers: [4000],
-					reloads: 0,
-					errors: [],
-				},
-				stored:
-				{
-					"stale-module-reload": JSON.stringify(
-						{
-							since: 0,
-							count: 3,
-						},
-					),
+					logged: [
+						["[stale-module-reload] a module failed to link; the page reloads on the next file change"],
+					],
 				},
 			},
 		);
@@ -177,81 +103,14 @@ describe("the dev-only stale module reload", () =>
 
 	it("ignores errors that are not a failed module link", () =>
 	{
-		const page = fakeWindow();
-		installStaleModuleReload(page.win);
-		page.fire(new TypeError("x is undefined"));
-		page.fire(new SyntaxError("Unexpected token '<'"));
+		const page = fakePage();
+		page.fail(new TypeError("x is undefined"));
+		page.fail(new SyntaxError("Unexpected token '<'"));
+		page.update();
 		expect(page.state()).toStrictEqual(
 			{
-				timers: [],
 				reloads: 0,
-				errors: [],
-			},
-		);
-	});
-
-	it("gives up after five reloads within a minute so a truly missing export does not loop", () =>
-	{
-		const page = fakeWindow(
-			{
-				"stale-module-reload": JSON.stringify(
-					{
-						since: 0,
-						count: 5,
-					},
-				),
-			},
-			30_000,
-		);
-		installStaleModuleReload(page.win);
-		page.fire(LINK_ERROR);
-		expect(page.state()).toStrictEqual(
-			{
-				timers: [],
-				reloads: 0,
-				errors: [["[stale-module-reload] still failing after 5 reloads; reload by hand once the files settle"]],
-			},
-		);
-	});
-
-	it("starts a fresh count once the last burst is a minute old", () =>
-	{
-		const page = fakeWindow(
-			{
-				"stale-module-reload": JSON.stringify(
-					{
-						since: 0,
-						count: 5,
-					},
-				),
-			},
-			61_000,
-		);
-		installStaleModuleReload(page.win);
-		page.fire(LINK_ERROR);
-		page.runTimers();
-		expect(
-			{
-				state: page.state(),
-				stored: page.stored,
-			},
-		).toStrictEqual(
-			{
-				state:
-				{
-					timers: [],
-					reloads: 1,
-					errors: [],
-				},
-				stored:
-				{
-					"stale-module-reload": JSON.stringify(
-						{
-							since: 61_000,
-							count: 1,
-						},
-					),
-				},
+				logged: [],
 			},
 		);
 	});

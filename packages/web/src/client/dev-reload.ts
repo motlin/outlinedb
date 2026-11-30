@@ -1,3 +1,6 @@
 import {installStaleModuleReload} from "./stale-module-reload.js";
 
-installStaleModuleReload(window);
+if (import.meta.hot)
+{
+	installStaleModuleReload(window, import.meta.hot);
+}

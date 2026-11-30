@@ -2,124 +2,42 @@
 export interface ReloadWindow
 {
 	addEventListener(type: "error", listener: (event: {error: unknown}) => void): void;
-	setTimeout(run: () => void, ms: number): unknown;
 	location:
 	{
 		reload(): void;
 	};
-	sessionStorage:
-	{
-		getItem(key: string): string | null;
-		setItem(key: string, value: string): void;
-	};
 	console:
 	{
-		error(...args: unknown[]): void;
-	};
-	Date:
-	{
-		now(): number;
+		info(...args: unknown[]): void;
 	};
 }
 
-const KEY = "stale-module-reload";
-/** The first reload's wait; each later one in the burst doubles it, so five span the ~30s a rebase can take. */
-const DELAY_MS = 1000;
-const MAX_RELOADS = 5;
-const WINDOW_MS = 60_000;
-
-interface Burst
+/** The part of import.meta.hot the reload listens on. */
+export interface UpdateEvents
 {
-	since: number;
-	count: number;
-}
-
-function isBurst(value: unknown): value is Burst
-{
-	return (
-		typeof value === "object" &&
-		value !== null &&
-		"since" in value &&
-		"count" in value &&
-		typeof value.since === "number" &&
-		typeof value.count === "number"
-	);
-}
-
-function readBurst(win: ReloadWindow, now: number): Burst
-{
-	try
-	{
-		const burst: unknown = JSON.parse(win.sessionStorage.getItem(KEY) ?? "null");
-		return isBurst(burst) && now - burst.since < WINDOW_MS
-			? burst
-			:
-				{
-					since: now,
-					count: 0,
-				};
-	}
-	catch
-	{
-		return {
-			since: now,
-			count: 0,
-		};
-	}
+	on(event: "vite:beforeUpdate", listener: () => void): void;
 }
 
 /**
- * Dev only: reload the page when a module fails to link against an export its dependency no longer has. A git
- * checkout or rebase writes files one at a time; a reload Vite triggers mid-write can load a new module with a stale
- * importer, and that page stays blank because its importer never registered for HMR. Reloading once the files settle
- * recovers it; five reloads (1s, 2s, 4s, 8s, 16s apart) within a minute mean the export is truly missing, so it stops and says so.
+ * Dev only: reload a page whose modules failed to link against an export their dependency does not have yet, as when an editor or agent changes an export and its importers one file at a time and Vite reloads between the writes. None of the page's modules ran, so none registered for HMR and later updates pass it by; it reloads on the next update Vite sends instead, the way Vite's own client reloads a page showing its error overlay. Each reload answers a new file change, so a truly missing export leaves the page blank rather than looping. Git checkouts and rebases never get here: the git-reload-gate Vite plugin holds reloads until git has written every file.
  */
-export function installStaleModuleReload(win: ReloadWindow): void
+export function installStaleModuleReload(win: ReloadWindow, hot: UpdateEvents): void
 {
-	let scheduled = false;
+	let stale = false;
 	win.addEventListener("error", ({error}) =>
 	{
-		if (
-			scheduled ||
-			!(error instanceof SyntaxError) ||
-			!error.message.includes("does not provide an export named")
-		)
+		if (stale || !(error instanceof SyntaxError) || !error.message.includes("does not provide an export named"))
 		{
 			return;
 		}
-		const now = win.Date.now();
-		const burst = readBurst(win, now);
-		if (burst.count >= MAX_RELOADS)
+		stale = true;
+		win.console.info("[stale-module-reload] a module failed to link; the page reloads on the next file change");
+	});
+	hot.on("vite:beforeUpdate", () =>
+	{
+		if (stale)
 		{
-			win.console.error(
-				`[stale-module-reload] still failing after ${MAX_RELOADS} reloads; reload by hand once the files settle`,
-			);
-			return;
+			win.location.reload();
 		}
-		try
-		{
-			win.sessionStorage.setItem(
-				KEY,
-				JSON.stringify(
-					{
-						since: burst.since,
-						count: burst.count + 1,
-					},
-				),
-			);
-		}
-		catch
-		{
-			// Without storage the burst cap cannot hold, and an unbounded reload loop is worse than a blank page.
-			return;
-		}
-		scheduled = true;
-		win.setTimeout(
-			() =>
-			{
-				win.location.reload();
-			},
-			DELAY_MS * 2 ** burst.count,
-		);
 	});
 }

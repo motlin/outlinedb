@@ -2,6 +2,7 @@ import react from "@vitejs/plugin-react";
 import {readFileSync} from "node:fs";
 import {z} from "zod";
 import {defineConfig} from "vite-plus";
+import {gitReloadGate} from "./src/dev/git-reload-gate.js";
 import {resolvePort} from "./src/server/port.js";
 
 process.title = "outlinedb-web-dev";
@@ -68,8 +69,9 @@ export default defineConfig(
 		},
 		plugins: [
 			react(),
+			gitReloadGate(),
 			{
-				// Dev only, ahead of main.tsx: a page whose module graph failed to link mid-checkout reloads itself.
+				// Dev only, ahead of main.tsx: a page whose module graph failed to link mid-edit reloads on the next file change.
 				name: "stale-module-reload",
 				apply: "serve",
 				transformIndexHtml: () => [
