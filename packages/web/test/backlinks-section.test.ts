@@ -375,6 +375,7 @@ describe("OutlineChildren Backlinks section", () =>
 							{
 								limits: new Map([["target", limit]]),
 								remaining: 0,
+								hiddenRows: 0,
 							},
 						},
 						createElement(

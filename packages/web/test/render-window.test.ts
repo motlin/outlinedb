@@ -77,6 +77,7 @@ function limitsFor(view: RowView, budget: number)
 	return {
 		limits: Object.fromEntries(computed.limits),
 		remaining: computed.remaining,
+		hiddenRows: computed.hiddenRows,
 	};
 }
 
@@ -92,6 +93,7 @@ describe("rowLimits", () =>
 					null: 3,
 				},
 				remaining: 5,
+				hiddenRows: 0,
 			},
 			{
 				limits:
@@ -100,6 +102,7 @@ describe("rowLimits", () =>
 					null: 1,
 				},
 				remaining: 0,
+				hiddenRows: 2,
 			},
 			{
 				limits:
@@ -108,6 +111,7 @@ describe("rowLimits", () =>
 					null: 1,
 				},
 				remaining: 0,
+				hiddenRows: 3,
 			},
 			{
 				limits:
@@ -116,6 +120,7 @@ describe("rowLimits", () =>
 					null: 1,
 				},
 				remaining: 0,
+				hiddenRows: 4,
 			},
 		]);
 	});
@@ -130,6 +135,7 @@ describe("rowLimits", () =>
 					null: 2,
 				},
 				remaining: 6,
+				hiddenRows: 0,
 			},
 			{
 				limits:
@@ -138,6 +144,29 @@ describe("rowLimits", () =>
 					null: 1,
 				},
 				remaining: 0,
+				hiddenRows: 1,
+			},
+		]);
+	});
+
+	it("counts the visible rows past the budget as hidden rows", () =>
+	{
+		const flat = Array.from(
+			{
+				length: 67,
+			},
+			(_, index) => node(`r${index}`, null),
+		);
+		expect([38, 100].map((budget) => rowLimits(() => flat, null, budget, outlineView))).toStrictEqual([
+			{
+				limits: new Map([[null, 38]]),
+				remaining: 0,
+				hiddenRows: 29,
+			},
+			{
+				limits: new Map([[null, 67]]),
+				remaining: 33,
+				hiddenRows: 0,
 			},
 		]);
 	});
@@ -189,11 +218,13 @@ describe("rowLimits", () =>
 			{
 				root: rowLimit(computed, null),
 				remaining: computed.remaining,
+				hiddenRows: computed.hiddenRows,
 			},
 		).toStrictEqual(
 			{
 				root: 62,
 				remaining: 0,
+				hiddenRows: 4938,
 			},
 		);
 	});

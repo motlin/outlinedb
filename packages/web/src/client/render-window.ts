@@ -123,9 +123,17 @@ export interface RowLimits
 	limits: ReadonlyMap<string | null, number>;
 	/** The budget left after every loaded row, for a parent whose children have not loaded yet. */
 	remaining: number;
+	/**
+	 * The loaded visible rows past the budget, which do not render (upstream `yp1`/`BC4` count every visible row); 0
+	 * for the print budget.
+	 */
+	hiddenRows: number;
 }
 
-/** Spends `budget` rows depth-first over the loaded tree under `rootId`, filtering rows as `OutlineChildren` does. */
+/**
+ * Spends `budget` rows depth-first over the loaded tree under `rootId`, filtering rows as `OutlineChildren` does. The
+ * walk goes on past the budget to count every visible row, but only rows within the budget raise a parent's limit.
+ */
 export function rowLimits(
 	getChildren: (parentId: string | null) => NodeResponse[] | undefined,
 	rootId: string | null,
@@ -134,8 +142,8 @@ export function rowLimits(
 ): RowLimits
 {
 	const limits = new Map<string | null, number>();
-	let used = 0;
-	const visit = (parentId: string | null, instance: MirrorInstance | null) =>
+	let visible = 0;
+	const visit = (parentId: string | null, instance: MirrorInstance | null, inBudget: boolean) =>
 	{
 		const children = getChildren(parentId);
 		if (children === undefined)
@@ -145,27 +153,32 @@ export function rowLimits(
 		let count = 0;
 		for (const node of children)
 		{
-			if (used >= budget)
-			{
-				break;
-			}
 			if (!rendersInstanceRow(node, instance, showCompleted, animatingCompletionIds, search))
 			{
 				continue;
 			}
-			used += 1;
-			count += 1;
+			const rowInBudget = visible < budget;
+			visible += 1;
+			if (rowInBudget)
+			{
+				count += 1;
+			}
 			if (rendersInstanceChildren(node, instance, expandedIds, search))
 			{
-				visit(node.id, childInstance(node, instance));
+				visit(node.id, childInstance(node, instance), rowInBudget);
 			}
 		}
-		limits.set(instanceKey(parentId, instance), count);
+		if (inBudget)
+		{
+			limits.set(instanceKey(parentId, instance), count);
+		}
 	};
-	visit(rootId, null);
+	visit(rootId, null, true);
+	const used = Math.min(visible, budget);
 	return {
 		limits,
 		remaining: budget - used,
+		hiddenRows: Math.max(0, visible - budget),
 	};
 }
 
@@ -265,8 +278,8 @@ export function rowLimit(limits: RowLimits, key: string | null): number
 	return limits.limits.get(key) ?? limits.remaining;
 }
 
-/** A value that changes exactly when some parent's limit or the remaining budget does. */
-export function rowLimitsKey({limits, remaining}: RowLimits): string
+/** A value that changes exactly when some parent's limit, the remaining budget or the hidden row count does. */
+export function rowLimitsKey({limits, remaining, hiddenRows}: RowLimits): string
 {
-	return `${remaining}|${[...limits].map(([id, limit]) => `${id}:${limit}`).join(",")}`;
+	return `${remaining}|${hiddenRows}|${[...limits].map(([id, limit]) => `${id}:${limit}`).join(",")}`;
 }
