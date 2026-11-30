@@ -38,9 +38,10 @@ function apiNode(
 
 /**
  * Home holds P, O and X. O (completed, note "n") holds C (which holds G) and D, an original that has a mirror
- * under X, and E, a mirror of X. P holds A, M (mirror of O), B.
+ * under X, and E, a mirror of X. P holds A, M (mirror of O), B. Detaching M copies five nodes; `maxCopyItems`
+ * lowers the copy limit so a test crosses it with a few rows instead of thousands.
  */
-function setup(expanded: string[] = [])
+function setup(expanded: string[] = [], maxCopyItems?: number)
 {
 	vi.useFakeTimers(
 		{
@@ -131,6 +132,7 @@ function setup(expanded: string[] = [])
 		cacheService,
 		apiKey: "test-key",
 		config: {} as ServerContext["config"],
+		maxCopyItems,
 		internalAuth: {},
 		outboxWritten: () =>
 		{
@@ -283,18 +285,10 @@ describe("POST /api/v1/nodes/:id/detach-mirror", () =>
 		expect(opened()).toStrictEqual(["copy1", "copy2"]);
 	});
 
-	it("refuses a subtree of more than 2000 items without writing", async () =>
+	it("refuses a subtree of more than the copy limit without writing, naming the limit", async () =>
 	{
-		const {cacheService, post, pending} = setup();
-		cacheService.storeApiResponse(
-			Array.from(
-				{
-					length: 2000,
-				},
-				(_, i) => apiNode(`bulk${i}`, "G", i),
-			),
-			"G",
-		);
+		const {cacheService, post, pending} = setup([], 5);
+		cacheService.insertNode(apiNode("extra", "G", 0), "G");
 
 		const res = await post("/M/detach-mirror");
 
@@ -309,7 +303,7 @@ describe("POST /api/v1/nodes/:id/detach-mirror", () =>
 				status: 400,
 				body:
 				{
-					error: "Detaching mirror subtrees containing more than 2000 items is not supported.",
+					error: "Detaching mirror subtrees containing more than 5 items is not supported.",
 				},
 				pending: [],
 			},
@@ -318,13 +312,13 @@ describe("POST /api/v1/nodes/:id/detach-mirror", () =>
 
 	it("counts a descendant mirror or original-with-mirrors as the one node it copies to, however large its subtree", async () =>
 	{
-		const {cacheService, post, outline} = setup();
+		const {cacheService, post, outline} = setup([], 5);
 		for (const parent of ["X", "D"])
 		{
 			cacheService.storeApiResponse(
 				Array.from(
 					{
-						length: 2000,
+						length: 5,
 					},
 					(_, i) => apiNode(`${parent}bulk${i}`, parent, i + 1),
 				),

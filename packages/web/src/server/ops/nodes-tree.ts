@@ -2,7 +2,7 @@ import {z} from "zod";
 import type {NodeWriter} from "./nodes-shared.js";
 import {MoveIntoOwnSubtreeError} from "@outlinedb/shared/cache";
 import type {NewTree} from "@outlinedb/shared/internal";
-import {MAX_COPY_DEPTH, MAX_COPY_ITEMS, copySubtree} from "../copy-tree.js";
+import {MAX_COPY_DEPTH, copySubtree} from "../copy-tree.js";
 import type {ServerContext} from "../context.js";
 import {defineOp, fail, ok, toJson} from "./define.js";
 import {CreatedIdsSchema, NodeListSchema} from "./schemas.js";
@@ -249,6 +249,7 @@ export const nodesDuplicate = defineOp(
 						rootCompleted: (ctx.cacheService.getNode(sourceId)?.completedAt ?? null) !== null,
 						mirrorOriginals: false,
 						originalsWithMirrors: (ids) => originalsWithMirrors(ctx, ids),
+						maxItems: ctx.maxCopyItems,
 					},
 				);
 				if (copied === undefined)
@@ -267,7 +268,7 @@ export const nodesDuplicate = defineOp(
 						{
 							error:
 								copied.reason === "tooMany"
-									? `Too many nodes: ${copied.count} (max ${MAX_COPY_ITEMS})`
+									? `Too many nodes: ${copied.count} (max ${copied.limit})`
 									: `Too deep: more than ${MAX_COPY_DEPTH} levels`,
 						},
 					);

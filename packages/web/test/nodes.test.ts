@@ -887,8 +887,11 @@ describe("nodes duplicate route", () =>
 		};
 	}
 
-	/** Home holds P and O; O (completed, note "n") holds C (with G) and E, a mirror of X; X holds Y. */
-	function setup(expanded: string[] = [], mode: "mirror" | "standalone" = "mirror")
+	/**
+	 * Home holds P and O; O (completed, note "n") holds C (with G) and E, a mirror of X; X holds Y. Duplicating O
+	 * copies four nodes; `maxCopyItems` lowers the copy limit so a test crosses it with a few rows.
+	 */
+	function setup(expanded: string[] = [], mode: "mirror" | "standalone" = "mirror", maxCopyItems?: number)
 	{
 		const sqlite = migratedMemoryDatabase();
 		const db = drizzle(
@@ -939,6 +942,7 @@ describe("nodes duplicate route", () =>
 			cacheService,
 			mode,
 			apiKey: mode === "standalone" ? undefined : "test-key",
+			maxCopyItems,
 			internalAuth: {},
 			internalAdapter: () =>
 				(
@@ -981,12 +985,12 @@ describe("nodes duplicate route", () =>
 	{
 		it("deep-copies each item to consecutive slots locally in mirror mode, records the creates, and keeps child mirrors as mirrors", async () =>
 		{
-			const {post, cacheService, pending} = setup();
-			// E copies as one bare mirror, so X's large subtree does not count toward the copy limit.
+			const {post, cacheService, pending} = setup([], "mirror", 4);
+			// E copies as one bare mirror, so X's subtree, as large as the limit, does not count toward it.
 			cacheService.storeApiResponse(
 				Array.from(
 					{
-						length: 2000,
+						length: 4,
 					},
 					(_, i) => apiNode(`bulk${i}`, "X", i + 1),
 				),
@@ -1108,9 +1112,9 @@ describe("nodes duplicate route", () =>
 			);
 		});
 
-		it("rejects an empty id list and an unknown id without writing", async () =>
+		it("rejects an empty id list, an unknown id, and an item over the copy limit without writing", async () =>
 		{
-			const {post} = setup();
+			const {post, pending} = setup([], "mirror", 3);
 
 			const empty = await post(
 				{
@@ -1126,16 +1130,38 @@ describe("nodes duplicate route", () =>
 					index: 0,
 				},
 			);
+			const tooMany = await post(
+				{
+					ids: ["O"],
+					parent_id: "P",
+					index: 0,
+				},
+			);
 
 			expect(
 				{
 					empty: empty.status,
 					unknown: unknown.status,
+					tooMany:
+					{
+						status: tooMany.status,
+						body: await tooMany.json(),
+					},
+					pending: pending(),
 				},
 			).toStrictEqual(
 				{
 					empty: 400,
 					unknown: 404,
+					tooMany:
+					{
+						status: 400,
+						body:
+						{
+							error: "Too many nodes: 4 (max 3)",
+						},
+					},
+					pending: [],
 				},
 			);
 		});

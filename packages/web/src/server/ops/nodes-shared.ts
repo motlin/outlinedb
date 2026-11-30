@@ -26,7 +26,6 @@ import
 	readInternalMetadata,
 } from "@outlinedb/shared/cache";
 import type {LocalDeletePlan, OutboxEntry, UnitOfWork} from "@outlinedb/shared/cache";
-import {MAX_COPY_ITEMS} from "../copy-tree.js";
 import {mirrors as mirrorsTable, s3Files} from "@outlinedb/shared/db";
 import {FAR_FUTURE_DATE} from "@outlinedb/shared/temporal";
 import type {RestoreInput, WorkflowyInternalAdapter, NewTree} from "@outlinedb/shared/internal";

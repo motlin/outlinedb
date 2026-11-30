@@ -2,7 +2,7 @@ import {NodeTreeReader} from "@outlinedb/shared/cache";
 import type {CacheService, NodeTree} from "@outlinedb/shared/cache";
 import type {NewTree} from "@outlinedb/shared/internal";
 
-/** The largest subtree a detach copies (upstream's `Detaching mirror subtrees containing more than 2000 items` guard). */
+/** The largest subtree a copy makes unless told otherwise (upstream's `Detaching mirror subtrees containing more than 2000 items` guard). */
 export const MAX_COPY_ITEMS = 2000;
 
 /** The deepest level below the copied node that a copy makes; a deeper subtree is refused, never cut off. */
@@ -16,6 +16,8 @@ export interface CopyTreeOptions
 	mirrorOriginals: boolean;
 	/** Which of the given node ids are originals with live mirrors. */
 	originalsWithMirrors: (ids: string[]) => Set<string>;
+	/** The most nodes the copy may make; undefined means {@link MAX_COPY_ITEMS}. */
+	maxItems?: number;
 	newId?: () => string;
 }
 
@@ -31,6 +33,8 @@ export type CopiedTree =
 			ok: false;
 			reason: "tooMany";
 			count: number;
+			/** The limit the count went over, for the caller's message. */
+			limit: number;
 	  }
 	|
 	  {
@@ -118,12 +122,14 @@ export async function copySubtree(
 		? options.originalsWithMirrors(collectDescendantIds(root, []))
 		: new Set<string>();
 	const {count, tooDeep} = measure(root, (node) => node.mirror.originalNodeId !== null || mirrored.has(node.id));
-	if (count > MAX_COPY_ITEMS)
+	const limit = options.maxItems ?? MAX_COPY_ITEMS;
+	if (count > limit)
 	{
 		return {
 			ok: false,
 			reason: "tooMany",
 			count,
+			limit,
 		};
 	}
 	if (tooDeep)

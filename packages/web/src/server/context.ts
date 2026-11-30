@@ -58,6 +58,11 @@ export interface ServerContext
 	embeddingIndex?: (model: string) => EmbeddingIndex;
 	/** Where attachment bytes are stored (R2 or disk), or undefined when the host keeps none: uploads then answer 503. */
 	blobs?: BlobStore;
+	/**
+	 * The largest subtree a detach or duplicate copies, or undefined for upstream's `MAX_COPY_ITEMS`. Hosts leave it
+	 * unset; a test lowers it to cross the limit with a few rows.
+	 */
+	maxCopyItems?: number;
 }
 
 /** Hono environment: routers read the {@link ServerContext} via `c.get('ctx')`. */
