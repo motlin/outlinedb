@@ -682,24 +682,63 @@ describe("Starred section", () =>
 			name: "<i>Page</i>",
 			completedAt: null,
 		};
-		expect(
-			rows(
-				renderStarred([
-					star(
-						{
-							key: "p",
-							nodeId: "p",
-						},
-					),
-				]),
+		const html = renderStarred([
+			star(
+				{
+					key: "p",
+					nodeId: "p",
+				},
 			),
-		).toBe(
+		]);
+		expect(html).toContain('Starred</div><div></div><div draggable="true" class="relative">');
+		expect(rows(html)).toBe(
 			`<div draggable="true" class="relative">` +
 				`<a href="/#/p" data-location-url="/#/p" draggable="false" class="${ROW_CLASS}" style="padding-left:12px;color:var(--wf-text-tertiary)">${
 					INNER
 				}${ARROW}<div>TRI</div></div><div class="grow py-xs truncate" data-expanded="false"><span style="pointer-events:none;white-space:nowrap"><span class="innerContentContainer"><i>Page</i></span></span></div>` +
 				`</div></a></div>`,
 		);
+	});
+
+	it("renders no more stars than the render limit", () =>
+	{
+		nodesById.p =
+		{
+			id: "p",
+			name: "Page",
+			completedAt: null,
+		};
+		nodesById.q =
+		{
+			id: "q",
+			name: "Other",
+			completedAt: null,
+		};
+		starred = [
+			star(
+				{
+					key: "p",
+					nodeId: "p",
+				},
+			),
+			star(
+				{
+					key: "q",
+					nodeId: "q",
+				},
+			),
+		];
+		storeState.leftBarSectionExpansions = {};
+		const html = renderToStaticMarkup(
+			createElement(
+				StarredSection,
+				{
+					limit: 1,
+				},
+			),
+		);
+		starred = [];
+		expect(html.split('<div draggable="true" class="relative">').length - 1).toBe(1);
 	});
 
 	it("keeps only the depth-0 row in the draggable wrapper and renders expanded children as flat siblings", async () =>

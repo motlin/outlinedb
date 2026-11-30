@@ -401,7 +401,7 @@ export function nextLimit(current: number, computed: number): number
 }
 
 /** Tracks the render limit of the list whose ruler element `ruler` is, from its `.scroller` ancestor. */
-function useRenderLimit(ruler: {current: HTMLElement | null}): number
+export function useRenderLimit(ruler: {current: HTMLElement | null}): number
 {
 	const [limit, setLimit] = useState(() =>
 		renderLimit(

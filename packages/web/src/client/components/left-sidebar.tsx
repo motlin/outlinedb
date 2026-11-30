@@ -12,7 +12,15 @@ import {useRecordStarViews, useStarActions, useStarredLocations} from "../hooks/
 import {useOutlineStore} from "../stores/outline.js";
 import {FaIcon, triangleSvg} from "./fa-icons.js";
 import {IconButton} from "./icon-button.js";
-import {FilesListRows, LeftBarRow, filesListArrow, rowName, useNodeRowName} from "./left-bar-files-list.js";
+import
+{
+	FilesListRows,
+	LeftBarRow,
+	filesListArrow,
+	rowName,
+	useNodeRowName,
+	useRenderLimit,
+} from "./left-bar-files-list.js";
 import {leftBarExpansionKey, pageUniqueId, useLeftBarExpansionStore} from "../stores/left-bar-expansions.js";
 import {domkitInputClass} from "./domkit-input.js";
 import {create} from "zustand";
@@ -349,7 +357,7 @@ function removeStarIndicator(): void
  * One depth-0 star: a draggable wrapper holding only its row (upstream `vh4`), then its expanded children as flat
  * siblings. A drop reorders; unlike upstream, dropping a star on itself is a no-op (`moveKey`).
  */
-function StarredEntry({star}: {star: Star})
+function StarredEntry({star, budget}: {star: Star; budget: number})
 {
 	const {expanded, topUniqueId} = useStarExpanded(star);
 	const {moveStar} = useStarActions();
@@ -416,24 +424,37 @@ function StarredEntry({star}: {star: Star})
 				{star.query === null ? <StarredPageRow star={star} /> : <StarredSearchRow star={star} />}
 			</div>
 			{expanded && star.query === null ? (
-				<FilesListRows depth={1} parentId={star.nodeId} section="starred" topUniqueId={topUniqueId} />
+				<FilesListRows
+					budget={budget}
+					depth={1}
+					parentId={star.nodeId}
+					section="starred"
+					topUniqueId={topUniqueId}
+				/>
 			) : null}
 		</Fragment>
 	);
 }
 
-/** Upstream's Starred section: hidden entirely when nothing is starred, rows in the hook's order. */
-export function StarredSection()
+/**
+ * Upstream's Starred section (`FT4` > FilesList): hidden entirely when nothing is starred, rows in the hook's order,
+ * led by the FilesList ruler and capped by its render limit like Home. `limit` overrides the measured limit (tests).
+ */
+export function StarredSection({limit: forcedLimit}: {limit?: number})
 {
 	const stars = useStarredLocations();
+	const ruler = useRef<HTMLDivElement>(null);
+	const measured = useRenderLimit(ruler);
 	if (stars.length === 0)
 	{
 		return null;
 	}
+	const available = forcedLimit ?? measured;
 	return (
 		<LeftBarSection contextKey={STARRED_CONTEXT} name="Starred">
-			{stars.map((star) => (
-				<StarredEntry key={star.key} star={star} />
+			<div ref={ruler} />
+			{stars.slice(0, Math.max(0, available)).map((star, index) => (
+				<StarredEntry key={star.key} budget={available - index - 1} star={star} />
 			))}
 		</LeftBarSection>
 	);
