@@ -941,7 +941,9 @@ describe("OutlineTree add-child button", () =>
 					html.indexOf('<div class="mt-m '),
 					html.indexOf('<div class="mt-m ') + ADD_BUTTON_MARKUP.length,
 				),
-				endsRootChildren: html.endsWith(`${ADD_BUTTON_MARKUP}</div></div></div></div>`),
+				endsRootChildren: html.endsWith(
+					`${ADD_BUTTON_MARKUP}</div></div><div class="document-end flex-grow flex-shrink-0 print:hidden" style="height:380px"></div>`,
+				),
 			},
 		).toStrictEqual(
 			{
@@ -1738,41 +1740,47 @@ describe("OutlineTree with a mirror inside its own original", () =>
 
 describe("OutlineTree page shell", () =>
 {
-	it("renders the root project and .document-end as fragments, with no scroller wrappers", () =>
+	it("renders the root project and .document-end as fragments in the page and in a pane scroller, like upstream", () =>
 	{
-		const html = renderToStaticMarkup(
-			createElement(
-				QueryClientProvider,
-				{
-					client: new QueryClient(),
-				},
+		const shapes = (["page", "pane"] as const).map((shell) =>
+		{
+			const html = renderToStaticMarkup(
 				createElement(
-					OutlineTree,
+					QueryClientProvider,
 					{
-						parentId: null,
-						shell: "page",
+						client: new QueryClient(),
 					},
+					createElement(
+						OutlineTree,
+						{
+							parentId: null,
+							shell,
+						},
+					),
 				),
-			),
-		);
-		expect(
-			{
+			);
+			return {
+				shell,
 				startsWithRoot: html.startsWith('<div class="font-custom project'),
 				scroller: html.includes('class="scroller"'),
 				container: html.includes("outline-tree-container"),
+				spacer: html.includes("virtual-tail-spacer"),
 				endsWithDocumentEnd: html.endsWith(
 					'<div class="document-end flex-grow flex-shrink-0 print:hidden" style="height:380px"></div>',
 				),
-			},
-		).toStrictEqual(
+			};
+		});
+		expect(shapes).toStrictEqual(
+			(["page", "pane"] as const).map((shell) => (
 			{
+				shell,
 				startsWithRoot: true,
 				scroller: false,
 				container: false,
+				spacer: false,
 				endsWithDocumentEnd: true,
-			},
+			})),
 		);
-		expect(html.includes("virtual-tail-spacer")).toBe(false);
 	});
 
 	it("puts upstream's virtual tail spacer between the rows and .document-end when rows exceed the budget", () =>

@@ -37,15 +37,7 @@ import {RelatedNodesPanel} from "./components/related-nodes-panel.js";
 import {RightBar} from "./components/right-bar.js";
 import {SearchCountIndicator} from "./components/search-count-indicator.js";
 import {Settings} from "./components/settings.js";
-import
-{
-	DocumentEnd,
-	MainPane,
-	PANE_SCROLLER_CLASS,
-	PANE_SCROLLER_STYLE,
-	PaneWorkspace,
-	SidePanes,
-} from "./components/side-pane.js";
+import {MainPane, PANE_SCROLLER_CLASS, PANE_SCROLLER_STYLE, PaneWorkspace, SidePanes} from "./components/side-pane.js";
 import {MobileSheetHost} from "./components/mobile-sheet-host.js";
 import {MobileTabBar} from "./components/mobile-tab-bar.js";
 import {MobileTopBar} from "./components/mobile-top-bar.js";
@@ -81,7 +73,6 @@ import {applyStrikeThroughCompletedTodos} from "./theme-apply.js";
 import {buildTagColorCss} from "./tag-color-styles.js";
 import {useOutlineViewState} from "./hooks/use-outline-view-state.js";
 import {useOutlineStore} from "./stores/outline.js";
-import {outlineViewClassName} from "./search-classes.js";
 import {pageClassName, pageContainerClassName, pageStyle, readSafeInsets} from "./page-style.js";
 import {IS_MOBILE} from "./is-mobile.js";
 import {mobileSearchVisible} from "./mobile-search-model.js";
@@ -304,14 +295,9 @@ function MainOutline()
 	}
 	return (
 		<div className="relative flex flex-1 min-h-0 flex-col">
-			<div
-				className={`${outlineViewClassName(searchQuery)} ${PANE_SCROLLER_CLASS}`}
-				data-full-width-boundary="true"
-				style={PANE_SCROLLER_STYLE}
-			>
+			<div className={PANE_SCROLLER_CLASS} data-full-width-boundary="true" style={PANE_SCROLLER_STYLE}>
 				<OutlineTree parentId={zoomedNodeId} />
 				<SearchCountIndicator />
-				<DocumentEnd />
 			</div>
 		</div>
 	);

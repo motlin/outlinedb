@@ -80,20 +80,6 @@ function paneClassName(isActive: boolean, extra = ""): string
 	return `${PANE_CLASS} ${isActive ? PANE_ACTIVE_PRINT_CLASS : "print:hidden"}${extra === "" ? "" : ` ${extra}`}`;
 }
 
-/** Upstream's blank space under a pane's last row, so the end of the outline scrolls clear of the bottom edge. */
-export function DocumentEnd()
-{
-	return (
-		<div
-			className="document-end flex-grow flex-shrink-0 print:hidden"
-			style={
-			{
-				height: 380,
-			}}
-		/>
-	);
-}
-
 /** Upstream's item-tree pane title (`getNameText`): the plain text of the pane's zoom, Home at the root. */
 function paneTitle(queryClient: QueryClient, paneId: string): string
 {
@@ -559,7 +545,6 @@ function SidePane({pane, index, isLast, onUndo, onRedo}: SidePaneProps)
 						<PaneContext.Provider value={context}>
 							<OutlineTree parentId={pane.zoomedId} />
 						</PaneContext.Provider>
-						<DocumentEnd />
 					</div>
 				</div>
 			</div>

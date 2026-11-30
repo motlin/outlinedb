@@ -691,7 +691,7 @@ describe("SidePanes", () =>
 	it("renders the outline zoomed to the pane's node inside its own scroller", () =>
 	{
 		const scroller =
-			'<div class="relative flex flex-1 min-h-0 flex-col"><div class="flex-1 min-h-0 py-l pr-2xl overflow-auto overscroll-contain relative vertical-scrollable-container print:!overflow-visible pl-[calc(var(--wf-space-xl)+var(--side-pane-menu-gutter))] [--name-left-overhang:60px] [&amp;&gt;.project.root]:w-full [&amp;&gt;.project.root]:max-w-[700px] [&amp;&gt;.project.root]:mx-auto [&amp;&gt;.project.root]:data-[full-width-active=true]:!max-w-none [&amp;&gt;.project.root]:!max-w-none" data-full-width-boundary="true" style="--side-pane-menu-gutter:32px"><div class="outline-tree-mock" data-parent="bob"></div><div class="document-end flex-grow flex-shrink-0 print:hidden" style="height:380px"></div></div></div>';
+			'<div class="relative flex flex-1 min-h-0 flex-col"><div class="flex-1 min-h-0 py-l pr-2xl overflow-auto overscroll-contain relative vertical-scrollable-container print:!overflow-visible pl-[calc(var(--wf-space-xl)+var(--side-pane-menu-gutter))] [--name-left-overhang:60px] [&amp;&gt;.project.root]:w-full [&amp;&gt;.project.root]:max-w-[700px] [&amp;&gt;.project.root]:mx-auto [&amp;&gt;.project.root]:data-[full-width-active=true]:!max-w-none [&amp;&gt;.project.root]:!max-w-none" data-full-width-boundary="true" style="--side-pane-menu-gutter:32px"><div class="outline-tree-mock" data-parent="bob"></div></div></div>';
 		expect(render()).toContain(scroller);
 	});
 

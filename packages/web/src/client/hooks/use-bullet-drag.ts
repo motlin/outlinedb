@@ -129,7 +129,8 @@ function hitRow(
 		const inContent = element.closest(".name, .notes") !== null;
 		if (inContent || children === null || !project.contains(children))
 		{
-			const container = project.closest(".page, .outline-tree-container") ?? document.body;
+			const container =
+				project.closest(".page, .vertical-scrollable-container[data-full-width-boundary]") ?? document.body;
 			const paneId = project.closest<HTMLElement>("[data-pane-id]")?.dataset.paneId ?? MAIN_PANE_ID;
 			const isRoot = project.classList.contains("root");
 			const rowId = isRoot

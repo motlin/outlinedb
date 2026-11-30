@@ -67,12 +67,6 @@ export function rootSearchClasses(search: SearchFilter | null): string[]
 	return search?.result.rootHalfExpanded === true ? ["half-open", "halfExpanded"] : [];
 }
 
-/** Upstream's `.page.searching`: the local page wrapper gets `searching` while a query is active. */
-export function outlineViewClassName(searchQuery: string): string
-{
-	return searchQuery === "" ? "outline-view" : "outline-view searching";
-}
-
 /** Upstream shows no add-child button during a search. */
 export function shouldRenderAddChildButton(searchQuery: string): boolean
 {

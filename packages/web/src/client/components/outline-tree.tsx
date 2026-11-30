@@ -24,7 +24,7 @@ import
 import {nodeUrl} from "../navigation.js";
 import {outlineRootToShow} from "../show-zoom.js";
 import {isEntry} from "../item-selection.js";
-import {currentSelectionView, HOME_ROOT} from "../hooks/use-selection-keymap.js";
+import {HOME_ROOT} from "../hooks/use-selection-keymap.js";
 import {ROW_BULLET_SELECTOR} from "../hooks/use-drag-select.js";
 import {dropHoverOf} from "../bullet-drag-state.js";
 import {minimalDocumentHeight, rendersInstanceRow, rowLimit} from "../render-window.js";
@@ -79,7 +79,10 @@ import {RowFilePreview} from "./row-file-preview.js";
 interface OutlineTreeProps
 {
 	parentId: string | null;
-	/** `"page"` renders the rows and `.document-end` as fragments for the main `.page`; `"pane"` keeps its own scroller. */
+	/**
+	 * Both shells render the rows, spacer and `.document-end` as fragments, for the main `.page` or a pane's
+	 * `.vertical-scrollable-container`; only the page adds the sync notices above the rows.
+	 */
 	shell?: "page" | "pane";
 }
 
@@ -90,9 +93,6 @@ const ROOT_CHILDREN_CLASS =
 /** Upstream's nested `.children`: indented 36px past the parent bullet, the guide line is its left border. */
 const NESTED_CHILDREN_CLASS =
 	"children relative ml-[10px] pl-[25px] border-l-[length:var(--wf-border-width-s)] border-solid border-l-secondary [.addedToSelection_&]:border-l-transparent [.item--zooming-in-progress_&]:border-l-transparent";
-
-/** The outline's own padding and gutters, not any row: a click there is a blank-space click. */
-const BLANK_OUTLINE_SELECTOR = ".outline-tree-container, .scroller, .project.root, .project.root > .children";
 
 /** Upstream's add-child button wrapper, rendered once after the zoomed page's root `.children`. */
 const ADD_CHILD_CONTAINER_CLASS = "mt-m mobile:ml-[-6px] [.item--zooming-in-progress_&]:hidden print:hidden";
@@ -1121,27 +1121,7 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 	);
 
 	const createNode = useCreateNode();
-	// A click on blank outline space (below or beside the rows) clears any item selection and edits the end of the
-	// last visible row.
-	const handleBlankClick = (event: React.MouseEvent<HTMLDivElement>) =>
-	{
-		if (!(event.target instanceof Element) || !event.target.matches(BLANK_OUTLINE_SELECTOR))
-		{
-			return;
-		}
-		const last = currentSelectionView(queryClient).rows.at(-1);
-		const {clearItemSelection, resumeEditing} = useOutlineStore.getState();
-		if (last === undefined)
-		{
-			clearItemSelection();
-		}
-		else
-		{
-			resumeEditing(last.id, Number.MAX_SAFE_INTEGER);
-		}
-	};
-
-	// Upstream's `WB4`, wired to the page's `.document-end` and spacer: it edits the last RENDERED row of the active
+	// Upstream's `WB4`, wired to `.document-end` and the spacer: it edits the last RENDERED row of the active
 	// pane (`.selected .project:visible:last`), so rows past the row budget are never the target.
 	const handleDocumentEndClick = () =>
 	{
@@ -1228,7 +1208,7 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 	);
 
 	// Upstream's `div.virtual-tail-spacer`: holds the height of the visible rows past the row budget, so the scrollbar
-	// reflects the whole outline. The page's spacer edits the last row on click like `.document-end`; a pane's has none.
+	// reflects the whole outline. It edits the last row on click like `.document-end`.
 	const tailPixels = rowLimits.hiddenRows * minimalDocumentHeight();
 	const spacer =
 		tailPixels > 0 ? (
@@ -1239,39 +1219,31 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 				{
 					height: tailPixels,
 				}}
-				onClick={shell === "page" ? handleDocumentEndClick : undefined}
+				onClick={handleDocumentEndClick}
 			/>
 		) : null;
 
-	if (shell === "page")
-	{
-		return (
-			<>
-				<SyncStoppedNotice />
-				<UnconfirmedWritesNotice />
-				<WorkflowyImportNotice />
-				{rows}
-				{spacer}
-				{/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a mouse shortcut to the last row; keyboard users move the caret with the arrow keys */}
-				<div
-					className="document-end flex-grow flex-shrink-0 print:hidden"
-					style={
-					{
-						height: DOCUMENT_END_HEIGHT,
-					}}
-					onClick={handleDocumentEndClick}
-				/>
-			</>
-		);
-	}
-
+	// Upstream's `oF4` puts the rows, spacer and `.document-end` straight into the page or the pane's scroller.
 	return (
-		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a mouse shortcut to the last row; keyboard users move the caret with the arrow keys
-		<div className="outline-tree-container" onClick={handleBlankClick}>
-			<div className="scroller">
-				{rows}
-				{spacer}
-			</div>
-		</div>
+		<>
+			{shell === "page" && (
+				<>
+					<SyncStoppedNotice />
+					<UnconfirmedWritesNotice />
+					<WorkflowyImportNotice />
+				</>
+			)}
+			{rows}
+			{spacer}
+			{/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- a mouse shortcut to the last row; keyboard users move the caret with the arrow keys */}
+			<div
+				className="document-end flex-grow flex-shrink-0 print:hidden"
+				style={
+				{
+					height: DOCUMENT_END_HEIGHT,
+				}}
+				onClick={handleDocumentEndClick}
+			/>
+		</>
 	);
 }

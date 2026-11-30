@@ -7,13 +7,7 @@ import {createSearchBoxController} from "../src/client/search-box-model.js";
 import {readFileSync, mkdtempSync, rmSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import type {TreeSearchResult, TreeSearchRow} from "../src/server/tree-search.js";
-import
-{
-	outlineViewClassName,
-	rootSearchClasses,
-	searchClasses,
-	shouldRenderAddChildButton,
-} from "../src/client/search-classes.js";
+import {rootSearchClasses, searchClasses, shouldRenderAddChildButton} from "../src/client/search-classes.js";
 import {searchFilter} from "../src/client/search-filter.js";
 import {projectClassName} from "../src/client/components/row-classes.js";
 import {cssBlock} from "./helpers/css-block.js";
@@ -791,19 +785,15 @@ describe("search classes", () =>
 
 	describe("page and add button during a search", () =>
 	{
-		it("adds searching to the page and suppresses the add-child button", () =>
+		it("suppresses the add-child button", () =>
 		{
 			expect(
 				{
-					searchingPage: outlineViewClassName("apple"),
-					idlePage: outlineViewClassName(""),
 					addWhileSearching: shouldRenderAddChildButton("apple"),
 					addIdle: shouldRenderAddChildButton(""),
 				},
 			).toStrictEqual(
 				{
-					searchingPage: "outline-view searching",
-					idlePage: "outline-view",
 					addWhileSearching: false,
 					addIdle: true,
 				},
@@ -814,10 +804,7 @@ describe("search classes", () =>
 		{
 			expect(
 				{
-					note: cssBlock(
-						styles,
-						".page.searching .notes.matches > .content, .outline-view.searching .notes.matches > .content",
-					),
+					note: cssBlock(styles, ".page.searching .notes.matches > .content"),
 				},
 			).toStrictEqual(
 				{

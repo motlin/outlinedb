@@ -1163,8 +1163,7 @@ input[type="time"]::-webkit-calendar-picker-indicator
 }
 
 /* Upstream's .page.searching .notes.matches>.content: a matched note opens to full height. */
-.page.searching .notes.matches > .content,
-.outline-view.searching .notes.matches > .content
+.page.searching .notes.matches > .content
 {
 	overflow: visible;
 	display: block;
@@ -2697,8 +2696,7 @@ code
 }
 
 /* Adjust outline container when related nodes panel is open */
-.outline-container.with-related-panel .pageContainer > .page,
-.outline-container.with-related-panel .outline-view
+.outline-container.with-related-panel .pageContainer > .page
 {
 	margin-right: 320px;
 }
