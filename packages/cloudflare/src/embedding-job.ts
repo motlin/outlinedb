@@ -346,9 +346,14 @@ export class EmbeddingJob
 		}
 	}
 
-	/** Embed the containers among `ids`, drop the vectors of the rest, then close their queue rows. */
+	/**
+	 * Embed the containers among `ids`, drop the vectors of the rest, then close their queue rows. A node whose content
+	 * or children changed after its text was read keeps its queue row live, so the next batch embeds the change: a scan
+	 * during the embed skipped it as queued and may already have read past the change.
+	 */
 	private async embedBatch(ids: string[], pathBuilder: PathBuilder): Promise<void>
 	{
+		const readAt = newSystemTimestamp();
 		const embeddable = filterEmbeddable(this.deps.db, ids, pathBuilder);
 		const kept = new Set(embeddable);
 		if (embeddable.length > 0)
@@ -366,8 +371,9 @@ export class EmbeddingJob
 			);
 		}
 		await this.deps.index.delete(ids.filter((id) => !kept.has(id)));
+		const changed = this.changedSince(readAt);
 		const systemTime = newSystemTimestamp();
-		const list = JSON.stringify(ids);
+		const list = JSON.stringify(ids.filter((id) => !changed.has(id)));
 		this.sql.exec(
 			"DELETE FROM embedding_queue WHERE system_to = ? AND system_from >= ? AND node_id IN (SELECT value FROM json_each(?))",
 			FAR_FUTURE_DATE,
@@ -380,5 +386,28 @@ export class EmbeddingJob
 			FAR_FUTURE_DATE,
 			list,
 		);
+	}
+
+	/** The nodes, and the parents of the nodes, whose content rows opened or closed at or after `since`. */
+	private changedSince(since: number): Set<string>
+	{
+		const changed = new Set<string>();
+		for (const row of this.sql.exec(
+			`SELECT id, parent_id FROM node_content WHERE system_from >= ?
+			UNION ALL
+			SELECT id, parent_id FROM node_content WHERE system_to < ${String(FAR_FUTURE_DATE)} AND system_to >= ?`,
+			since,
+			since,
+		))
+		{
+			for (const id of [row.id, row.parent_id])
+			{
+				if (typeof id === "string")
+				{
+					changed.add(id);
+				}
+			}
+		}
+		return changed;
 	}
 }

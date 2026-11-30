@@ -227,6 +227,35 @@ describe("related notes on the Worker", () =>
 		);
 	});
 
+	it("embeds a node again when it changes while its batch is embedding, even once the change scan has read past the change", async () =>
+	{
+		const before = (await settledEmbeddings(h)).state.batches.length;
+		const probeStore = await store(h);
+		await probeStore.holdNextEmbed();
+		await node(h, "rosemary", "Rosemary", "garden");
+		await related(h, "garden");
+		await probeStore.embedStarted();
+		await node(h, "mint", "Mint", "garden");
+		await probeStore.advanceSystemClock(120_000);
+		await related(h, "kitchen");
+		await probeStore.releaseEmbed();
+		await related(h, "garden");
+		const {admin, state} = await settledEmbeddings(h);
+		expect(
+			{
+				phase: admin?.phase,
+				queued: admin?.queued,
+				batches: state.batches.slice(before),
+			},
+		).toStrictEqual(
+			{
+				phase: "ready",
+				queued: 0,
+				batches: [1, 1],
+			},
+		);
+	});
+
 	it("tries a failing embedder once per retry delay, not again for each request after a write under a node still queued", async () =>
 	{
 		await probe(h, "/__embedder-down?value=true");

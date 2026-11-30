@@ -1,4 +1,4 @@
-import {CacheService} from "@outlinedb/shared/cache";
+import {CacheService, systemClock} from "@outlinedb/shared/cache";
 import * as dbSchema from "@outlinedb/shared/db";
 import {MemoryEmbeddingIndex} from "@outlinedb/web/server-app";
 import {drizzle} from "drizzle-orm/durable-sqlite";
@@ -28,6 +28,25 @@ function letterVector(text: string): number[]
 	return counts;
 }
 
+interface Deferred
+{
+	promise: Promise<void>;
+	resolve: () => void;
+}
+
+function deferred(): Deferred
+{
+	let resolve: (() => void) | undefined;
+	const promise = new Promise<void>((settle) =>
+	{
+		resolve = settle;
+	});
+	return {
+		promise,
+		resolve: () => resolve?.(),
+	};
+}
+
 /** A UserStore with an in-memory index and embedder in place of Vectorize and Workers AI, which Miniflare lacks. */
 export class EmbeddingProbeStore extends UserStore
 {
@@ -35,6 +54,15 @@ export class EmbeddingProbeStore extends UserStore
 	private readonly embedded: string[][] = [];
 	/** Whether the embedder throws, as Workers AI does while it is down; each attempt is still recorded. */
 	private embedderDown = false;
+	/** Set while a test holds the next embed call open: it resolves `started` and waits for `release`. */
+	private held:
+		|
+		  {
+				started: Deferred;
+				release: Deferred;
+				taken: boolean;
+		  }
+		| undefined;
 	private readonly alarmRuns = new AlarmRuns(this.ctx.storage);
 
 	override async alarm(): Promise<void>
@@ -49,6 +77,40 @@ export class EmbeddingProbeStore extends UserStore
 		await this.alarmRuns.settled();
 	}
 
+	/** Hold the next embed call open until {@link releaseEmbed}, as a slow Workers AI call does. */
+	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
+	holdNextEmbed(): void
+	{
+		this.held =
+		{
+			started: deferred(),
+			release: deferred(),
+			taken: false,
+		};
+	}
+
+	/** Resolve once the held embed call has started. */
+	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
+	async embedStarted(): Promise<void>
+	{
+		await this.held?.started.promise;
+	}
+
+	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
+	releaseEmbed(): void
+	{
+		this.held?.release.resolve();
+		this.held = undefined;
+	}
+
+	/** Move the system clock ahead, so change scans read past what was written before. */
+	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
+	advanceSystemClock(ms: number): void
+	{
+		const read = systemClock.readMicros;
+		systemClock.readMicros = () => read() + ms * 1000;
+	}
+
 	protected override embeddingBindings():
 	{
 		index: MemoryEmbeddingIndex;
@@ -59,8 +121,15 @@ export class EmbeddingProbeStore extends UserStore
 			index: this.memoryIndex,
 			embedder:
 			{
-				embed: (texts) =>
+				embed: async (texts) =>
 				{
+					const held = this.held;
+					if (held !== undefined && !held.taken)
+					{
+						held.taken = true;
+						held.started.resolve();
+						await held.release.promise;
+					}
 					this.embedded.push(texts);
 					if (this.embedderDown)
 					{

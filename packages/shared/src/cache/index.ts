@@ -225,6 +225,7 @@ export
 	BULK_IMPORT_TIMEOUT_MS,
 	newSystemTimestamp,
 	startUnitOfWork,
+	systemClock,
 	TRANSACTION_TIMEOUT_MS,
 	TransactionTimeoutError,
 	unitOfWorkSignal,
