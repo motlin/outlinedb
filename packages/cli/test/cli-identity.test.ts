@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {readFileSync} from "node:fs";
+import {readdirSync, readFileSync} from "node:fs";
 import {resolve} from "node:path";
 
 import {DEFAULT_DB_FILE} from "../src/db/default-db-file.js";
@@ -56,6 +56,42 @@ describe("CLI identity", () =>
 			expect(processTitle(file)).toBe("outlinedb-cli");
 		},
 	);
+
+	it("has no gtd topic and no label-tagger commands, which moved to the GTD repo", () =>
+	{
+		const commandsDir = resolve(cliRoot, "src/commands");
+		const topics = readdirSync(
+			commandsDir,
+			{
+				withFileTypes: true,
+			},
+		)
+			.filter((entry) => entry.isDirectory())
+			.map((entry) => entry.name)
+			.toSorted();
+		expect(
+			{
+				topics,
+				ai: readdirSync(resolve(commandsDir, "ai")).toSorted(),
+			},
+		).toStrictEqual(
+			{
+				topics: [
+					"ai",
+					"backups",
+					"cache",
+					"calendar",
+					"dropbox",
+					"files",
+					"internal",
+					"node",
+					"outbox",
+					"utils",
+				],
+				ai: ["embed.ts", "qmd-embed.ts", "qmd-search.ts", "search.ts"],
+			},
+		);
+	});
 
 	it("defaults the local cache database to outlinedb.sqlite", () =>
 	{

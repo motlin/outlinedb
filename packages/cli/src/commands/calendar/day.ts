@@ -9,8 +9,14 @@ import {CacheService} from "../../services/cache.js";
 import {drainAfterWrite, localCalendar, openLocalWrites} from "../../services/local-writes.js";
 import type {LocalWrites} from "../../services/local-writes.js";
 import {logger} from "../../services/logger.js";
-import {isoDateId} from "../../services/journal-existing-entries.js";
 import {localIsoDate} from "../../utils/local-date.js";
+
+/** `YYYYMMDD` as a number, the day id calendar metadata uses, or undefined when the date does not start with `YYYY-MM-DD`. */
+function isoDateId(date: string): number | undefined
+{
+	const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(date);
+	return match === null ? undefined : Number(match[1]) * 10_000 + Number(match[2]) * 100 + Number(match[3]);
+}
 
 export interface CalendarDayResult
 {

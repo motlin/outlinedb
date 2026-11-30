@@ -5,7 +5,7 @@ import path from "node:path";
 export const DEFAULT_DB_FILE = "outlinedb.sqlite";
 
 /** The nearest ancestor of `start` holding the cache database or a package.json, or `start` itself when none does. */
-export function findProjectRoot(start: string = process.cwd()): string
+function findProjectRoot(start: string = process.cwd()): string
 {
 	let dir = path.resolve(start);
 
