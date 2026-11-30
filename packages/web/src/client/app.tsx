@@ -13,12 +13,8 @@ import {ImageViewerHost} from "./components/image-viewer.js";
 import {MenusHost} from "./components/menus-host.js";
 import {AppMessages} from "./components/app-message.js";
 import {GuiBanner} from "./components/gui-banner.js";
-import {ChangesView} from "./components/changes-view.js";
 import {ErrorBoundary} from "./components/error-boundary.js";
 import {ErrorNotifications} from "./components/error-notification.js";
-import {ExportDialog} from "./components/export-dialog.js";
-import {MirrorsDialogHost} from "./components/mirrors-dialog.js";
-import {ChangelogHost} from "./components/changelog-dialog.js";
 import {AlertDialog} from "./components/alert-dialog.js";
 import {setTableCellProbe} from "./item-type-select.js";
 import {cachedTableRole} from "./table-cache.js";
@@ -29,14 +25,11 @@ import {LinkPopupHost} from "./components/link-popup-host.js";
 import {LocationPickerHost} from "./components/location-picker-host.js";
 import {SelectionMenu} from "./components/selection-menu.js";
 import {OfflineNotice} from "./components/offline-notice.js";
-import {WorkflowyImportDialogHost} from "./components/workflowy-import-dialog.js";
 import {watchMutations} from "./sync-health.js";
 import {OutlineTree} from "./components/outline-tree.js";
-import {PresentationMode} from "./components/presentation-mode.js";
 import {RelatedNodesPanel} from "./components/related-nodes-panel.js";
 import {RightBar} from "./components/right-bar.js";
 import {SearchCountIndicator} from "./components/search-count-indicator.js";
-import {Settings} from "./components/settings.js";
 import {MainPane, PaneWorkspace, SidePanes} from "./components/side-pane.js";
 import {PANE_SCROLLER_CLASS, PANE_SCROLLER_STYLE} from "./components/side-pane-style.js";
 import {MobileSheetHost} from "./components/mobile-sheet-host.js";
@@ -80,8 +73,18 @@ import {shouldClearSelectionOnPageMouseDown} from "./page-mousedown.js";
 import {useRowHoverController} from "./hooks/use-row-hover.js";
 import {installSaveTracking} from "./hooks/use-saving.js";
 import {queryClientDefaults, redirectOnAuthError} from "./query-defaults.js";
-import {AuthApp} from "./auth/auth-pages.js";
 import {isAuthPath, openImportFromUrl, subscribeToAuthExits} from "./auth/login-redirect.js";
+import
+{
+	AuthApp,
+	ChangelogHost,
+	ChangesView,
+	ExportDialog,
+	MirrorsDialogHost,
+	PresentationMode,
+	Settings,
+	WorkflowyImportDialogHost,
+} from "./lazy-hosts.js";
 
 // Before any query exists: a navigation mounts hundreds of observers, each arming a stale timer.
 installCoalescingTimeoutProvider();

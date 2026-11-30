@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {afterEach, beforeAll, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import type {ComponentType} from "react";
 import type {Root} from "react-dom/client";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 
@@ -12,6 +13,7 @@ declare global
 const {act, createElement} = await import("react");
 const {createRoot} = await import("react-dom/client");
 const {ExportDialog} = await import("../src/client/components/export-dialog.js");
+const {ExportDialog: LazyExportDialog} = await import("../src/client/lazy-hosts.js");
 const {useOutlineStore} = await import("../src/client/stores/outline.js");
 
 let root: Root | undefined;
@@ -141,7 +143,7 @@ afterEach(async () =>
 	vi.useRealTimers();
 });
 
-async function open(): Promise<void>
+async function open(dialog: ComponentType = ExportDialog): Promise<void>
 {
 	host = document.createElement("div");
 	document.body.append(host);
@@ -165,7 +167,7 @@ async function open(): Promise<void>
 				{
 					client,
 				},
-				createElement(ExportDialog),
+				createElement(dialog),
 			),
 		);
 	});
@@ -292,9 +294,9 @@ describe("ExportDialog", () =>
 		expect([iframe?.getAttribute("sandbox"), writes.length]).toStrictEqual(["allow-same-origin", 0]);
 	});
 
-	it("closes on Escape", async () =>
+	it("closes on Escape, fading out for the shell's exit before the app's lazy host unmounts it", async () =>
 	{
-		await open();
+		await open(LazyExportDialog);
 
 		await run(() =>
 		{
@@ -308,8 +310,34 @@ describe("ExportDialog", () =>
 				),
 			);
 		});
+		const closing =
+		{
+			open: useOutlineStore.getState().exportDialogOpen,
+			boxOpacity: document.querySelector<HTMLElement>(".dialog-box")?.style.opacity,
+		};
+		await act(async () =>
+		{
+			await new Promise<void>((resolve) =>
+			{
+				setTimeout(resolve, 150);
+			});
+		});
 
-		expect(useOutlineStore.getState().exportDialogOpen).toBe(false);
+		expect(
+			{
+				closing,
+				afterExit: document.querySelector(".dialog-box"),
+			},
+		).toStrictEqual(
+			{
+				closing:
+				{
+					open: false,
+					boxOpacity: "0",
+				},
+				afterExit: null,
+			},
+		);
 	});
 
 	it("closes when the zoom moves elsewhere", async () =>

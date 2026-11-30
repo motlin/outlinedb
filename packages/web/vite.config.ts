@@ -50,7 +50,7 @@ export default defineConfig(
 			{
 				output:
 				{
-					// Keep third-party code out of the app chunk so neither crosses the 500 kB warning limit.
+					// Third-party code, the icon set and the client's plain-TS model layer each get a chunk, so no chunk crosses the 500 kB warning limit. Each group pulls in its own dependencies (includeDependenciesRecursively), so the model chunk never imports the view chunk back and the chunk graph stays acyclic.
 					codeSplitting:
 					{
 						groups: [
@@ -61,6 +61,16 @@ export default defineConfig(
 							{
 								name: "vendor",
 								test: /node_modules/u,
+							},
+							{
+								// Icon path data: large, a leaf, and rarely changed.
+								name: "icons",
+								test: /src[\\/]client[\\/]components[\\/]fa-icons\.tsx$/u,
+							},
+							{
+								// The stores, keymap, paste, search and other top-level .ts modules (with the data hooks they use); components and the remaining hooks stay in the entry chunk.
+								name: "model",
+								test: /src[\\/]client[\\/]([^\\/]+\.ts|(stores|keys|paste|search)[\\/].*)$/u,
 							},
 						],
 					},
