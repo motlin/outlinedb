@@ -54,9 +54,9 @@ describe("Structural Eval: No Personal Vocabulary", () =>
 		expect(scanTracked(EXERCISE_PROGRAMS)).toStrictEqual([]);
 	});
 
-	it("plugins/workflowy points at the hosted app, never the retired Node host on 5176", () =>
+	it("plugins/workflowy points at the hosted app and its MCP tools, never the retired Node host, CLI or local SQLite file", () =>
 	{
-		const retiredHost = /localhost:5176|127\.0\.0\.1:5176|dev-node|just web\b/u;
+		const retiredHost = /localhost:5176|127\.0\.0\.1:5176|dev-node|just web\b|bin\/run\.js|outlinedb\.sqlite/u;
 		const violations = trackedFiles("plugins/workflowy").flatMap((relativePath) =>
 			readFileSync(join(PROJECT_ROOT, relativePath), "utf8")
 				.split("\n")
@@ -72,11 +72,13 @@ describe("Structural Eval: No Personal Vocabulary", () =>
 			{
 				violations,
 				uiDiffNamesHostedApp: uiDiff.includes("https://app.outlinedb.com"),
+				legacyGtdSkills: trackedFiles(".claude/skills/legacy/gtd"),
 			},
 		).toStrictEqual(
 			{
 				violations: [],
 				uiDiffNamesHostedApp: true,
+				legacyGtdSkills: [],
 			},
 		);
 	});

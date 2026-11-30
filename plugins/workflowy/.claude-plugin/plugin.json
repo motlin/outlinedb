@@ -1,11 +1,11 @@
 {
 	"name": "workflowy",
 	"version": "0.1.0",
-	"description": "Workflowy foundation: CLI usage conventions, HTML/date formats, calendar journaling, and node tooling",
+	"description": "Workflowy foundation: HTML/date formats, calendar journaling, and article import over the outlinedb MCP tools",
 	"author":
 	{
 		"name": "Craig Motlin"
 	},
 	"license": "Apache-2.0",
-	"keywords": ["workflowy", "cli", "outliner", "notes"]
+	"keywords": ["workflowy", "mcp", "outliner", "notes"]
 }

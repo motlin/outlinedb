@@ -83,7 +83,7 @@ export function resolveCommandId(words: string[]):
  * Join continuation lines (lines ending with `\`) into a single logical line.
  * Returns an array of {text, lineNumber} where lineNumber is the 1-based start line.
  */
-export function joinContinuationLines(lines: string[]):
+function joinContinuationLines(lines: string[]):
 {
 	text: string;
 	lineNumber: number;

@@ -5,7 +5,7 @@ import {PROJECT_ROOT, trackedFiles} from "./helpers/scan-roots.js";
 
 /**
  * A node created below the 📆 Calendar root by name has no `metadata.calendar`, so workflowy.com ignores it and
- * creates its own duplicate. Plugins must create calendar levels with `calendar day --ensure`.
+ * creates its own duplicate. Plugins must create calendar levels with `outlinedb_calendar_day` and `ensure`.
  */
 const NAME_ONLY_CREATE = /node create --parent-path "📆 Calendar,/u;
 

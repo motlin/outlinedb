@@ -9,7 +9,7 @@
 	"plugins": [
 		{
 			"name": "workflowy",
-			"description": "OutlineDB foundation: CLI usage conventions, HTML and date formats, and node tooling",
+			"description": "OutlineDB foundation: HTML and date formats, calendar journaling, and article import over the outlinedb MCP tools",
 			"category": "productivity",
 			"source": "./plugins/workflowy"
 		}

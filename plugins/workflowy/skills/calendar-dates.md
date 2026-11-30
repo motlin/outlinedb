@@ -5,7 +5,7 @@ description: Create and find date nodes in the Calendar using Workflowy's native
 
 # Calendar Date Nodes
 
-This skill documents how to work with date nodes in the Workflowy Calendar, including:
+This skill documents how to work with date nodes in the Workflowy Calendar through the outlinedb MCP tools, including:
 
 - Using Workflowy's bracket date format
 - Finding existing dates before creating duplicates
@@ -13,7 +13,7 @@ This skill documents how to work with date nodes in the Workflowy Calendar, incl
 
 ## Workflowy Bracket Date Format
 
-The Workflowy **web UI** converts bracket-formatted dates into native clickable, filterable date elements. The **CLI/API does not** — a bracket date written via the CLI is stored as literal text until the user runs the web UI "Update" migration. For date nodes that must render immediately (calendar day nodes, due dates, review date advancement), write an explicit `<time>` element instead and compute its weekday with the `date` command — see [Creating Date Nodes](#creating-date-nodes) and the `workflowy-html` / `review-date-updates` skills.
+The Workflowy **web UI** converts bracket-formatted dates into native clickable, filterable date elements. The **API does not**: a bracket date written with `outlinedb_node_create` or `outlinedb_node_update` is stored as literal text until the user runs the web UI "Update" migration. For date nodes that must render immediately (calendar day nodes, due dates, review date advancement), write an explicit `<time>` element instead and compute its weekday with the `date` command. See [Creating Date Nodes](#creating-date-nodes) and the `workflowy-html` / `review-date-updates` skills.
 
 **Date Format:**
 
@@ -70,105 +70,77 @@ Workflowy has a built-in `📆 Calendar` node at root level with a year > month 
 └── ...
 ```
 
-Day nodes hold a `<time>` element. Write that element directly when creating one via the CLI (see [Creating Date Nodes](#creating-date-nodes)).
+Its levels are recognised by `metadata.calendar`, never by name, so find and create them only with `outlinedb_calendar_day` (see [System 📆 Calendar](#system--calendar)).
 
 ## Finding Existing Date Nodes
 
 Search for an existing date node first; duplicates split the day's entries.
 
-### Get Calendar Node IDs from Metadata
+### System 📆 Calendar
 
-> Run `./bin/run.js node get --help` to verify available flags before constructing commands.
+Call `outlinedb_calendar_day` with `{"date": "2025-12-23"}`. It answers `{id, created, firstChildId}` when the day exists, and an error naming `ensure` when it does not. Pass `level` (`week`, `month` or `year`) to find a higher level instead.
 
-```bash
-./bin/run.js node get --path "Metadata,📅 Calendar" --depth 2
+### Ordinary journal calendars
+
+Get the configured calendar nodes from Metadata with `outlinedb_node_list`:
+
+```json
+{"parentPath": "Metadata,📅 Calendar", "depth": 2}
 ```
 
-This returns metadata about configured Calendar nodes.
+Then search for the date in display format with `outlinedb_search`:
 
-### Search for the Date
-
-Use the search command with the date in display format:
-
-```bash
-# Search for a specific date across the entire tree
-./bin/run.js node search --query "Dec 23, 2025" --limit 10
+```json
+{"query": "Dec 23, 2025", "limit": 10}
 ```
 
-Or search within a specific calendar subtree:
-
-```bash
-# Get the calendar ID first, then filter its descendants with jq
-./bin/run.js node get --id <CALENDAR_NODE_ID> --depth 10 --json | jq -r '
-  .. | objects | select(.name? and (.name | test("Dec 23, 2025"))) | "\(.id) | \(.name)"
-'
-```
+To search within one calendar subtree, read it with `outlinedb_node_list` (`parentId` set to the calendar node, a larger `depth`) and look for a child whose name holds the date.
 
 ### Verify Match is a Date Node
 
-A date node contains a native Workflowy date (originally created with bracket syntax). The search result should show:
+A date node contains a native Workflowy date (a `<time>` element). The search result should show:
 
 ```text
 Tue, Dec 23, 2025
 ```
 
-The date is rendered as a clickable element. If the match is just plain text mentioning the date, it's NOT a date node.
+If the match is just plain text mentioning the date, it's NOT a date node.
 
 ## Creating Date Nodes
 
-**System `📆 Calendar` is different.** Its year, month and day levels are recognised by `metadata.calendar`, never by name. A `<time>` or bracket day written through `node create` (or the MCP create tool) under a 📆 Calendar month is invisible on workflowy.com, which then creates a second node for the same date. `./bin/run.js calendar day --date YYYY-MM-DD --ensure --no-child -j` is the only way to create those levels; it returns `{id, created, firstChildId}`, and entries go under `id`. The audit command (`calendar audit`) lists name-only days, and its fix flag adopts the safe ones. Keep the `<time>`-name recipe below for the `Personal > 📅 Calendar` and `Work > 📅 Calendar` journals only, which are ordinary nodes.
+**System `📆 Calendar` is different.** A `<time>` or bracket day written through `outlinedb_node_create` under a 📆 Calendar month is invisible on workflowy.com, which then creates a second node for the same date. `outlinedb_calendar_day` with `{"date": "YYYY-MM-DD", "ensure": true, "createChild": false}` is the only way to create those levels, along with any missing year or month; it returns `{id, created, firstChildId}`, and entries go under `id`. Keep the `<time>`-name recipe below for the `Personal > 📅 Calendar` and `Work > 📅 Calendar` journals only, which are ordinary nodes.
 
-**Bracket text vs. immediate date element:** A bracket date (`[YYYY-MM-DD]`) written via the CLI stays literal text until the web UI "Update" migration runs — it does **not** become a clickable date element on write. Use bracket text only for the deferred journal-ingestion flow below (where you later run "Update"). For a date node that must render and be parseable immediately, write an explicit `<time>` element and **compute its weekday with `date` — never type the weekday by hand:**
+**Bracket text vs. immediate date element:** A bracket date (`[YYYY-MM-DD]`) written through the API stays literal text until the web UI "Update" migration runs. It does **not** become a clickable date element on write. Use bracket text only for the deferred journal-ingestion flow below (where you later run "Update"). For a date node that must render and be parseable immediately, write an explicit `<time>` element and **compute its weekday with `date`, never by hand:**
 
 ```bash
 ISO=2025-12-23
-TIME_EL=$(printf '<time startYear="%s" startMonth="%s" startDay="%s">%s</time>' \
+printf '<time startYear="%s" startMonth="%s" startDay="%s">%s</time>\n' \
   "$(date -j -f %Y-%m-%d "$ISO" +%Y)" "$(date -j -f %Y-%m-%d "$ISO" +%-m)" \
-  "$(date -j -f %Y-%m-%d "$ISO" +%-d)" "$(date -j -f %Y-%m-%d "$ISO" '+%a, %b %-d, %Y')")
-./bin/run.js node create --parent-id <CALENDAR_NODE_ID> --name "$TIME_EL"
+  "$(date -j -f %Y-%m-%d "$ISO" +%-d)" "$(date -j -f %Y-%m-%d "$ISO" '+%a, %b %-d, %Y')"
 ```
+
+Pass the printed element as `name` to `outlinedb_node_create`, with `parentId` set to the journal calendar node.
 
 ### Determine Target Parent
 
 - For **current/upcoming dates**: Create under the Calendar's Current section or directly under Calendar
 - For **past dates**: Create under Archive (following the existing year structure)
 
-### Create the Node
-
-Pass the `$TIME_EL` computed above as the name, under the target parent from the previous step:
-
-```bash
-./bin/run.js node create --parent-id <CALENDAR_OR_CURRENT_NODE_ID> --name "$TIME_EL"
-```
-
 ## Complete Workflow Example
 
-When moving an item to a calendar date:
+When moving an item to a date in a journal calendar:
 
-```bash
-# 1. Determine the target date (e.g., from item's creation date)
-TARGET_DATE="2025-12-23"  # YYYY-MM-DD format
+- Determine the target date, for example from the item's creation date: `2025-12-23`.
+- Search for an existing date node with `outlinedb_search` (`{"query": "Dec 23, 2025", "limit": 5}`).
+- If found, take the date node's `id` from the results.
+- If not found, compute the `<time>` element as above and create it with `outlinedb_node_create` under the calendar node; take the returned `id`.
+- Move the item with `outlinedb_node_move` (`{"nodeId": "<ITEM_ID>", "parentId": "<DATE_NODE_ID>"}`).
 
-# 2. Search for existing date node
-./bin/run.js node search --query "Dec 23, 2025" --limit 5
-
-# 3a. If found, get the node ID from search results
-DATE_NODE_ID="<found-node-id>"
-
-# 3b. If NOT found, create it with a <time> element (weekday computed by date)
-TIME_EL=$(printf '<time startYear="%s" startMonth="%s" startDay="%s">%s</time>' \
-  "$(date -j -f %Y-%m-%d "$TARGET_DATE" +%Y)" "$(date -j -f %Y-%m-%d "$TARGET_DATE" +%-m)" \
-  "$(date -j -f %Y-%m-%d "$TARGET_DATE" +%-d)" "$(date -j -f %Y-%m-%d "$TARGET_DATE" '+%a, %b %-d, %Y')")
-./bin/run.js node create --parent-id <CALENDAR_NODE_ID> --name "$TIME_EL"
-# Capture the returned ID
-
-# 4. Move the item to the date node
-./bin/run.js node move --node-id <ITEM_ID> --parent-id <DATE_NODE_ID>
-```
+For the system 📆 Calendar, replace the search and create steps with one `outlinedb_calendar_day` call with `ensure: true`.
 
 ## Date Format Reference
 
-The bracket syntax requires ISO 8601 format with zero-padded values. The web UI renders these after its "Update" migration; CLI writes stay literal text until then:
+The bracket syntax requires ISO 8601 format with zero-padded values. The web UI renders these after its "Update" migration; API writes stay literal text until then:
 
 | Format    | Example              | Result after "Update"        |
 | --------- | -------------------- | ---------------------------- |
@@ -201,30 +173,26 @@ For automated journal ingestion, create entries with **inline datetime** directl
 
 Each entry has the datetime inline with its title. Include time (hour/minute) for proper sorting.
 
-### DateTime with Time of Day
-
-Use bracket syntax with time:
-
-```text
-[2026-01-06 11:03]
-```
-
 ### Creating Entries
 
-```bash
-./bin/run.js node create --parent-path "📆 Calendar" \
-  --name '[2026-01-06 11:03] Project Kickoff #meeting' \
-  --position bottom \
+Call `outlinedb_node_create`:
 
+```json
+{
+	"parentPath": "📆 Calendar",
+	"name": "[2026-01-06 11:03] Project Kickoff #meeting",
+	"position": "bottom"
+}
 ```
 
 Or with children:
 
-```bash
-./bin/run.js node create --parent-path "📆 Calendar" --json '{
-  "name": "[2026-01-06 11:03] Title #tag",
-  "children": [{"name": "Child 1"}, {"name": "Child 2"}]
-}'
+```json
+{
+	"parentPath": "📆 Calendar",
+	"name": "[2026-01-06 11:03] Title #tag",
+	"children": [{"name": "Child 1"}, {"name": "Child 2"}]
+}
 ```
 
 ### Migrating to Standard Calendar Structure
@@ -240,6 +208,6 @@ Workflowy will reorganize **all** entries with dates into the proper Year > Mont
 ## Common Mistakes to Avoid
 
 - **Using plain text dates**: Write a `<time>` element for dates that must render now; use bracket syntax `[YYYY-MM-DD]` only for the deferred "Update" flow
+- **Creating 📆 Calendar days by name**: Use `outlinedb_calendar_day`, never `outlinedb_node_create`, for the system calendar's year, month and day levels
 - **Not zero-padding**: Use `[2025-01-05]` not `[2025-1-5]` in bracket format
 - **Only checking Current**: Dates may exist in Archive sections
-- **Bypassing CLI**: Never use sqlite3 directly for writes; use the CLI

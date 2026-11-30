@@ -26,19 +26,15 @@ Internal links use HTML anchor tags:
 | -------------------------------------- | -------------- |
 | `61111c3a-e939-d4dc-1a8c-6bf42551caa3` | `6bf42551caa3` |
 
-**Creating links via CLI:**
+**Creating links:** pass the HTML as `name` to `outlinedb_node_create`:
 
-> Run `./bin/run.js node create --help` to verify available flags before constructing commands.
-
-```bash
-./bin/run.js node create --parent-id <PARENT> \
-  --name '📎 See <a href="https://workflowy.com/#/abc123def456">related item</a>' \
-
+```json
+{"parentId": "<PARENT>", "name": "📎 See <a href=\"https://workflowy.com/#/abc123def456\">related item</a>"}
 ```
 
 ## Dates
 
-Workflowy supports bracket syntax for dates, which the **web UI** converts to native date elements (it does **not** convert on API/CLI write — see the CLI note below):
+Workflowy supports bracket syntax for dates, which the **web UI** converts to native date elements (it does **not** convert on API write; see the note below):
 
 **Date Format:**
 
@@ -62,26 +58,25 @@ due [2025-01-15]                -> due Wed, Jan 15, 2025
 
 **Important:** Use ISO 8601 format with zero-padded values: `[2025-01-05]` not `[2025-1-5]`.
 
-**Creating date nodes via CLI:**
+**Creating date nodes through the API:**
 
-The CLI/API stores names **verbatim** — a bracket date written via `node create`/`node update` stays the literal text `[2025-12-25]` and does **not** become a clickable date element until the user runs the Workflowy web UI "Update" migration. (Verified: a CLI-written `[2026-06-12]` reads back as plain text, not a `<time>` element.)
+The API stores names **verbatim**: a bracket date written with `outlinedb_node_create`/`outlinedb_node_update` stays the literal text `[2025-12-25]` and does **not** become a clickable date element until the user runs the Workflowy web UI "Update" migration. (Verified: an API-written `[2026-06-12]` reads back as plain text, not a `<time>` element.)
 
 So there are two paths:
 
-- **Deferred conversion (journal ingestion):** write the bracket text via CLI, then later convert+reorganize everything with the web UI "Update" button. Fine when the date doesn't need to render immediately.
-- **Immediate date element (most CLI writes — calendar day nodes, due dates, review date advancement):** write the explicit `<time>` element directly. **Compute its weekday label with the `date` command — never type the weekday by hand** (the model regularly picks the wrong weekday):
+- **Deferred conversion (journal ingestion):** write the bracket text through the API, then later convert+reorganize everything with the web UI "Update" button. Fine when the date doesn't need to render immediately.
+- **Immediate date element (most API writes: due dates, review date advancement, journal day nodes):** write the explicit `<time>` element directly. **Compute its weekday label with the `date` command, never by hand** (the model regularly picks the wrong weekday):
 
 ```bash
 ISO=2025-12-25
-TIME_EL=$(printf '<time startYear="%s" startMonth="%s" startDay="%s">%s</time>' \
+printf '<time startYear="%s" startMonth="%s" startDay="%s">%s</time>\n' \
   "$(date -j -f %Y-%m-%d "$ISO" +%Y)" \
   "$(date -j -f %Y-%m-%d "$ISO" +%-m)" \
   "$(date -j -f %Y-%m-%d "$ISO" +%-d)" \
-  "$(date -j -f %Y-%m-%d "$ISO" '+%a, %b %-d, %Y')")
-./bin/run.js node create --parent-id <PARENT> --name "$TIME_EL"
+  "$(date -j -f %Y-%m-%d "$ISO" '+%a, %b %-d, %Y')"
 ```
 
-`startMonth`/`startDay` are not zero-padded. See `calendar-dates` and `review-date-updates` for the full date-node workflow.
+Pass the printed element as `name` to `outlinedb_node_create`. `startMonth`/`startDay` are not zero-padded. Days under the system `📆 Calendar` are the exception: create them only with `outlinedb_calendar_day`. See `calendar-dates` and `review-date-updates` for the full date-node workflow.
 
 ## Text Formatting
 
@@ -137,38 +132,10 @@ Colors use `<span>` with CSS classes:
 <span class="colored c-red">Important!</span> Review this by Friday
 ```
 
-**Creating colored nodes via CLI:**
+**Creating colored nodes:** pass the HTML as `name` to `outlinedb_node_create`:
 
-```bash
-./bin/run.js node create --parent-id <PARENT> \
-  --name '<span class="colored c-green">Done</span> - Task completed' \
-
-```
-
-## Parsing HTML in SQLite
-
-**Find nodes with links:**
-
-```sql
-SELECT id, name FROM node_content
-WHERE name LIKE '%<a href="https://workflowy.com%'
-AND system_to = 9007199254740991;
-```
-
-**Find nodes with dates:**
-
-```sql
-SELECT id, name FROM node_content
-WHERE name LIKE '%<time %'
-AND system_to = 9007199254740991;
-```
-
-**Find nodes with specific color:**
-
-```sql
-SELECT id, name FROM node_content
-WHERE name LIKE '%c-red%'
-AND system_to = 9007199254740991;
+```json
+{"parentId": "<PARENT>", "name": "<span class=\"colored c-green\">Done</span> - Task completed"}
 ```
 
 ## Regex Patterns (TypeScript)
@@ -187,7 +154,7 @@ const colorRegex = /<span class="colored (c-\w+)">([^<]+)<\/span>/g;
 ## Link vs Mirror
 
 - **Link**: HTML anchor that navigates to another node. Content NOT synced.
-- **Mirror**: Live reference that syncs content. Stored in `mirrors` table, not as HTML. Create one with `./bin/run.js node mirror --node-id <origin> --parent-id <parent>` and remove one with `./bin/run.js node mirror --node-id <mirror> --delete`.
+- **Mirror**: Live reference that syncs content. Stored as mirror metadata, not as HTML. Create one with `outlinedb_node_mirror` (`nodeId` set to the origin, `parentId` to the parent).
 
 ## Best Practices
 
