@@ -182,7 +182,7 @@ async function stubInternalApi(target: Page | BrowserContext): Promise<void>
 
 /**
  * Signs up a new user in a fresh context, opens the verify link the log sender printed, says yes on the wizard step, and
- * lands on the outline with Settings > Workflowy open.
+ * lands on the outline with the import dialog open at its Connect step.
  */
 async function signupVerifyAndLand(active: Browser): Promise<void>
 {
@@ -214,7 +214,7 @@ async function signupVerifyAndLand(active: Browser): Promise<void>
 		"the verification email in the log sender's output",
 	);
 	await signup.goto(verifyUrl);
-	// The verify link lands on the signup wizard step; "yes" opens the outline with Settings > Workflowy's connect form.
+	// The verify link lands on the signup wizard step; "yes" opens the outline with the import dialog at its Connect step.
 	await signup.waitForURL(
 		(url) => url.pathname === "/welcome",
 		{
@@ -240,14 +240,14 @@ async function signupVerifyAndLand(active: Browser): Promise<void>
 			timeout: 30_000,
 		},
 	);
-	await signup.locator("[data-section-title=Workflowy] input[name=workflowy-email]").waitFor(
+	await signup.locator("[data-workflowy-import-step=Connect] input[name=workflowy-email]").waitFor(
 		{
 			timeout: 15_000,
 		},
 	);
-	if (new URL(signup.url()).searchParams.has("settings"))
+	if (new URL(signup.url()).searchParams.has("import"))
 	{
-		throw new Error(`expected the settings parameter dropped once Settings opened, got ${signup.url()}`);
+		throw new Error(`expected the import parameter dropped once the import dialog opened, got ${signup.url()}`);
 	}
 	const session: unknown = await (await signup.request.get(`${base}/api/auth/get-session`)).json();
 	const signedIn =
