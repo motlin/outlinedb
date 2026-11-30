@@ -40,7 +40,7 @@ import {rootSearchClasses, shouldRenderAddChildButton} from "../search-classes.j
 import {useOutlineStore} from "../stores/outline.js";
 import {SearchFilterContext, useOutlineSearchFilter} from "../search-filter-context.js";
 import {useShallow} from "zustand/react/shallow";
-import {lastChildShapeLayout, planAddChild, planAddSibling, rowHasChildren} from "../tree-ops.js";
+import {addChildRequest, lastChildShapeLayout, planAddChild, planAddSibling, rowHasChildren} from "../tree-ops.js";
 import {useZoomTo} from "../hooks/use-zoom-to.js";
 import {currentNavigableIds} from "../hooks/use-visible-nodes.js";
 import {horizontalTarget, planVerticalCross} from "../caret-navigation.js";
@@ -130,21 +130,7 @@ export function AddChildButton({parentId}: {parentId: string | null})
 		// blurring the button keeps Space/Enter typed meanwhile from clicking it again.
 		const id = crypto.randomUUID();
 		event?.currentTarget.blur();
-		createNode.mutate(
-			{
-				id,
-				parent_id: plan.parent_id,
-				name: plan.name,
-				index: plan.index,
-				at_end: plan.at_end,
-				...(plan.layoutMode === null
-					? {}
-					:
-						{
-							layoutMode: plan.layoutMode,
-						}),
-			},
-		);
+		createNode.mutate(addChildRequest(plan, id));
 		resumeEditing(id, 0);
 	};
 
@@ -734,21 +720,7 @@ function FoundDatesSection({dayId, items, depth}: {dayId: string; items: FoundDa
 			},
 		);
 		const id = crypto.randomUUID();
-		createNode.mutate(
-			{
-				id,
-				parent_id: plan.parent_id,
-				name: plan.name,
-				index: plan.index,
-				at_end: plan.at_end,
-				...(plan.layoutMode === null
-					? {}
-					:
-						{
-							layoutMode: plan.layoutMode,
-						}),
-			},
-		);
+		createNode.mutate(addChildRequest(plan, id));
 		resumeEditing(id, 0);
 	};
 	return (
@@ -1156,20 +1128,7 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 				},
 			);
 			const id = crypto.randomUUID();
-			createNode.mutate(
-				{
-					id,
-					parent_id: addPlan.parent_id,
-					name: addPlan.name,
-					index: addPlan.index,
-					...(addPlan.layoutMode === null
-						? {}
-						:
-							{
-								layoutMode: addPlan.layoutMode,
-							}),
-				},
-			);
+			createNode.mutate(addChildRequest(addPlan, id));
 			resumeEditing(id, 0);
 		}
 	};

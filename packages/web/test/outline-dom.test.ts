@@ -1720,6 +1720,120 @@ describe("outline view renders", () =>
 
 describe("outline blank-space click", () =>
 {
+	it("adds a child at the server's live end, as the add-child button does, when no row is visible", async () =>
+	{
+		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+		const done: NodeResponse =
+		{
+			id: "done-0",
+			parent_id: null,
+			name: "Done",
+			note: null,
+			priority: 0,
+			data:
+			{
+				layoutMode: null,
+			},
+			completedAt: 1,
+			createdAt: 0,
+			modifiedAt: 0,
+			hasChildren: false,
+		};
+		const creates: unknown[] = [];
+		vi.stubGlobal(
+			"fetch",
+			vi.fn<typeof fetch>(async (input, init) =>
+			{
+				const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+				if (init?.method === "POST" && url.endsWith("/api/v1/nodes"))
+				{
+					const body: unknown = JSON.parse(typeof init.body === "string" ? init.body : "null");
+					creates.push(body);
+					return Promise.resolve(Response.json(body));
+				}
+				return Promise.resolve(
+					url.includes("/children")
+						? Response.json([done])
+						: Response.json(
+								{},
+								{
+									status: 404,
+								},
+							),
+				);
+			}),
+		);
+		vi.spyOn(crypto, "randomUUID").mockReturnValue("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+		const queryClient = new QueryClient(
+			{
+				defaultOptions:
+				{
+					queries:
+					{
+						retry: false,
+						staleTime: Number.POSITIVE_INFINITY,
+					},
+				},
+			},
+		);
+		queryClient.setQueryData(nodeKeys.children(null), [done]);
+		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
+		useOutlineStore.setState(
+			{
+				showCompleted: false,
+			},
+		);
+		const container = document.createElement("div");
+		document.body.append(container);
+		const root = createRoot(container);
+		try
+		{
+			act(() =>
+			{
+				root.render(
+					createElement(
+						QueryClientProvider,
+						{
+							client: queryClient,
+						},
+						createElement(MemoryRouter, null, createElement(OutlineView)),
+					),
+				);
+			});
+			await act(async () =>
+			{
+				await new Promise((resolve) =>
+				{
+					setTimeout(resolve, 20);
+				});
+			});
+			await act(async () =>
+			{
+				container.querySelector<HTMLElement>(".document-end")?.click();
+				await new Promise((resolve) =>
+				{
+					setTimeout(resolve, 20);
+				});
+			});
+			expect(creates).toStrictEqual([
+				{
+					id: "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+					name: "",
+				},
+			]);
+		}
+		finally
+		{
+			act(() =>
+			{
+				root.unmount();
+			});
+			container.remove();
+			vi.unstubAllGlobals();
+			vi.restoreAllMocks();
+		}
+	});
+
 	it.each([
 		{
 			layout: "desktop",

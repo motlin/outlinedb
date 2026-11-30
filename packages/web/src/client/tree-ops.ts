@@ -174,6 +174,29 @@ export function planAddChild({
 	};
 }
 
+/** The create request that carries out `plan` under the client-generated `id`; a bullet stores no layout. */
+export function addChildRequest(
+	plan: AddChildPlan,
+	id: string,
+): Omit<AddChildPlan, "layoutMode"> &
+{
+	id: string;
+	layoutMode?: string;
+}
+{
+	const {layoutMode, ...rest} = plan;
+	return {
+		id,
+		...rest,
+		...(layoutMode === null
+			? {}
+			:
+				{
+					layoutMode,
+				}),
+	};
+}
+
 /** Payload for an outline's add-sibling button: an empty node right after its owner. */
 export interface AddSiblingPlan
 {
