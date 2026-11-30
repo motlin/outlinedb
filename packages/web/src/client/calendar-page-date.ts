@@ -1,5 +1,6 @@
 import {friendlyPrefix} from "@outlinedb/shared";
 import type {FriendlyDayName} from "@outlinedb/shared";
+import type {CalendarInfo} from "../node-types.js";
 
 /** The local date a `YYYYMMDD` (day or week) / `YYYYMM00` / `YYYY0000` calendar dateId starts on. */
 export function calendarPageDate(pageDateId: number): Date
@@ -12,4 +13,12 @@ export function calendarPageDate(pageDateId: number): Date
 export function friendlyDayPrefix(dayDateId: number, now: Date): FriendlyDayName | null
 {
 	return friendlyPrefix(calendarPageDate(dayDateId), now);
+}
+
+/** The `YYYYMMDD` dateId of a day page, or null for any other node. */
+export function dayPageDateId(node: {
+	calendar?: Pick<CalendarInfo, "level" | "dateId"> | null | undefined;
+}): number | null
+{
+	return node.calendar?.level === "day" ? node.calendar.dateId : null;
 }

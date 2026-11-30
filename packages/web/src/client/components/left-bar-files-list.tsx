@@ -7,7 +7,7 @@ import {isValidLeftBarParent, planLeftBarDrop, rowMovingStyle} from "../left-bar
 import {readChildren, readNode} from "../node-cache.js";
 import {useStableNavigate} from "../hooks/use-stable-navigate.js";
 import type {NodeResponse} from "../../node-types.js";
-import {friendlyDayPrefix} from "../calendar-page-date.js";
+import {dayPageDateId, friendlyDayPrefix} from "../calendar-page-date.js";
 import {useDayPrefix} from "../hooks/use-calendar-settings.js";
 import {useChildren} from "../hooks/use-nodes.js";
 import {useDateSettings} from "../hooks/use-preferences.js";
@@ -114,7 +114,7 @@ export function useNodeRowName(node: Pick<NodeResponse, "name" | "calendar" | "d
 	const dates = useDateSettings();
 	const dayPrefix = useDayPrefix(undefined);
 	const [now] = useState(() => new Date());
-	const dateId = node?.calendar?.level === "day" ? node.calendar.dateId : null;
+	const dateId = node === undefined ? null : dayPageDateId(node);
 	const friendly = dateId !== null && dayPrefix ? friendlyDayPrefix(dateId, now) : null;
 	const icon =
 		node?.data.layoutMode === "divider" ? (

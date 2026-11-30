@@ -20,6 +20,7 @@ import {FaIcon} from "./fa-icons.js";
 import {ButtonMenu} from "./flyout/button-menu.js";
 import {IconButton} from "./icon-button.js";
 import {scrollPaneToTop} from "./pane-context.js";
+import {dayPageDateId} from "../calendar-page-date.js";
 
 export interface Crumb
 {
@@ -210,7 +211,7 @@ function crumbOfNode(node: NodeResponse): Crumb
 		id: node.id,
 		isRoot: false,
 		name: node.name,
-		dayDateId: node.calendar?.level === "day" ? node.calendar.dateId : null,
+		dayDateId: dayPageDateId(node),
 		layoutMode: node.data.layoutMode,
 		fileType: node.attachment?.isDeleted === false ? node.attachment.fileType : null,
 	};

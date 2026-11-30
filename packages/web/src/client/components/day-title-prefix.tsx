@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {friendlyDayPrefix} from "../calendar-page-date.js";
+import {dayPageDateId, friendlyDayPrefix} from "../calendar-page-date.js";
 import type {NodeResponse} from "../../node-types.js";
 import {useDayPrefix} from "../hooks/use-calendar-settings.js";
 import {useAncestors} from "../hooks/use-nodes.js";
@@ -17,7 +17,7 @@ const PREFIX_CLASS =
  */
 export function DayTitlePrefix({node}: {node: Pick<NodeResponse, "id" | "calendar">})
 {
-	const dateId = node.calendar?.level === "day" ? node.calendar.dateId : null;
+	const dateId = dayPageDateId(node);
 	const {data: ancestors} = useAncestors(dateId === null ? null : node.id);
 	const dayPrefix = useDayPrefix(
 		ancestors?.find((ancestor) => ancestor.calendar?.root === true)?.calendar?.dayPrefix,

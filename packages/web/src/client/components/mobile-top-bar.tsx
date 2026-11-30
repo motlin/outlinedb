@@ -13,6 +13,7 @@ import {activeZoomedId, useOutlineStore} from "../stores/outline.js";
 import {Sheet} from "../stores/sheet.js";
 import {FaIcon} from "./fa-icons.js";
 import {MobileSearchForm} from "./mobile-search-form.js";
+import {dayPageDateId} from "../calendar-page-date.js";
 
 function crumbText(
 	node: Pick<NodeResponse, "name" | "calendar">,
@@ -31,7 +32,7 @@ function crumbText(
 			now: new Date(),
 			dateFormat: options.dateFormat,
 			timeFormat: options.timeFormat,
-			dayDateId: node.calendar?.level === "day" ? node.calendar.dateId : null,
+			dayDateId: dayPageDateId(node),
 			dayPrefix: options.dayPrefix,
 			account: options.account,
 		},
