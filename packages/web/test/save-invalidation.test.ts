@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {BacklinksResponse, FoundDatesResponse, NodeResponse, UpdateNodeResponse} from "../src/node-types.js";
 import {nodeKeys} from "../src/client/node-cache.js";
 import {undoHistory} from "../src/client/undo-history.js";
+import {queryClientIdle} from "./helpers/query-client-idle.js";
 
 const outlineState =
 {
@@ -260,26 +261,7 @@ async function save(queryClient: QueryClient, nodeId: string, name: string): Pro
 			name,
 		},
 	);
-	// Poll every millisecond: the fake server answers in-process, so the default 50 ms interval is mostly idle wait.
-	await vi.waitFor(
-		() =>
-		{
-			expect(
-				{
-					mutating: queryClient.isMutating(),
-					fetching: queryClient.isFetching(),
-				},
-			).toStrictEqual(
-				{
-					mutating: 0,
-					fetching: 0,
-				},
-			);
-		},
-		{
-			interval: 1,
-		},
-	);
+	await queryClientIdle(queryClient);
 }
 
 const noEffects =

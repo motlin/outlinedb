@@ -6,6 +6,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {NodeResponse} from "../src/node-types.js";
 import type * as CacheVerify from "../src/client/cache-verify.js";
 import {nodeKeys} from "../src/client/node-cache.js";
+import {queryClientIdle} from "./helpers/query-client-idle.js";
 
 const outlineState =
 {
@@ -177,10 +178,7 @@ describe("useMoveNode", () =>
 				parent_id: "q",
 			},
 		);
-		await vi.waitFor(() =>
-		{
-			expect(queryClient.isMutating()).toBe(0);
-		});
+		await queryClientIdle(queryClient);
 
 		expect(verified).toStrictEqual([
 			{

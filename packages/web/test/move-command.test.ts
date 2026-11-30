@@ -2,6 +2,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {Root} from "react-dom/client";
 import type {NodeResponse} from "../src/node-types.js";
+import {queryClientIdle} from "./helpers/query-client-idle.js";
 
 declare global
 {
@@ -59,17 +60,13 @@ function childrenOf(parentId: string | null): NodeResponse[]
 async function drain(): Promise<void>
 {
 	const client = mountedClient;
-	const busy = (): boolean => client !== undefined && client.isFetching() + client.isMutating() > 0;
+	if (client === undefined)
+	{
+		return;
+	}
 	await act(async () =>
 	{
-		while (busy())
-		{
-			// oxlint-disable-next-line no-await-in-loop -- polls until the client is idle
-			await new Promise((resolve) =>
-			{
-				setTimeout(resolve, 0);
-			});
-		}
+		await queryClientIdle(client);
 	});
 }
 

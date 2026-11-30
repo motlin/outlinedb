@@ -6,6 +6,7 @@ import type {NodeResponse} from "../src/node-types.js";
 import {applyNodeChanges} from "../src/client/change-feed.js";
 import {nodeKeys, renderedCopyIds} from "../src/client/node-cache.js";
 import {undoHistory} from "../src/client/undo-history.js";
+import {queryClientIdle} from "./helpers/query-client-idle.js";
 
 const outlineState =
 {
@@ -270,10 +271,7 @@ describe("toggling completion on a mirror", () =>
 			},
 		);
 
-		await vi.waitFor(() =>
-		{
-			expect(queryClient.isMutating()).toBe(0);
-		});
+		await queryClientIdle(queryClient);
 		expect(snapshot(queryClient)).toStrictEqual(before);
 	});
 });

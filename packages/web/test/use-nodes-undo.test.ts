@@ -8,6 +8,7 @@ import {runInUndoBatch} from "../src/client/undo-batch.js";
 import {previewUndoOps} from "../src/client/undo-cache.js";
 import {undoHistory} from "../src/client/undo-history.js";
 import type {ViewState} from "../src/client/undo-history.js";
+import {queryClientIdle} from "./helpers/query-client-idle.js";
 
 const outlineState =
 {
@@ -154,20 +155,6 @@ function seeded(): QueryClient
 	return queryClient;
 }
 
-async function settled(queryClient: QueryClient): Promise<void>
-{
-	// Poll every millisecond: the fake server answers in-process, so the default 50 ms interval is mostly idle wait.
-	await vi.waitFor(
-		() =>
-		{
-			expect(queryClient.isMutating()).toBe(0);
-		},
-		{
-			interval: 1,
-		},
-	);
-}
-
 const view: ViewState =
 {
 	zoomedNodeId: null,
@@ -232,7 +219,7 @@ describe("mutation hooks record undo ops", () =>
 	{
 		const queryClient = seeded();
 		captureHooks(queryClient).remove.mutate("b");
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(undoHistory.popUndo()?.ops).toStrictEqual([
 			{
 				kind: "undelete",
@@ -247,7 +234,7 @@ describe("mutation hooks record undo ops", () =>
 	{
 		const queryClient = seeded();
 		captureHooks(queryClient).remove.mutate("b");
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		const afterDelete = queryClient.getQueryData<NodeResponse[]>(nodeKeys.children("p"))?.map((child) => child.id);
 		previewUndoOps(queryClient, undoHistory.popUndo()?.ops ?? []);
 		expect(
@@ -287,7 +274,7 @@ describe("mutation hooks record undo ops", () =>
 				isCurrentlyCompleted: false,
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(undoHistory.canUndo).toBe(false);
 	});
 
@@ -303,7 +290,7 @@ describe("mutation hooks record undo ops", () =>
 				index: 1,
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(undoHistory.popUndo()?.ops).toStrictEqual([
 			{
 				kind: "delete",
@@ -324,7 +311,7 @@ describe("mutation hooks record undo ops", () =>
 				name: "",
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(undoHistory.popUndo()?.ops).toStrictEqual([
 			{
 				kind: "delete",
@@ -358,7 +345,7 @@ describe("mutation hooks record undo ops", () =>
 				index: 3,
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(undoHistory.popUndo()?.ops).toStrictEqual([
 			{
 				kind: "move",
@@ -401,7 +388,7 @@ describe("mutation hooks record undo ops", () =>
 				);
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(undoHistory.popUndo()?.ops).toStrictEqual([
 			{
 				kind: "delete",
@@ -448,7 +435,7 @@ describe("mutation hooks record undo ops", () =>
 				);
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		const step = undoHistory.popUndo();
 		previewUndoOps(queryClient, step?.ops ?? []);
 		const restored = queryClient.getQueryData<NodeResponse[]>(nodeKeys.children("p"))?.find((c) => c.id === "a");
@@ -508,7 +495,7 @@ describe("mutation hooks record undo ops", () =>
 				);
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		const step = undoHistory.popUndo();
 		previewUndoOps(queryClient, step?.ops ?? []);
 		expect(
@@ -545,7 +532,7 @@ describe("creates during a search", () =>
 				index: 1,
 			},
 		);
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(createdForSearch).toStrictEqual(["client-id", "server-id"]);
 	});
 });
@@ -575,7 +562,7 @@ describe("failed updates roll back", () =>
 			...cached,
 			name: "edited",
 		}));
-		await settled(queryClient);
+		await queryClientIdle(queryClient);
 		expect(
 			queryClient.getQueryData<NodeResponse[]>(nodeKeys.children("p"))?.map((child) => child.name),
 		).toStrictEqual(["alpha", "beta", "gamma"]);
