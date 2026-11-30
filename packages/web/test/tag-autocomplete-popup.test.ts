@@ -2,7 +2,7 @@ import {createElement} from "react";
 import type {ReactNode, ReactPortal} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {describe, expect, it, vi} from "vite-plus/test";
-import type {TagPopupState} from "../src/client/components/tag-autocomplete-popup.js";
+import type {TagPopupState} from "../src/client/components/tag-autocomplete-popup-model.js";
 
 vi.mock(import("react-dom"), async (importOriginal) => (
 {
@@ -17,8 +17,8 @@ vi.stubGlobal(
 );
 vi.stubGlobal("devicePixelRatio", 2);
 
-const {TagAutocompletePopup, tagPopupInput, tagPopupKey} =
-	await import("../src/client/components/tag-autocomplete-popup.js");
+const {TagAutocompletePopup} = await import("../src/client/components/tag-autocomplete-popup.js");
+const {tagPopupInput, tagPopupKey} = await import("../src/client/components/tag-autocomplete-popup-model.js");
 
 /** Upstream's popup (`dumps/tags-autocomplete-upstream-popup.html`) cut to its first two rows, in React's attribute order. */
 const UPSTREAM_TWO_ROWS =

@@ -42,7 +42,8 @@ vi.stubGlobal(
 	},
 );
 
-const {RightBar, HOTKEY_ROWS, bodyPaddingRight} = await import("../src/client/components/right-bar.js");
+const {RightBar} = await import("../src/client/components/right-bar.js");
+const {HOTKEY_ROWS, bodyPaddingRight} = await import("../src/client/components/right-bar-model.js");
 const {registerRightBarPanel} = await import("../src/client/right-bar-panels.js");
 
 // Copied from .llm/upstream-sync/dumps/shortcuts-help-upstream-rows.txt (mac, upstream order)

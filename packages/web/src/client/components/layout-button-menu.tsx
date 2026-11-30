@@ -5,7 +5,7 @@ import {captureOutlineView, runInUndoBatch} from "../undo-batch.js";
 import type {HeaderActions} from "./header-actions.js";
 import {ButtonMenu} from "./flyout/button-menu.js";
 import {IconButton} from "./icon-button.js";
-import {nodeTypeMenuItems} from "./layout-menu.js";
+import {nodeTypeMenuItems} from "./layout-menu-markup.js";
 
 /**
  * Upstream's header "Change layout" control (`Fb4`): a ButtonMenu around an IconButton showing the current layout's

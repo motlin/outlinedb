@@ -8,24 +8,10 @@ import {useDeleteNode} from "../hooks/use-nodes.js";
 import {LeftCollapsingCrumbs} from "./breadcrumbs.js";
 import {DialogCloseButton, DialogShell} from "./dialog-shell.js";
 import {FaIcon} from "./fa-icons.js";
+import {deletionOrder, lodashTruncate} from "./mirrors-dialog-model.js";
 import type {MirrorLocation, MirrorsResponse} from "../../node-types.js";
 
 export type {MirrorLocation, MirrorsResponse} from "../../node-types.js";
-
-/** Lodash `truncate(text, {length})`: longer text keeps `length - 3` characters and an ellipsis. */
-export function lodashTruncate(text: string, length: number): string
-{
-	return text.length <= length ? text : `${text.slice(0, length - 3)}...`;
-}
-
-/** Upstream's "Delete Original and Linked copies" deletes the mirrors first so the original is never promoted. */
-export function deletionOrder(data: MirrorsResponse): string[]
-{
-	return [
-		...data.mirrors.filter((location) => !location.isOriginal),
-		...data.mirrors.filter((l) => l.isOriginal),
-	].map((location) => location.id);
-}
 
 /** The dialog's content: upstream `F62`'s title, one row per location and the delete button. */
 export function MirrorsDialogView({

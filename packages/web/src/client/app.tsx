@@ -37,7 +37,8 @@ import {RelatedNodesPanel} from "./components/related-nodes-panel.js";
 import {RightBar} from "./components/right-bar.js";
 import {SearchCountIndicator} from "./components/search-count-indicator.js";
 import {Settings} from "./components/settings.js";
-import {MainPane, PANE_SCROLLER_CLASS, PANE_SCROLLER_STYLE, PaneWorkspace, SidePanes} from "./components/side-pane.js";
+import {MainPane, PaneWorkspace, SidePanes} from "./components/side-pane.js";
+import {PANE_SCROLLER_CLASS, PANE_SCROLLER_STYLE} from "./components/side-pane-style.js";
 import {MobileSheetHost} from "./components/mobile-sheet-host.js";
 import {MobileTabBar} from "./components/mobile-tab-bar.js";
 import {MobileTopBar} from "./components/mobile-top-bar.js";
@@ -200,7 +201,7 @@ export interface PageShellProps
 }
 
 /** Upstream's `.pageContainer > .page` around the main outline (no pane open). Hook-free, so it adds no fiber. */
-export function pageShell({
+function pageShell({
 	zoomedNodeId,
 	fullWidth,
 	width,

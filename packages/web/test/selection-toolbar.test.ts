@@ -16,8 +16,9 @@ vi.stubGlobal(
 	},
 );
 
-const {SelectionToolbar, selectionToolbarButtons, selectionToolbarButtonsFor} =
-	await import("../src/client/components/selection-toolbar.js");
+const {SelectionToolbar} = await import("../src/client/components/selection-toolbar.js");
+const {selectionToolbarButtons, selectionToolbarButtonsFor} =
+	await import("../src/client/components/selection-toolbar-model.js");
 
 interface RenderOptions
 {

@@ -8,7 +8,7 @@ import {useBreakpoint} from "../hooks/use-breakpoint.js";
 import {focusOutline} from "../hooks/use-search-escape.js";
 import type {HelperTags, TagAutocompleteResponse} from "../../node-types.js";
 import {readJson} from "../read-json.js";
-import {borderStyle, createSearchBoxController} from "../search-box-model.js";
+import {borderStyle, createSearchBoxController, labelClass} from "../search-box-model.js";
 import {operatorAutocomplete, tagAutocompleteRows} from "../search/autocomplete-values.js";
 import type {AutocompleteRow} from "../search/autocomplete-values.js";
 import {insertHelperValue, replaceSearchWord, wordAt} from "../search/helper-insert.js";
@@ -17,14 +17,10 @@ import {NO_HELPER_SELECTION, chipNeighbor, helperKey} from "../search/helper-key
 import type {ChipGeometry, HelperSelection} from "../search/helper-keys.js";
 import {useOutlineStore} from "../stores/outline.js";
 import {SearchAutocomplete} from "./search-autocomplete.js";
-import {SearchHelpers, helperSections} from "./search-helpers.js";
-import type {HelperTagLists} from "./search-helpers.js";
+import {SearchHelpers} from "./search-helpers.js";
+import {helperSections} from "../search/helper-sections.js";
+import type {HelperTagLists} from "../search/helper-sections.js";
 
-/** Upstream's label class; the collapsed circle adds its hover tint before `searchBox`. */
-export function labelClass(collapsed: boolean): string
-{
-	return `relative shrink-0 max-w-[60vw] transition-[width] duration-300 ease-base ${collapsed ? "hover:!bg-tertiary " : ""}searchBox`;
-}
 const INPUT_BASE_CLASS =
 	"m-0 w-full py-[7px] pl-[30px] box-border font-[inherit] leading-[16px] border-transparent rounded-[16px] bg-transparent placeholder:text-primary";
 const INPUT_CLASS = `${INPUT_BASE_CLASS} pr-[72px] searchBoxInput`;

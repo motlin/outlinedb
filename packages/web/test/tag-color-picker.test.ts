@@ -23,7 +23,8 @@ vi.mock(import("../src/client/hooks/use-close-on-location-change.js"), () => (
 	},
 }));
 
-const {TagColorPicker, swatchClick} = await import("../src/client/components/tag-color-picker.js");
+const {TagColorPicker} = await import("../src/client/components/tag-color-picker.js");
+const {swatchClick} = await import("../src/client/components/color-swatches-model.js");
 
 const noop = () =>
 {

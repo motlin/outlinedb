@@ -85,7 +85,7 @@ import
 import {formatPillLabel} from "@outlinedb/shared";
 import type {TimeAttrs} from "@outlinedb/shared";
 import {useBangDatePicker} from "./bang-date-picker.js";
-import {useDateAutocomplete} from "./date-autocomplete.js";
+import {useDateAutocomplete} from "../hooks/use-date-autocomplete.js";
 import {routeTypedInput} from "../inline-input-router.js";
 import {plainText, splitHtml} from "../rich-text.js";
 import {lineSplitRequests} from "../line-split.js";
@@ -105,7 +105,7 @@ import
 import {planLayoutHotkey} from "../layout-hotkeys.js";
 import type {LayoutHotkeyCommand} from "../layout-hotkeys.js";
 import {SelectionToolbar} from "./selection-toolbar.js";
-import type {SelectionToolbarAction} from "./selection-toolbar.js";
+import type {SelectionToolbarAction} from "./selection-toolbar-model.js";
 import {useTagPointer} from "../hooks/use-tag-pointer.js";
 import {usePaneSearchQuery} from "../hooks/use-tree-search.js";
 import {useTagAutocomplete} from "../hooks/use-tag-autocomplete.js";
@@ -148,7 +148,7 @@ function caretRect(direction: VerticalDirection): DOMRect | null
 /** Stands in for a date pill, one caret unit, in the plain text the tag autocomplete reads. */
 const PILL_UNIT = "\uFFFC";
 
-interface EditableTextProps
+export interface EditableTextProps
 {
 	nodeId: string;
 	initialValue: string;
@@ -187,7 +187,7 @@ const CARET_ARROWS: Readonly<Partial<Record<EditorKeyAction, "Up" | "Down" | "Le
  * - Escape commits the text and opens search; dismissing search resumes editing here
  */
 
-function EditingText({
+export function EditingText({
 	nodeId,
 	initialValue,
 	parentId,
@@ -2014,9 +2014,9 @@ function EditingText({
 }
 
 /** A row's `div.notranslate.content`, the name's box. */
-const CONTENT_CLASS = "notranslate content whitespace-pre-wrap";
+export const CONTENT_CLASS = "notranslate content whitespace-pre-wrap";
 
-interface ContentProps extends EditableTextProps
+export interface ContentProps extends EditableTextProps
 {
 	/** The row's own `.content` mousedown (item selection, drag-select), run before the text's tag handling. */
 	onContentMouseDown?: ((event: React.MouseEvent<HTMLDivElement>) => void) | undefined;
@@ -2027,7 +2027,7 @@ interface ContentProps extends EditableTextProps
  * clicks and hovers, and date pill clicks. It holds none of the editor's hooks, effects or store subscriptions, so
  * swapping in a view's rows stays cheap; the row becomes an `EditingText` when editing starts.
  */
-const RestingText = memo(function RestingText({
+export const RestingText = memo(function RestingText({
 	nodeId,
 	initialValue,
 	layoutMode,
@@ -2209,25 +2209,3 @@ const RestingText = memo(function RestingText({
 		</div>
 	);
 });
-
-/**
- * A row's `.content` with its name: the full contenteditable `EditingText` while editing, else the light
- * `RestingText`, which puts its pointer handlers on `.content` like upstream. Called as a plain function, so a row
- * mounts no fiber of its own for the choice.
- */
-export function editableText({onContentMouseDown, ...props}: ContentProps)
-{
-	return props.isEditing ? (
-		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- mouse-only item selection (⌘/⌥/⇧-press, drag); keyboard users select with ⇧↑/⇧↓
-		<div className={CONTENT_CLASS} onMouseDown={onContentMouseDown}>
-			<EditingText {...props} />
-		</div>
-	) : (
-		<RestingText
-			initialValue={props.initialValue}
-			layoutMode={props.layoutMode}
-			nodeId={props.nodeId}
-			onContentMouseDown={onContentMouseDown}
-		/>
-	);
-}

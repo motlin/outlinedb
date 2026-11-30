@@ -1,6 +1,6 @@
 import {isValidElement} from "react";
 import type {ReactElement, ReactNode} from "react";
-import type {FaIconKey} from "./fa-icons.js";
+import type {FaIconKey} from "./fa-icon-defs.js";
 
 /** A compacted header or pane action prepended to the menu, like upstream's `more-menu.menu.header.*`. */
 export interface GearMenuHeaderItem

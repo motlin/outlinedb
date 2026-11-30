@@ -1,15 +1,12 @@
-import {useState} from "react";
 import type {ReactElement, ReactNode} from "react";
 import {openMenuExport} from "../export-entry.js";
-import {useSaving} from "../hooks/use-saving.js";
 import type {NodeListResponse} from "../../node-types.js";
 import {readJson} from "../read-json.js";
 import {activeZoomedId, useOutlineStore} from "../stores/outline.js";
-import {autosaveText} from "../time-ago.js";
 import {useUndoStore} from "../undo-history.js";
+import {AutosaveStatus} from "./autosave-status.js";
 import {FaIcon} from "./fa-icons.js";
 import {MenuItem, MenuSeparator} from "./flyout/menu-item.js";
-import {LoadingSpinner} from "./loading-spinner.js";
 import
 {
 	buildMenuRows,
@@ -38,27 +35,6 @@ export interface MainMenuRowsOptions
 	onOpenHelp?: () => void;
 	/** What's New has unread entries: the Help row gets upstream's blue dot. */
 	changelogUnread?: boolean;
-}
-
-/** Upstream's `status.autosave` footer (KY): the only save-state UI, so writes never block the outline. */
-function AutosaveStatus()
-{
-	const saving = useSaving();
-	const lastSavedAt = useOutlineStore((state) => state.lastSavedAt);
-	// The footer mounts with the open menu, so its age is measured from when the menu opened.
-	const [openedAt] = useState(() => Date.now());
-	return (
-		<div className="flex items-center justify-center text-center leading-none text-tertiary text-xs py-xs">
-			{saving && <LoadingSpinner size="small" />}
-			{autosaveText(
-				{
-					saving,
-					lastSavedAt,
-					now: Math.max(openedAt, lastSavedAt),
-				},
-			)}
-		</div>
-	);
 }
 
 function openUrl(url: string): void

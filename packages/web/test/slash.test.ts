@@ -1,6 +1,6 @@
 import {readFileSync} from "node:fs";
 import {describe, expect, it, afterEach, vi} from "vite-plus/test";
-import {FA_ICONS} from "../src/client/components/fa-icons.js";
+import {FA_ICONS} from "../src/client/components/fa-icon-defs.js";
 import type {SlashCommandKey} from "../src/client/slash-commands.js";
 import {LOCAL_SLASH_AVAILABLE, SLASH_COMMANDS, SLASH_MENU_KEYS, resolveSlash} from "../src/client/slash-commands.js";
 import {evalMath} from "../src/client/slash-math.js";

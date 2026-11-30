@@ -1,4 +1,4 @@
-import type {FaIconKey} from "./components/fa-icons.js";
+import type {FaIconKey} from "./components/fa-icon-defs.js";
 
 /** One row of upstream's more-menu sheet. */
 export type MoreMenuRow =

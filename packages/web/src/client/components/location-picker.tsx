@@ -7,7 +7,7 @@ import {useContainerRect, useWindowWidth} from "../hooks/use-container-rect.js";
 import type {PickerIcon, PickerRow} from "../location-picker-model.js";
 import {BreadcrumbSeparator} from "./breadcrumb-separator.js";
 import {FaIcon} from "./fa-icons.js";
-import type {FaIconKey} from "./fa-icons.js";
+import type {FaIconKey} from "./fa-icon-defs.js";
 import {ButtonMenu} from "./flyout/button-menu.js";
 import {Flyout} from "./flyout/flyout.js";
 import {FlyoutAlign} from "./flyout/flyout-style.js";

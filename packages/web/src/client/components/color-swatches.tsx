@@ -10,17 +10,6 @@ export const UNSELECTED_BORDER = "border border-solid border-primary hover:borde
 export const SELECTED_BORDER = "border border-solid border-strong";
 export const CANCEL_SWATCH = `${SWATCH} border border-primary border-solid hover:border-strong cancel`;
 
-/** Clicking the already-selected color removes it (upstream sends -1); any other swatch picks its color. */
-export function swatchClick(current: string | undefined, clicked: TagColorName): TagColorName | null
-{
-	return current === clicked ? null : clicked;
-}
-
-export function capitalize(color: string): string
-{
-	return color.slice(0, 1).toUpperCase() + color.slice(1);
-}
-
 /** The "remove color" swatch's diagonal red stroke. */
 export function CancelIcon()
 {

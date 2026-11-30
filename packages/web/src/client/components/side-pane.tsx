@@ -28,6 +28,7 @@ import {PANE_HEADER_ACTIVE_BORDER, PaneContext, paneActivation, scrollPaneToTop}
 import {PaneSearchBox} from "./pane-search-box.js";
 import {NewPaneIcon} from "./new-pane-icon.js";
 import {lockDocumentForPanes} from "../pane-document-lock.js";
+import {PANE_SCROLLER_CLASS, PANE_SCROLLER_STYLE, cssVars} from "./side-pane-style.js";
 
 /** Upstream's workspace utilities: the pane scrollers inside never scroll sideways, whatever their own classes say. */
 const WORKSPACE_SCROLLER_CLASSES = [
@@ -44,12 +45,6 @@ const WORKSPACE_SCROLLER_CLASSES = [
 /** Upstream's workspace root: a full-height row clipping the pane scroller and the workspace-level control. */
 const WORKSPACE_CLASS = `relative flex h-screen max-h-screen min-h-0 items-stretch overflow-hidden bg-primary print:block print:!mr-0 print:!h-auto print:!max-h-none print:!overflow-visible ${WORKSPACE_SCROLLER_CLASSES}`;
 
-/** A style object with CSS custom properties, which `CSSProperties` does not name. */
-function cssVars(style: Record<string, string | number>): CSSProperties
-{
-	return style;
-}
-
 const WORKSPACE_STYLE: CSSProperties = cssVars(
 	{
 		"--pane-workspace-control-width": "var(--wf-header-height)",
@@ -65,15 +60,6 @@ const PANE_ACTIVE_PRINT_CLASS = "print:block print:!w-auto print:!min-w-0 print:
 const PANE_FIRST_CLASS = "[&_.header]:pl-[var(--pane-workspace-left-control-width)] [&_.header]:min-w-[280px]";
 /** The last pane's header leaves room for the workspace-level control at the workspace's top right. */
 const PANE_LAST_CLASS = "[&_.header]:pr-[var(--pane-workspace-control-width)] [&_.header]:min-w-[280px]";
-
-/** Upstream's pane body scroller: padding 16px 32px 16px 56px, a centred project column and the Home indent. */
-export const PANE_SCROLLER_CLASS =
-	"flex-1 min-h-0 py-l pr-2xl overflow-auto overscroll-contain relative vertical-scrollable-container print:!overflow-visible pl-[calc(var(--wf-space-xl)+var(--side-pane-menu-gutter))] [--name-left-overhang:60px] [&>.project.root]:w-full [&>.project.root]:max-w-[700px] [&>.project.root]:mx-auto [&>.project.root]:data-[full-width-active=true]:!max-w-none [&>.project.root]:!max-w-none";
-export const PANE_SCROLLER_STYLE: CSSProperties = cssVars(
-	{
-		"--side-pane-menu-gutter": "32px",
-	},
-);
 
 function paneClassName(isActive: boolean, extra = ""): string
 {

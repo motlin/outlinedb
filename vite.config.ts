@@ -95,7 +95,7 @@ export default defineConfig(
 				"react/no-array-index-key": "error",
 				eqeqeq: ["error", "smart"],
 				"react/only-export-components": [
-					"warn",
+					"error",
 					{
 						allowConstantExport: true,
 					},

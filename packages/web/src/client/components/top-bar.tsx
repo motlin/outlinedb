@@ -23,6 +23,7 @@ import {MAIN_PANE_ID} from "../pane-ids.js";
 import {cachedResolvedId} from "../node-cache.js";
 import {PANE_HEADER_ACTIVE_BORDER} from "./pane-context.js";
 import {canHover} from "../is-mobile.js";
+import {createPeekController} from "./top-bar-model.js";
 
 /** The first pane's header while panes are open: upstream's pane header reset, not the fixed single-document bar. */
 const FIRST_PANE_HEADER_STYLE: CSSProperties =
@@ -40,51 +41,6 @@ const FIRST_PANE_HEADER_STYLE: CSSProperties =
 /** Upstream's `pane-workspace-control` left portal, holding the bars toggle while the left bar is closed. */
 const LEFT_CONTROL_CLASS =
 	"pane-workspace-control empty:hidden box-border fixed top-0 left-0 flex h-[var(--wf-header-height)] w-[var(--pane-workspace-left-control-width)] items-center justify-start pl-[var(--wf-space-s)] bg-primary";
-
-/** Upstream's hamburger hover peek: the drawer closes this long after the pointer leaves the hamburger. */
-const PEEK_CLOSE_DELAY_MS = 200;
-
-export interface PeekControllerOptions
-{
-	open: () => void;
-	close: () => void;
-	/** True while the pointer is over the left bar itself, which keeps the drawer open. */
-	isHovered: () => boolean;
-}
-
-/**
- * Hamburger hover peek: enter cancels any pending close and opens the drawer; leave closes it
- * 200ms later unless the pointer has moved onto the left bar by then.
- */
-export function createPeekController({open, close, isHovered}: PeekControllerOptions)
-{
-	let closeTimer: ReturnType<typeof setTimeout> | undefined;
-	const cancel = () =>
-	{
-		clearTimeout(closeTimer);
-		closeTimer = undefined;
-	};
-	return {
-		enter: () =>
-		{
-			cancel();
-			open();
-		},
-		leave: () =>
-		{
-			cancel();
-			closeTimer = setTimeout(() =>
-			{
-				closeTimer = undefined;
-				if (!isHovered())
-				{
-					close();
-				}
-			}, PEEK_CLOSE_DELAY_MS);
-		},
-		dispose: cancel,
-	};
-}
 
 /**
  * Top toolbar matching upstream's div.wf-header.header: flat children (hamburger,

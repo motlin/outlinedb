@@ -3,7 +3,8 @@ import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {IconButton, iconButtonKeyDown} from "../src/client/components/icon-button.js";
+import {IconButton} from "../src/client/components/icon-button.js";
+import {iconButtonKeyDown} from "../src/client/components/icon-button-model.js";
 import {cssBlock, hasSelector} from "./helpers/css-block.js";
 
 const styles = readFileSync(fileURLToPath(new URL("../src/client/styles.css", import.meta.url)), "utf8");

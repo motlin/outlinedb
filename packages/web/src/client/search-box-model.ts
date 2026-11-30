@@ -105,3 +105,9 @@ export function borderStyle(color: string): CSSProperties
 		borderBottom: side,
 	};
 }
+
+/** Upstream's label class; the collapsed circle adds its hover tint before `searchBox`. */
+export function labelClass(collapsed: boolean): string
+{
+	return `relative shrink-0 max-w-[60vw] transition-[width] duration-300 ease-base ${collapsed ? "hover:!bg-tertiary " : ""}searchBox`;
+}

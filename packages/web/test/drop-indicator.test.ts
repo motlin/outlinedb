@@ -95,7 +95,7 @@ vi.mock("../src/client/hooks/use-bullet-drag.js", () => (
 	{
 	},
 }));
-vi.mock("../src/client/components/editable-text.js", () => (
+vi.mock("../src/client/components/editable-text-content.js", () => (
 {
 	editableText: () => null,
 }));

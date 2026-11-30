@@ -1,6 +1,7 @@
-import {isModalOpen, useOutlineStore} from "../stores/outline.js";
+import {useOutlineStore} from "../stores/outline.js";
 import type {AppMessageAction, AppMessageType} from "../stores/outline.js";
 import {FaIcon} from "./fa-icons.js";
+import {MESSAGE_LEVEL, appMessageZIndex} from "./app-message-model.js";
 
 const NO_ACTIONS: readonly AppMessageAction[] = [];
 
@@ -22,15 +23,6 @@ const TYPE_STYLES =
 		color: "text-danger",
 	},
 } as const;
-
-const MESSAGE_LEVEL = 500;
-const MODAL_LEVEL = 600;
-
-/** Upstream `level.of("message")`, plus `level.of("modal")` while a dialog is open so the toast paints over its backdrop. */
-export function appMessageZIndex(): number
-{
-	return isModalOpen() ? MODAL_LEVEL + MESSAGE_LEVEL : MESSAGE_LEVEL;
-}
 
 interface AppMessageProps
 {

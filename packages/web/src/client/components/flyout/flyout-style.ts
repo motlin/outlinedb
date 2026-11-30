@@ -128,3 +128,17 @@ export function bottomShift(
 	}
 	return shift;
 }
+
+/** Upstream `--menu-max-h`: `<n>px` for a number, a px string as-is, otherwise the viewport cap. */
+export function menuMaxHeight(maxHeight: number | string | undefined): string
+{
+	if (maxHeight === undefined || maxHeight === "" || maxHeight === 0)
+	{
+		return "calc(100vh - 50px)";
+	}
+	if (typeof maxHeight === "number")
+	{
+		return `${maxHeight}px`;
+	}
+	return maxHeight.endsWith("px") ? maxHeight : "calc(100vh - 50px)";
+}

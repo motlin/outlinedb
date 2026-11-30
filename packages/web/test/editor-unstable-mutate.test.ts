@@ -36,7 +36,7 @@ vi.mock("../src/client/hooks/use-commit-search.js", () => (
 const {act, createElement} = await import("react");
 const {createRoot} = await import("react-dom/client");
 const {QueryClient, QueryClientProvider} = await import("@tanstack/react-query");
-const {editableText} = await import("../src/client/components/editable-text.js");
+const {editableText} = await import("../src/client/components/editable-text-content.js");
 const {EditableNote} = await import("../src/client/components/editable-note.js");
 const {caretTextOffset, placeCaretAtTextOffset} = await import("../src/client/caret-dom.js");
 

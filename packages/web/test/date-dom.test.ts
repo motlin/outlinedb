@@ -4,7 +4,7 @@ import {act, createElement, useEffect} from "react";
 import type {RefObject} from "react";
 import {createRoot} from "react-dom/client";
 import type {Root} from "react-dom/client";
-import {useDateAutocomplete} from "../src/client/components/date-autocomplete.js";
+import {useDateAutocomplete} from "../src/client/hooks/use-date-autocomplete.js";
 import {setAccountFeatures} from "../src/client/features.js";
 import {is, pop, resetPopupsForTests, unpop} from "../src/client/popups.js";
 import {DatePickerPopup} from "../src/client/components/date-picker-popup.js";

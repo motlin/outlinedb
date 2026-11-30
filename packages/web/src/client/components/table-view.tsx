@@ -11,7 +11,7 @@ import {MirrorInstanceContext} from "../mirror-instance-context.js";
 import {rendersInstanceRow} from "../render-window.js";
 import {useOutlineStore} from "../stores/outline.js";
 import {useQueryClient} from "@tanstack/react-query";
-import {useZoomedFullBleed} from "./board-view.js";
+import {useZoomedFullBleed} from "../hooks/use-zoomed-full-bleed.js";
 import {InComplexLayoutContext} from "./complex-layout-context.js";
 import {FaIcon} from "./fa-icons.js";
 import {OutlineRow} from "./outline-node.js";

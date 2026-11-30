@@ -863,7 +863,7 @@ describe("app message", () =>
 		it("is 500 normally and 1100 (modal 600 + message 500) while a dialog is open", async () =>
 		{
 			const store = await loadStore();
-			const {appMessageZIndex} = await import("../src/client/components/app-message.js");
+			const {appMessageZIndex} = await import("../src/client/components/app-message-model.js");
 			const closed = appMessageZIndex();
 			store.setState(
 				{

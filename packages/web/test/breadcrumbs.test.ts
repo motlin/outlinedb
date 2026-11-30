@@ -134,8 +134,9 @@ vi.stubGlobal(
 	},
 );
 
-const {Breadcrumbs, BreadcrumbOverflowMenu, LeftCollapsingCrumbs, handleCrumbClick, preventCrumbMouseDown} =
+const {Breadcrumbs, BreadcrumbOverflowMenu, LeftCollapsingCrumbs} =
 	await import("../src/client/components/breadcrumbs.js");
+const {handleCrumbClick, preventCrumbMouseDown} = await import("../src/client/components/breadcrumbs-model.js");
 const {createBreadcrumbLayout} = await import("../src/client/breadcrumb-layout.js");
 
 const CRUMB_CLASS =

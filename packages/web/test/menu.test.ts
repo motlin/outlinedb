@@ -2,17 +2,11 @@ import {describe, expect, it, vi} from "vite-plus/test";
 import {Fragment, createElement} from "react";
 import type {ReactNode} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {MenuBody, menuMaxHeight} from "../src/client/components/flyout/menu.js";
+import {MenuBody} from "../src/client/components/flyout/menu.js";
+import {menuMaxHeight} from "../src/client/components/flyout/flyout-style.js";
 import type {MenuBodyProps} from "../src/client/components/flyout/menu.js";
-import
-{
-	MenuItem,
-	MenuSeparator,
-	MenuSectionHeader,
-	menuItemClassName,
-	menuItemClick,
-	menuItemMouseDown,
-} from "../src/client/components/flyout/menu-item.js";
+import {MenuItem, MenuSeparator, MenuSectionHeader} from "../src/client/components/flyout/menu-item.js";
+import {menuItemClassName, menuItemClick, menuItemMouseDown} from "../src/client/components/flyout/menu-item-model.js";
 import type {MenuItemProps} from "../src/client/components/flyout/menu-item.js";
 import {claimEscape, closeOnEscape} from "../src/client/menu-escape.js";
 import {menuFocusStep, menuKeyboard} from "../src/client/components/flyout/menu-keyboard.js";

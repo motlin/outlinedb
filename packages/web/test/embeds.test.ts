@@ -1,5 +1,5 @@
 import {describe, expect, it} from "vite-plus/test";
-import {embedFor, firstLinkHref} from "../src/client/components/embeds.js";
+import {embedFor, firstLinkHref} from "../src/client/components/embeds-model.js";
 
 const ON =
 {

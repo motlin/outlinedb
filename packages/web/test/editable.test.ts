@@ -4,7 +4,7 @@ import {act, createElement} from "react";
 import {createRoot} from "react-dom/client";
 import type {Root} from "react-dom/client";
 import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
-import {editableText} from "../src/client/components/editable-text.js";
+import {editableText} from "../src/client/components/editable-text-content.js";
 import {useOutlineStore} from "../src/client/stores/outline.js";
 import {is, pop, resetPopupsForTests, snapshot} from "../src/client/popups.js";
 import {nodeKeys} from "../src/client/node-cache.js";

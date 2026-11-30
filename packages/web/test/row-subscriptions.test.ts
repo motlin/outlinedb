@@ -108,7 +108,7 @@ vi.mock("../src/client/hooks/use-nodes.js", async () =>
 		},
 	};
 });
-vi.mock("../src/client/components/editable-text.js", async () =>
+vi.mock("../src/client/components/editable-text-content.js", async () =>
 {
 	const {createElement: h} = await import("react");
 	return {

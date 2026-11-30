@@ -1,24 +1,14 @@
 import {useEffect, useRef} from "react";
 import {createPortal} from "react-dom";
 import {COLOR_ORDER} from "../../color-palette.js";
+import {MAX_WIDTH, popupCentered} from "./color-popup-model.js";
 import type {ColorName} from "../../color-palette.js";
 import {useCloseOnLocationChange} from "../hooks/use-close-on-location-change.js";
 import type {ColorKind} from "../rich-text.js";
-import
-{
-	CANCEL_SWATCH,
-	CancelIcon,
-	SELECTED_BORDER,
-	SWATCH,
-	UNSELECTED_BORDER,
-	capitalize,
-	swatchClick,
-} from "./color-swatches.js";
+import {CANCEL_SWATCH, CancelIcon, SELECTED_BORDER, SWATCH, UNSELECTED_BORDER} from "./color-swatches.js";
+import {capitalize, swatchClick} from "./color-swatches-model.js";
 import {FaIcon} from "./fa-icons.js";
 import {POPUP_Z, popoverBox} from "./flyout/popover-box.js";
-
-/** `(10 + 1) * 32 + 32`: upstream's flyout max width. */
-const MAX_WIDTH = (COLOR_ORDER.length + 1) * 32 + 32;
 
 export interface ColorPopupProps
 {
@@ -37,13 +27,6 @@ export interface ColorPopupProps
 	onClose: () => void;
 	/** Escape: the controller also collapses the caret to the selection start. */
 	onEscape?: () => void;
-}
-
-/** Whether `left` would push the 384px flyout past the viewport, in which case upstream centers it. */
-// oxlint-disable-next-line react/only-export-components -- pure placement rule, tested beside the component
-export function popupCentered(left: number, viewportWidth: number): boolean
-{
-	return left + MAX_WIDTH > viewportWidth;
 }
 
 const ROWS: readonly

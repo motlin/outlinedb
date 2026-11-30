@@ -3,8 +3,9 @@ import type {AssembledEntry} from "../app-menu.js";
 import {APP_MENU_CONFIG} from "../app-menu-config.js";
 import type {MenuCmdContext} from "../stores/outline.js";
 import {useOutlineStore} from "../stores/outline.js";
-import {FA_ICONS, FaIcon} from "./fa-icons.js";
-import type {FaIconKey} from "./fa-icons.js";
+import {FaIcon} from "./fa-icons.js";
+import {FA_ICONS} from "./fa-icon-defs.js";
+import type {FaIconKey} from "./fa-icon-defs.js";
 import {MenuItem, MenuSeparator} from "./flyout/menu-item.js";
 import type {MenuItemProps} from "./flyout/menu-item.js";
 

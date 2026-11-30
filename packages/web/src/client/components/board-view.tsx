@@ -3,14 +3,23 @@
 import {useContext, useLayoutEffect, useRef, useState} from "react";
 import type {CSSProperties, MouseEvent as ReactMouseEvent} from "react";
 import {useShallow} from "zustand/react/shallow";
-import {boardColumnsVisibleInSearch, inlineBoardBleed, MIN_COLUMN_WIDTH, nextWidth, saveColumnWidth} from "../board.js";
-import type {WidthStorage} from "../board.js";
+import
+{
+	boardColumnsVisibleInSearch,
+	inlineBoardBleed,
+	MIN_COLUMN_WIDTH,
+	nextWidth,
+	px,
+	safeStorage,
+	saveColumnWidth,
+} from "../board.js";
 import {useChildren, useCreateNode} from "../hooks/use-nodes.js";
 import {MirrorInstanceContext} from "../mirror-instance-context.js";
 import {rendersInstanceRow} from "../render-window.js";
 import {searchShowsNode} from "../search-filter.js";
 import {useOutlineSearchFilter} from "../search-filter-context.js";
 import {useOutlineStore} from "../stores/outline.js";
+import {useZoomedFullBleed} from "../hooks/use-zoomed-full-bleed.js";
 import {rowHasChildren} from "../tree-ops.js";
 import
 {
@@ -25,35 +34,6 @@ import {BoardZoomedContext} from "./board-context.js";
 import {InComplexLayoutContext} from "./complex-layout-context.js";
 import {FaIcon} from "./fa-icons.js";
 import {OutlineRow} from "./outline-node.js";
-
-/** Upstream's `#fullWidthBoundaryStyle` rule, injected while a zoomed board is mounted. */
-const FULL_WIDTH_BOUNDARY_CSS =
-	'.page[data-full-width-active="true"]{height:calc(100vh - 72px)!important;border-radius:0!important;box-sizing:border-box!important;max-width:none!important;padding-bottom:3px!important}';
-
-/** A computed `NNpx` length as a number; 0 for anything else. */
-function px(length: string): number
-{
-	const value = Number(length.replace("px", ""));
-	return Number.isFinite(value) ? value : 0;
-}
-
-/** `localStorage`, or a no-op store when the browser blocks it. */
-export function safeStorage(): WidthStorage
-{
-	try
-	{
-		return globalThis.localStorage;
-	}
-	catch
-	{
-		return {
-			getItem: () => null,
-			setItem: () =>
-			{
-			},
-		};
-	}
-}
 
 /** Appends an empty last child to `parentId` and edits it. */
 function useAppendChild(parentId: string): (onCreated?: () => void) => void
@@ -232,52 +212,6 @@ export function ColumnResizeHandle({columnId}: {columnId: string})
 		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- a pointer-only drag handle, as upstream's
 		<div className={RESIZE_HANDLE_CLASS} onMouseDown={handleMouseDown} />
 	);
-}
-
-/** Zoomed: the board spans the page edge to edge; `.page` gets upstream's full-width boundary while it is mounted. */
-export function useZoomedFullBleed(
-	ref:
-	{
-		current: HTMLDivElement | null;
-	},
-	active: boolean,
-): void
-{
-	useLayoutEffect(() =>
-	{
-		const element = ref.current;
-		const page = element?.closest(".page");
-		if (!active || !element || !page)
-		{
-			return () =>
-			{
-			};
-		}
-		page.setAttribute("data-full-width-active", "true");
-		let style = document.getElementById("fullWidthBoundaryStyle");
-		const created = style === null;
-		if (style === null)
-		{
-			style = document.createElement("style");
-			style.id = "fullWidthBoundaryStyle";
-			style.textContent = FULL_WIDTH_BOUNDARY_CSS;
-			document.head.append(style);
-		}
-		const computed = getComputedStyle(page);
-		const padLeft = px(computed.paddingLeft);
-		const padRight = px(computed.paddingRight);
-		element.style.marginLeft = `-${padLeft}px`;
-		element.style.marginRight = `-${padRight}px`;
-		element.style.paddingLeft = `${padLeft}px`;
-		return () =>
-		{
-			page.removeAttribute("data-full-width-active");
-			if (created)
-			{
-				style.remove();
-			}
-		};
-	}, [ref, active]);
 }
 
 /** Inline: after the page position holds for 10 frames, the strip spans the viewport and becomes visible. */

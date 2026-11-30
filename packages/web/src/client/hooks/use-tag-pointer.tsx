@@ -2,8 +2,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import type {ReactNode} from "react";
 import {createPortal} from "react-dom";
 import {FaIcon} from "../components/fa-icons.js";
-import {TagColorPicker} from "../components/tag-color-picker.js";
-import type {TagColorName} from "../components/tag-color-picker.js";
+import {RestingTagColorPicker} from "../components/resting-tag-color-picker.js";
 import {isMacPlatform} from "../editable-text-keys.js";
 import {renderLinks} from "../link-render.js";
 import {closeOnEscape} from "../menu-escape.js";
@@ -16,7 +15,6 @@ import {mentionSearchQuery, removeMentionFromHtml} from "../mention-click.js";
 import {useAccount} from "./use-account.js";
 import {usePaneTagSearch} from "./use-commit-search.js";
 import {usePaneSearch} from "./use-pane-search.js";
-import {useRemoveTagColor, useSetTagColor, useTagColors} from "./use-tag-colors.js";
 
 function teaserStyle(tag: {top: number; right: number; bottom: number}): React.CSSProperties
 {
@@ -76,45 +74,6 @@ function preventTagMouseDown(event: React.MouseEvent<HTMLElement>): void
 	{
 		event.preventDefault();
 	}
-}
-
-interface RestingTagColorPickerProps
-{
-	tag: string;
-	top: number;
-	left: number;
-	onClose: () => void;
-}
-
-/** The tag color picker with its color mutations, mounted only while open so a resting row holds none of them. */
-function RestingTagColorPicker({tag, top, left, onClose}: RestingTagColorPickerProps)
-{
-	const tagColors = useTagColors();
-	const setTagColorMutation = useSetTagColor();
-	const removeTagColorMutation = useRemoveTagColor();
-	return (
-		<TagColorPicker
-			currentColor={tagColors[tag.toLowerCase()]}
-			left={left}
-			onClose={onClose}
-			onRemove={() =>
-			{
-				removeTagColorMutation.mutate(tag);
-				onClose();
-			}}
-			onSelect={(color: TagColorName) =>
-			{
-				setTagColorMutation.mutate(
-					{
-						name: tag,
-						color,
-					},
-				);
-				onClose();
-			}}
-			top={top}
-		/>
-	);
 }
 
 interface TagPointerOptions

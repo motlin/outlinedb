@@ -57,3 +57,9 @@ export function originalUrl(nodeId: string): string
 {
 	return `/api/v1/files/${nodeId}/original`;
 }
+
+/** The preview image's URL: the proxy resizes to the next 400px step at or above the displayed pixel width. */
+export function previewImageSrc(nodeId: string, cssWidth: number, devicePixelRatio: number): string
+{
+	return `/api/v1/files/${nodeId}/preview?w=${Math.ceil(cssWidth * devicePixelRatio)}`;
+}

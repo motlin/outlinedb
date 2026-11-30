@@ -1,5 +1,5 @@
-import {FA_ICONS} from "./fa-icons.js";
-import type {FaIconKey} from "./fa-icons.js";
+import {FA_ICONS} from "./fa-icon-defs.js";
+import type {FaIconKey} from "./fa-icon-defs.js";
 
 function isFaIconKey(key: string): key is FaIconKey
 {

@@ -1,7 +1,9 @@
 import {describe, expect, it} from "vite-plus/test";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
-import {FA_ICONS, FaIcon, TRIANGLE_PATH, triangleSvg} from "../src/client/components/fa-icons.js";
+import {FaIcon} from "../src/client/components/fa-icons.js";
+import {FA_ICONS} from "../src/client/components/fa-icon-defs.js";
+import {TRIANGLE_PATH, triangleSvg} from "../src/client/components/triangle-svg.js";
 
 const SEED_KEYS = new Set([
 	"fal:bars",

@@ -133,7 +133,8 @@ vi.mock("../src/client/hooks/use-nodes.js", () => (
 
 const {FilesListRows} = await import("../src/client/components/left-bar-files-list.js");
 const {leftBarExpansionKey, pageUniqueId} = await import("../src/client/stores/left-bar-expansions.js");
-const {filesListArrow, nextLimit, renderLimit} = await import("../src/client/components/left-bar-files-list.js");
+const {filesListArrow} = await import("../src/client/components/left-bar-files-list-markup.js");
+const {nextLimit, renderLimit} = await import("../src/client/components/left-bar-files-list-model.js");
 
 const homeKey = (top: string, id: string) => `leftbar__home__None/${top}/__${id}`;
 

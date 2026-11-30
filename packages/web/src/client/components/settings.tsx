@@ -18,7 +18,8 @@ import {useOutlineStore} from "../stores/outline.js";
 import {DialogCloseButton, DialogShell} from "./dialog-shell.js";
 import {Dropdown, DropdownOption} from "./flyout/dropdown.js";
 import {ActionBlock, ControlRow, ReadOnlyField, SectionBody, SettingsButton} from "./settings-rows.js";
-import {SettingsSection, SettingsSectionRegistry} from "./settings-section.js";
+import {SettingsSection} from "./settings-section.js";
+import {SettingsSectionRegistry} from "./settings-section-context.js";
 import {Toggle} from "./toggle.js";
 import {WORKFLOWY_SECTION, WorkflowySection} from "./workflowy-connection-settings.js";
 

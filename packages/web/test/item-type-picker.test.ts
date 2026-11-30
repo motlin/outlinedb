@@ -39,7 +39,8 @@ vi.stubGlobal(
 	},
 );
 
-const {ItemTypePicker, nodeTypeMenuItems} = await import("../src/client/components/layout-menu.js");
+const {ItemTypePicker} = await import("../src/client/components/layout-menu.js");
+const {nodeTypeMenuItems} = await import("../src/client/components/layout-menu-markup.js");
 
 function tokens(className: string): string[]
 {

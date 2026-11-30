@@ -2,9 +2,10 @@
 import {renderToStaticMarkup} from "react-dom/server";
 import {describe, expect, it} from "vite-plus/test";
 import type {NodeAttachment} from "../src/node-types.js";
-import {FilePreviewView, previewImageSrc} from "../src/client/components/file-preview.js";
+import {FilePreviewView} from "../src/client/components/file-preview.js";
+import {previewImageSrc} from "../src/client/components/file-preview-kind.js";
 import type {FilePreviewViewProps} from "../src/client/components/file-preview.js";
-import {fileMenuRows} from "../src/client/components/file-menu.js";
+import {fileMenuRows} from "../src/client/components/file-menu-model.js";
 
 function attachment(overrides: Partial<NodeAttachment> = {}): NodeAttachment
 {

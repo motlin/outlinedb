@@ -2,9 +2,10 @@ import type {CSSProperties, MouseEvent, ReactNode} from "react";
 import type {NodeAttachment} from "../../node-types.js";
 import {AudioPreview} from "./audio-preview.js";
 import {downloadFile, viewOriginal} from "./file-actions.js";
-import {FileMenu, fileMenuRows} from "./file-menu.js";
+import {FileMenu} from "./file-menu.js";
+import {fileMenuRows} from "./file-menu-model.js";
 import {aspect, previewWidth} from "./file-preview-layout.js";
-import {originalUrl, previewKind} from "./file-preview-kind.js";
+import {originalUrl, previewImageSrc, previewKind} from "./file-preview-kind.js";
 import {VideoPreview} from "./video-preview.js";
 
 const FILE_PREVIEW_CLASS =
@@ -30,12 +31,6 @@ export interface FilePreviewViewProps extends FilePreviewActions
 	innerWidth: number;
 	thumbs: boolean;
 	devicePixelRatio: number;
-}
-
-/** The preview image's URL: the proxy resizes to the next 400px step at or above the displayed pixel width. */
-export function previewImageSrc(nodeId: string, cssWidth: number, devicePixelRatio: number): string
-{
-	return `/api/v1/files/${nodeId}/preview?w=${Math.ceil(cssWidth * devicePixelRatio)}`;
 }
 
 function ImagePreview(

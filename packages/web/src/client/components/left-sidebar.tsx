@@ -10,18 +10,14 @@ import {useStableNavigate} from "../hooks/use-stable-navigate.js";
 import {useChildren, useCreateNode, useNode} from "../hooks/use-nodes.js";
 import {useRecordStarViews, useStarActions, useStarredLocations} from "../hooks/use-starred.js";
 import {useOutlineStore} from "../stores/outline.js";
-import {FaIcon, triangleSvg} from "./fa-icons.js";
+import {FaIcon} from "./fa-icons.js";
+import {triangleSvg} from "./triangle-svg.js";
 import {IconButton} from "./icon-button.js";
-import
-{
-	FilesListRows,
-	LeftBarRow,
-	isListed,
-	filesListArrow,
-	rowName,
-	useNodeRowName,
-	useRenderLimit,
-} from "./left-bar-files-list.js";
+import {FilesListRows, LeftBarRow} from "./left-bar-files-list.js";
+import {filesListArrow, rowName, useNodeRowName} from "./left-bar-files-list-markup.js";
+import {isListed} from "./left-bar-files-list-model.js";
+import {useRenderLimit} from "../hooks/use-render-limit.js";
+import {applyBodyOffset, resizeWidth} from "./left-sidebar-model.js";
 import {leftBarExpansionKey, pageUniqueId, useLeftBarExpansionStore} from "../stores/left-bar-expansions.js";
 import {domkitInputClass} from "./domkit-input.js";
 import {create} from "zustand";
@@ -472,23 +468,6 @@ export function StarredSection({limit: forcedLimit}: {limit?: number})
 			))}
 		</LeftBarSection>
 	);
-}
-
-const MIN_LEFT_BAR_WIDTH = 160;
-
-/** Width after dragging the resize handle from `startX` to `x`, clamped to upstream's 160px minimum. */
-// oxlint-disable-next-line react/only-export-components -- pure helper exported for unit tests; it never changes at runtime
-export function resizeWidth(startWidth: number, startX: number, x: number): number
-{
-	return Math.max(MIN_LEFT_BAR_WIDTH, startWidth + x - startX);
-}
-
-/** Upstream pads the page body by the pinned left bar width so the outline shifts right; drawers overlay. */
-// oxlint-disable-next-line react/only-export-components -- pure helper exported for unit tests; it never changes at runtime
-export function applyBodyOffset(style: Pick<CSSStyleDeclaration, "transition" | "paddingLeft">, offset: number): void
-{
-	style.transition = "padding-left .25s";
-	style.paddingLeft = `${offset}px`;
 }
 
 /** Pinned-mode resize handle: pointer drag on the right edge updates the stored width. */

@@ -5,7 +5,9 @@ import {createPortal} from "react-dom";
 import {markCalendarTooltipSeen, useCalendarTooltipSeen} from "../hooks/use-preferences.js";
 import {Button} from "./button.js";
 import {FaIcon} from "./fa-icons.js";
-import {TippyRoot, measureTooltip, useTippyId} from "./tooltip.js";
+import {TippyRoot} from "./tooltip.js";
+import {measureTooltip} from "./tooltip-model.js";
+import {useTippyId} from "../hooks/use-tooltip.js";
 
 /** Upstream's tippy `offset: [-40, 10]`: 40px left of centered, 10px below the trigger. */
 const SKIDDING = -40;

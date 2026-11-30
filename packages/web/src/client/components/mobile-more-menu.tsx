@@ -14,7 +14,7 @@ import {readJson} from "../read-json.js";
 import {Sheet} from "../stores/sheet.js";
 import {activeZoomedId, useOutlineStore} from "../stores/outline.js";
 import {useUndoStore} from "../undo-history.js";
-import type {FaIconKey} from "./fa-icons.js";
+import type {FaIconKey} from "./fa-icon-defs.js";
 import {FaIcon} from "./fa-icons.js";
 import {useHeaderActions} from "./header-actions.js";
 import {Toggle} from "./toggle.js";

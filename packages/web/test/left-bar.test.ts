@@ -176,10 +176,9 @@ const
 	StarRenameInput,
 	StarredSection,
 	TodayRow,
-	applyBodyOffset,
-	resizeWidth,
 } = await import("../src/client/components/left-sidebar.js");
-const {TRIANGLE_PATH} = await import("../src/client/components/fa-icons.js");
+const {applyBodyOffset, resizeWidth} = await import("../src/client/components/left-sidebar-model.js");
+const {TRIANGLE_PATH} = await import("../src/client/components/triangle-svg.js");
 
 function render(mode: LeftBarMode, hovered = false): string
 {

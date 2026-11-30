@@ -4,7 +4,7 @@ import {locateCell} from "../table-cache.js";
 import type {MirrorsResponse, NodeResponse} from "../../node-types.js";
 import {useDateSettings} from "../hooks/use-preferences.js";
 import {readJson} from "../read-json.js";
-import {buildItemMenu, hasFooter} from "../item-menu-model.js";
+import {buildItemMenu, hasFooter, mirrorBannerOriginalId} from "../item-menu-model.js";
 import {qualifyItemMenu} from "../app-menu.js";
 import {MAIN_PANE_ID} from "../pane-ids.js";
 import type {ItemMenuKey} from "../item-menu-model.js";
@@ -90,18 +90,6 @@ export function MirrorBannerView({count, onSeeThem}: {count: number; onSeeThem: 
 			</a>
 		</div>
 	);
-}
-
-/** The node whose mirrors the banner lists: the original of a mirror, or an original that has mirrors; else none. */
-export function mirrorBannerOriginalId(
-	node: Pick<NodeResponse, "id" | "isMirror" | "hasMirrors" | "originalNodeId">,
-): string | null
-{
-	if (node.isMirror === true)
-	{
-		return node.originalNodeId ?? null;
-	}
-	return node.hasMirrors === true ? node.id : null;
 }
 
 export interface ItemMenuActions

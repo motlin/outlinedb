@@ -22,7 +22,8 @@ vi.stubGlobal(
 	},
 );
 
-const {MirrorBannerView, mirrorBannerOriginalId} = await import("../src/client/components/node-context-menu.js");
+const {MirrorBannerView} = await import("../src/client/components/node-context-menu.js");
+const {mirrorBannerOriginalId} = await import("../src/client/item-menu-model.js");
 
 describe("mirror banner", () =>
 {

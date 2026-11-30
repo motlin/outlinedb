@@ -302,7 +302,8 @@ vi.mock("../src/client/components/icon-button.js", async (importOriginal) =>
 	};
 });
 
-const {TopBar, createPeekController} = await import("../src/client/components/top-bar.js");
+const {TopBar} = await import("../src/client/components/top-bar.js");
+const {createPeekController} = await import("../src/client/components/top-bar-model.js");
 
 const styles = readFileSync(join(import.meta.dirname, "../src/client/styles.css"), "utf8");
 

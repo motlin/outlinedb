@@ -7,8 +7,9 @@ import {readJson} from "../read-json.js";
 import {useOutlineStore} from "../stores/outline.js";
 import {applyAccept, attach, autocompleteSearch, currentQuery, narrowResults, shouldShow} from "../tag-autocomplete.js";
 import type {AutocompleteResult} from "../tag-autocomplete.js";
-import {TagAutocompletePopup, tagPopupInput, tagPopupKey} from "../components/tag-autocomplete-popup.js";
-import type {TagPopupState} from "../components/tag-autocomplete-popup.js";
+import {TagAutocompletePopup} from "../components/tag-autocomplete-popup.js";
+import {tagPopupInput, tagPopupKey} from "../components/tag-autocomplete-popup-model.js";
+import type {TagPopupState} from "../components/tag-autocomplete-popup-model.js";
 
 interface Attached
 {

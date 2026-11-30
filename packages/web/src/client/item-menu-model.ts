@@ -4,7 +4,7 @@
  * engine (`app-menu.ts`); this module supplies the command table and local availability.
  */
 import type {NodeResponse} from "../node-types.js";
-import type {FaIconKey} from "./components/fa-icons.js";
+import type {FaIconKey} from "./components/fa-icon-defs.js";
 import {assembleMenu} from "./app-menu.js";
 import type {AssembledEntry} from "./app-menu.js";
 import {APP_MENU_CONFIG} from "./app-menu-config.js";
@@ -328,4 +328,16 @@ export function itemMenuLeft(hasVisibleChildren: boolean, visualDepth: number): 
 		return "calc(var(--name-left-overhang) - 23px)";
 	}
 	return visualDepth > 1 ? "calc(var(--name-left-overhang) - 55px)" : "calc(var(--name-left-overhang) - 46px)";
+}
+
+/** The node whose mirrors the banner lists: the original of a mirror, or an original that has mirrors; else none. */
+export function mirrorBannerOriginalId(
+	node: Pick<NodeResponse, "id" | "isMirror" | "hasMirrors" | "originalNodeId">,
+): string | null
+{
+	if (node.isMirror === true)
+	{
+		return node.originalNodeId ?? null;
+	}
+	return node.hasMirrors === true ? node.id : null;
 }

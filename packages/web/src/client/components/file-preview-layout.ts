@@ -37,3 +37,17 @@ export function previewWidth({zoomedIn, innerWidth, thumbs, w, pixels}: PreviewW
 	const cap = thumbs ? 200 : 700;
 	return Math.min(innerWidth, Math.min(cap, (w ?? 600) / pixelDensity(pixels)) + 2);
 }
+
+/** Upstream's `--video-width-real`: the video's natural aspect at a height capped to 90% of the window, in px. */
+export function videoWidthCap({
+	videoWidth,
+	videoHeight,
+	innerHeight,
+}: {
+	videoWidth: number;
+	videoHeight: number;
+	innerHeight: number;
+}): number
+{
+	return (videoWidth / videoHeight) * Math.min(videoHeight, innerHeight * 0.9);
+}

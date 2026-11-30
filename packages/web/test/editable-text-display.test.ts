@@ -53,7 +53,7 @@ vi.mock("../src/client/hooks/use-tag-colors.js", () => (
 	useTagColors: () => ({}),
 }));
 
-const {editableText} = await import("../src/client/components/editable-text.js");
+const {editableText} = await import("../src/client/components/editable-text-content.js");
 const {renderDatePills} = await import("../src/client/date-pills.js");
 const {DEFAULT_DATE_SETTINGS} = await import("../src/client/date-settings.js");
 

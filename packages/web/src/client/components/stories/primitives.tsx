@@ -8,7 +8,8 @@ import type {CSSProperties, ReactNode} from "react";
 
 import {expandArrow} from "../expand-arrow.js";
 import {resolveLayoutMode} from "../layout-mode.js";
-import {ItemCheckbox, itemPrefix} from "../item-prefix.js";
+import {ItemCheckbox} from "../item-prefix.js";
+import {itemPrefix} from "../item-prefix-markup.js";
 
 interface BulletDotProps
 {

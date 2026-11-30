@@ -11,8 +11,8 @@ import type {OpErrorBody, Preferences} from "../../node-types.js";
 import {resolveDateSettings} from "../date-settings.js";
 import type {DateSettings} from "../date-settings.js";
 import {readJson} from "../read-json.js";
-import {embedFor, firstLinkHref} from "../components/embeds.js";
-import type {Embed} from "../components/embeds.js";
+import {embedFor, firstLinkHref} from "../components/embeds-model.js";
+import type {Embed} from "../components/embeds-model.js";
 
 export type {Preferences} from "../../node-types.js";
 

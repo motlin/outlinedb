@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState} from "react";
 import type {CSSProperties, KeyboardEvent} from "react";
-import {borderStyle, createSearchBoxController} from "../search-box-model.js";
-import {CLEAR_PATH, COMPACT_INPUT_CLASS, MAGNIFIER_PATH, labelClass} from "./search-box.js";
+import {borderStyle, createSearchBoxController, labelClass} from "../search-box-model.js";
+import {CLEAR_PATH, COMPACT_INPUT_CLASS, MAGNIFIER_PATH} from "./search-box.js";
 
 interface PaneSearchBoxProps
 {

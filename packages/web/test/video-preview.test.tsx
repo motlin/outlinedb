@@ -1,6 +1,7 @@
 import {renderToStaticMarkup} from "react-dom/server";
 import {describe, expect, it} from "vite-plus/test";
-import {VideoPreview, videoWidthCap} from "../src/client/components/video-preview.js";
+import {VideoPreview} from "../src/client/components/video-preview.js";
+import {videoWidthCap} from "../src/client/components/file-preview-layout.js";
 
 describe("videoWidthCap", () =>
 {

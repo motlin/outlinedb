@@ -7,7 +7,7 @@ import type {LayoutHotkeyCommand} from "../layout-hotkeys.js";
 import {normalizeLayoutMode} from "../layout-types.js";
 import {touchesAttr, touchesColor} from "../rich-text.js";
 import type {InlineAttr} from "../rich-text.js";
-import type {SelectionToolbarAction} from "../components/selection-toolbar.js";
+import type {SelectionToolbarAction} from "../components/selection-toolbar-model.js";
 
 /** Whether upstream's selection toolbar (`Lr2`) is shown, and what suppresses it. */
 export interface ToolbarState

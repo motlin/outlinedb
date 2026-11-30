@@ -2,7 +2,7 @@
 // (`zw.autocomplete`) and the `#`/`@` tag rows. Local-only operators are left out, as in search-operators.
 
 import {formatDatePattern} from "@outlinedb/shared";
-import type {FaIconKey} from "../components/fa-icons.js";
+import type {FaIconKey} from "../components/fa-icon-defs.js";
 
 export type AutocompleteIcon =
 	| FaIconKey

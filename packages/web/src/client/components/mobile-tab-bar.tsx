@@ -9,7 +9,7 @@ import {stepNav} from "../navigation.js";
 import {activeZoomedId, useOutlineStore} from "../stores/outline.js";
 import {useSheetStore} from "../stores/sheet.js";
 import {addChildRequest, planPrependChild} from "../tree-ops.js";
-import type {FaIconKey} from "./fa-icons.js";
+import type {FaIconKey} from "./fa-icon-defs.js";
 import {FaIcon} from "./fa-icons.js";
 
 export interface TabBarButton

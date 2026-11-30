@@ -2,16 +2,8 @@ import {createPortal} from "react-dom";
 import {TAG_COLORS} from "../../tag-colors.js";
 import {useCloseOnLocationChange} from "../hooks/use-close-on-location-change.js";
 import type {TagColorName} from "../../tag-colors.js";
-import
-{
-	CANCEL_SWATCH,
-	CancelIcon,
-	SELECTED_BORDER,
-	SWATCH,
-	UNSELECTED_BORDER,
-	capitalize,
-	swatchClick,
-} from "./color-swatches.js";
+import {CANCEL_SWATCH, CancelIcon, SELECTED_BORDER, SWATCH, UNSELECTED_BORDER} from "./color-swatches.js";
+import {capitalize, swatchClick} from "./color-swatches-model.js";
 import {FaIcon} from "./fa-icons.js";
 import {POPUP_Z, popoverBox} from "./flyout/popover-box.js";
 
@@ -27,7 +19,6 @@ import {POPUP_Z, popoverBox} from "./flyout/popover-box.js";
  */
 
 export type {TagColorName};
-export {swatchClick};
 
 interface TagColorPickerProps
 {

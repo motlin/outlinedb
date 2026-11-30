@@ -3,15 +3,14 @@ import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
+import {TippyRoot, TooltipBox} from "../src/client/components/tooltip.js";
 import
 {
-	TippyRoot,
-	TooltipBox,
 	ariaDescribedBy,
 	createTooltipController,
 	tooltipEscaped,
 	tooltipPosition,
-} from "../src/client/components/tooltip.js";
+} from "../src/client/components/tooltip-model.js";
 import {cssBlock, hasSelector} from "./helpers/css-block.js";
 
 const styles = readFileSync(fileURLToPath(new URL("../src/client/styles.css", import.meta.url)), "utf8");

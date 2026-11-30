@@ -13,7 +13,8 @@ vi.mock("../src/client/stores/outline.js", () => (
 	outlineActions: {},
 }));
 
-const {MirrorsDialogView, lodashTruncate, deletionOrder} = await import("../src/client/components/mirrors-dialog.js");
+const {MirrorsDialogView} = await import("../src/client/components/mirrors-dialog.js");
+const {deletionOrder, lodashTruncate} = await import("../src/client/components/mirrors-dialog-model.js");
 
 const data =
 {

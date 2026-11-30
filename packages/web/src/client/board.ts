@@ -238,3 +238,28 @@ export function rowEnterRole(parent: {
 {
 	return parent.parentRendersBoard ? "column" : parent.parentRendersDashboard ? "card" : null;
 }
+
+/** A computed `NNpx` length as a number; 0 for anything else. */
+export function px(length: string): number
+{
+	const value = Number(length.replace("px", ""));
+	return Number.isFinite(value) ? value : 0;
+}
+
+/** `localStorage`, or a no-op store when the browser blocks it. */
+export function safeStorage(): WidthStorage
+{
+	try
+	{
+		return globalThis.localStorage;
+	}
+	catch
+	{
+		return {
+			getItem: () => null,
+			setItem: () =>
+			{
+			},
+		};
+	}
+}

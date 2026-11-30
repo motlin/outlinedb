@@ -1,5 +1,5 @@
 // Slash-menu command catalog (upstream config.slash.menu) and the pure resolver behind the "/" chip.
-import type {FaIconKey} from "./components/fa-icons.js";
+import type {FaIconKey} from "./components/fa-icon-defs.js";
 import {fuzzyMatch, fuzzyScore} from "./std-fuzzy.js";
 
 /** The keys of upstream `config.slash.menu.first()`, in menu order. */

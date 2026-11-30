@@ -1,5 +1,6 @@
 import {Children, cloneElement, isValidElement, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import type {CSSProperties, ReactElement, ReactNode, Ref} from "react";
+import {menuMaxHeight} from "./flyout-style.js";
 import type {MenuItemProps} from "./menu-item.js";
 import {menuFocusStep, menuKeyboard} from "./menu-keyboard.js";
 import type {MenuFocusKey, MenuFocusStep, MenuKeyboardState} from "./menu-keyboard.js";
@@ -40,20 +41,6 @@ function navigableIndices(children: readonly ReactNode[]): number[]
 function keepsOpen(onSelect: (() => unknown) | undefined): boolean
 {
 	return Boolean(onSelect?.());
-}
-
-/** Upstream `--menu-max-h`: `<n>px` for a number, a px string as-is, otherwise the viewport cap. */
-export function menuMaxHeight(maxHeight: number | string | undefined): string
-{
-	if (maxHeight === undefined || maxHeight === "" || maxHeight === 0)
-	{
-		return "calc(100vh - 50px)";
-	}
-	if (typeof maxHeight === "number")
-	{
-		return `${maxHeight}px`;
-	}
-	return maxHeight.endsWith("px") ? maxHeight : "calc(100vh - 50px)";
 }
 
 export interface MenuBodyProps

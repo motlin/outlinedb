@@ -1,7 +1,8 @@
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {describe, expect, it, afterEach, beforeEach, vi} from "vite-plus/test";
-import {DateAutocompleteFlyout, dateAutocompleteKeyAction} from "../src/client/components/date-autocomplete.js";
+import {DateAutocompleteFlyout} from "../src/client/components/date-autocomplete.js";
+import {dateAutocompleteKeyAction} from "../src/client/hooks/use-date-autocomplete.js";
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 import {cssBlock} from "./helpers/css-block.js";

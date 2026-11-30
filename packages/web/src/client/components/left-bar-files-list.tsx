@@ -1,167 +1,21 @@
 import {QueryClientContext} from "@tanstack/react-query";
 import type {QueryClient} from "@tanstack/react-query";
-import {memo, useContext, useEffect, useRef, useState} from "react";
-import type {CSSProperties, MouseEvent as ReactMouseEvent, ReactNode} from "react";
+import {memo, useContext, useRef, useState} from "react";
+import type {MouseEvent as ReactMouseEvent, ReactNode} from "react";
 import {startLeftBarRowDrag} from "../hooks/use-bullet-drag.js";
 import {isValidLeftBarParent, planLeftBarDrop, rowMovingStyle} from "../left-bar-drop.js";
 import {readChildren, readNode} from "../node-cache.js";
 import {useStableNavigate} from "../hooks/use-stable-navigate.js";
 import type {NodeResponse} from "../../node-types.js";
-import {dayPageDateId, friendlyDayPrefix} from "../calendar-page-date.js";
-import {useDayPrefix} from "../hooks/use-calendar-settings.js";
 import {useChildren} from "../hooks/use-nodes.js";
-import {useDateSettings} from "../hooks/use-preferences.js";
-import {renderDatePills} from "../date-pills.js";
-import type {DateSettings} from "../date-settings.js";
-import {addMonolithGuards} from "../monolith-guards.js";
+import {useRenderLimit} from "../hooks/use-render-limit.js";
 import {nodeUrl} from "../navigation.js";
 import {leftBarExpansionKey, pageUniqueId, useLeftBarExpansionStore} from "../stores/left-bar-expansions.js";
 import type {LeftBarSectionName} from "../stores/left-bar-expansions.js";
 import {useOutlineStore} from "../stores/outline.js";
 import {rowHasChildren} from "../tree-ops.js";
-import {triangleSvg} from "./fa-icons.js";
-
-type ArrowStyle = CSSProperties & Record<"--opacity" | "--hover-opacity", number>;
-
-/**
- * Upstream's FilesList arrow opacities (`kx4` k1/y1): a row with no potentially visible
- * children is dimmer, and the current row is brighter than its siblings.
- */
-function filesListArrowStyle(noChildren: boolean, current: boolean): ArrowStyle
-{
-	if (noChildren)
-	{
-		return {
-			"--opacity": current ? 0.2 : 0.15,
-			"--hover-opacity": current ? 0.65 : 0.45,
-		};
-	}
-	return {
-		"--opacity": current ? 0.65 : 0.45,
-		"--hover-opacity": 1,
-	};
-}
-
-/** Upstream's FilesList row filter (`Sh2` + `WF.Item.empty`): completed rows hide unless shown, empty rows always do. */
-// oxlint-disable-next-line react/only-export-components -- pure helper shared with the Starred section
-export function isListed(node: NodeResponse, showCompleted: boolean): boolean
-{
-	if (node.completedAt !== null && !showCompleted)
-	{
-		return false;
-	}
-	// `WF.Item.empty`'s `item:is-empty` middlewares: a divider or a live file row is never empty.
-	if (node.data.layoutMode === "divider" || node.attachment?.isDeleted === false)
-	{
-		return true;
-	}
-	return Boolean(node.name) || Boolean(node.note) || node.hasChildren !== false;
-}
-
-/**
- * A name fragment: stored HTML keeps its colors and formatting; plain text (a custom star name) is escaped. A plain
- * element, not a component, so a row mounts no fiber for it.
- */
-export function rowName({
-	html,
-	text,
-	dates,
-	prefix,
-}: {
-	/** Stored name HTML; `""` renders the label span empty, as upstream's tj4 does beside an `item:icon`. */
-	html?: string;
-	text?: string;
-	/** Render stored `<time>` markup as date pills with these settings, as outline rows do. */
-	dates?: DateSettings;
-	/** Upstream's `item:icon` before the label: the friendly day prefix (`Today, `) or a divider's ruler. */
-	prefix?: ReactNode;
-})
-{
-	const shown = html !== undefined && dates !== undefined ? addMonolithGuards(renderDatePills(html, dates)) : html;
-	return (
-		<>
-			{prefix}
-			<span
-				style={
-				{
-					pointerEvents: "none",
-					whiteSpace: "nowrap",
-				}}
-			>
-				{shown === undefined ? (
-					<span className="innerContentContainer">{text}</span>
-				) : shown === "" ? null : (
-					<span
-						className="innerContentContainer"
-						// oxlint-disable-next-line react/no-danger -- node names are stored HTML; colors and formatting must survive
-						dangerouslySetInnerHTML={
-						{
-							__html: shown,
-						}}
-					/>
-				)}
-			</span>
-		</>
-	);
-}
-
-/**
- * A node's left-bar label: its rich name with date pills, after upstream's `item:icon` (a divider's ruler, or `Today, `
- * on a calendar day node). An empty name reads "Untitled" only without an icon, as upstream's tj4.
- */
-export function useNodeRowName(node: Pick<NodeResponse, "name" | "calendar" | "data"> | undefined)
-{
-	const dates = useDateSettings();
-	const dayPrefix = useDayPrefix(undefined);
-	const [now] = useState(() => new Date());
-	const dateId = node === undefined ? null : dayPageDateId(node);
-	const friendly = dateId !== null && dayPrefix ? friendlyDayPrefix(dateId, now) : null;
-	const icon =
-		node?.data.layoutMode === "divider" ? (
-			<hr className="min-w-l w-full h-px border-0 border-t border-solid border-color text-center m-0 mt-xs" />
-		) : friendly === null ? null : (
-			`${friendly}, `
-		);
-	const name = node?.name ?? "";
-	return rowName(
-		{
-			html: name === "" && icon === null ? "Untitled" : name,
-			dates,
-			prefix: icon,
-		},
-	);
-}
-
-/** The expand triangle; clicks toggle without following the row's link. A plain element, not a component. */
-export function filesListArrow({
-	expanded,
-	noChildren,
-	current,
-	onToggle,
-}: {
-	expanded: boolean;
-	noChildren: boolean;
-	current: boolean;
-	onToggle: () => void;
-})
-{
-	return (
-		// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- verbatim upstream markup: a plain clickable div arrow
-		<div
-			className={`flex shrink-0 items-center justify-center opacity-[var(--opacity)] hover:opacity-[var(--hover-opacity)] arrow ${expanded ? "expanded" : ""}`}
-			data-left-bar-controls
-			onClick={(event) =>
-			{
-				event.stopPropagation();
-				event.preventDefault();
-				onToggle();
-			}}
-			style={filesListArrowStyle(noChildren, current)}
-		>
-			<div>{triangleSvg("block transition-transform duration-200 ease-base [.expanded_&]:rotate-90")}</div>
-		</div>
-	);
-}
+import {filesListArrow, useNodeRowName} from "./left-bar-files-list-markup.js";
+import {isListed} from "./left-bar-files-list-model.js";
 
 /** What a left-bar row knows about itself as a drop target and drag source. */
 interface LeftBarDropItem
@@ -380,66 +234,6 @@ function leftBarRowLink(
 export function LeftBarRow(props: LeftBarRowProps)
 {
 	return leftBarRowLink(props, useLeftBarRowState());
-}
-
-const ROW_HEIGHT = 32;
-const LIMIT_PADDING = 100;
-const LIMIT_HYSTERESIS = 40;
-
-/** Upstream's FilesList render limit: rows to the bottom of the scroller's viewport, plus 100. */
-export function renderLimit({
-	scrollTop,
-	offsetHeight,
-	rulerOffsetTop,
-}: {
-	scrollTop: number;
-	offsetHeight: number;
-	rulerOffsetTop: number;
-}): number
-{
-	return Math.ceil(Math.max(0, scrollTop + offsetHeight - rulerOffsetTop) / ROW_HEIGHT) + LIMIT_PADDING;
-}
-
-/** The limit is only replaced when it moves by more than 40, as upstream. */
-export function nextLimit(current: number, computed: number): number
-{
-	return Math.abs(computed - current) > LIMIT_HYSTERESIS ? computed : current;
-}
-
-/** Tracks the render limit of the list whose ruler element `ruler` is, from its `.scroller` ancestor. */
-export function useRenderLimit(ruler: {current: HTMLElement | null}): number
-{
-	// Upstream's lj4 starts at 0: the first paint renders no rows and the mount effect sets the real limit.
-	const [limit, setLimit] = useState(0);
-	useEffect(() =>
-	{
-		const element = ruler.current;
-		const scroller = element?.closest<HTMLElement>(".scroller");
-		const update = () =>
-		{
-			if (!element || !scroller)
-			{
-				return;
-			}
-			const computed = renderLimit(
-				{
-					scrollTop: scroller.scrollTop,
-					offsetHeight: scroller.offsetHeight,
-					rulerOffsetTop: element.offsetTop,
-				},
-			);
-			setLimit((current) => nextLimit(current, computed));
-		};
-		update();
-		scroller?.addEventListener("scroll", update);
-		window.addEventListener("resize", update);
-		return () =>
-		{
-			scroller?.removeEventListener("scroll", update);
-			window.removeEventListener("resize", update);
-		};
-	}, [ruler]);
-	return limit;
 }
 
 /**

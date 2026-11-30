@@ -49,7 +49,7 @@ vi.mock("../src/client/hooks/use-tag-colors.js", () => (
 const {act, createElement} = await import("react");
 const {createRoot} = await import("react-dom/client");
 const {QueryClient, QueryClientProvider} = await import("@tanstack/react-query");
-const {editableText} = await import("../src/client/components/editable-text.js");
+const {editableText} = await import("../src/client/components/editable-text-content.js");
 const {useOutlineStore} = await import("../src/client/stores/outline.js");
 
 let root: Root | undefined;

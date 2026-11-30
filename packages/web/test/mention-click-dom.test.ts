@@ -56,7 +56,7 @@ vi.mock("../src/client/hooks/use-pane-search.js", () => (
 const {act, createElement} = await import("react");
 const {createRoot} = await import("react-dom/client");
 const {QueryClient, QueryClientProvider} = await import("@tanstack/react-query");
-const {editableText} = await import("../src/client/components/editable-text.js");
+const {editableText} = await import("../src/client/components/editable-text-content.js");
 const {accountKeys} = await import("../src/client/hooks/use-account.js");
 
 let root: Root | undefined;

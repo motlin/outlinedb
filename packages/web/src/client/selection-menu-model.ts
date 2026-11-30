@@ -1,6 +1,6 @@
 import {assembleMenu} from "./app-menu.js";
 import {APP_MENU_CONFIG} from "./app-menu-config.js";
-import type {FaIconKey} from "./components/fa-icons.js";
+import type {FaIconKey} from "./components/fa-icon-defs.js";
 
 interface SelectionMenuDef
 {
