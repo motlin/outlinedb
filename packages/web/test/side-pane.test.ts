@@ -906,7 +906,21 @@ describe("side pane layout CSS", () =>
 
 	it("has upstream's print:overflow-visible utility, which the html lock carries while panes are open", () =>
 	{
-		expect(styles).toContain("@media print\n{\n\t.print\\:overflow-visible\n\t{\n\t\toverflow: visible;\n\t}\n}");
+		const tw = readFileSync(fileURLToPath(new URL("../src/client/wf-tailwind.css", import.meta.url)), "utf8");
+		expect(
+			{
+				rule: cssBlock(tw, String.raw`.print\:overflow-visible`),
+				inPrintMedia: /@media print \{[^@]*\n {2}\.print\\:overflow-visible \{/u.test(tw),
+			},
+		).toStrictEqual(
+			{
+				rule:
+				{
+					overflow: "visible",
+				},
+				inPrintMedia: true,
+			},
+		);
 	});
 
 	it("no longer borders the panes, pads their scrollers or styles the old resize handle", () =>

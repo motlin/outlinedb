@@ -1571,43 +1571,6 @@ body.moving .expand
 	background-color: transparent;
 }
 
-/* Upstream's Found Dates project: arbitrary classes its Tailwind build has but the cloned layer lacks. */
-.\[\&_\>\.name\]\:text-tertiary > .name
-{
-	color: var(--wf-text-tertiary);
-}
-
-.\[\&_\>\.name\>\.itemMenu\]\:hidden > .name > .itemMenu
-{
-	display: none;
-}
-
-/* Upstream's board columns, cards and card rows: `.itemMenu` placement classes newer than the cloned layer. */
-.\[\&\>\.name\>\.itemMenu\]\:left-auto > .name > .itemMenu
-{
-	left: auto;
-}
-
-.\[\&\>\.name\>\.itemMenu\]\:-right-\[28px\] > .name > .itemMenu
-{
-	right: -28px;
-}
-
-.\[\&\>\.name\>\.itemMenu\]\:-right-\[36px\] > .name > .itemMenu
-{
-	right: -36px;
-}
-
-.\[\&\>\.name\>\.itemMenu\]\:z-\[1\] > .name > .itemMenu
-{
-	z-index: 1;
-}
-
-.\[\&\>\.name\>\.itemMenu\]\:\!pt-0 > .name > .itemMenu
-{
-	padding-top: 0 !important;
-}
-
 /* Upstream's Backlinks section: the references root's label and bullet are tertiary gray. */
 .references > .name > .content
 {
@@ -4372,15 +4335,6 @@ body.moving .itemMenu
 {
 	position: static;
 	flex-shrink: 0;
-}
-
-/* Upstream Tailwind utility the cloned layer lacks: the html lock while panes are open (pane-document-lock.ts). */
-@media print
-{
-	.print\:overflow-visible
-	{
-		overflow: visible;
-	}
 }
 
 /* Date surfaces: the pieces of upstream's css_reset and wf-base the date popup and the autocomplete flyout lean on

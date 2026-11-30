@@ -2,7 +2,7 @@ import {describe, expect, it} from "vite-plus/test";
 import {createHash} from "node:crypto";
 import {readFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
-import {cssBlock} from "./helpers/css-block.js";
+import {cssBlock, cssPreludes} from "./helpers/css-block.js";
 
 function readSource(relative: string): string
 {
@@ -10,13 +10,14 @@ function readSource(relative: string): string
 }
 
 const tw = readSource("../src/client/wf-tailwind.css");
+const styles = readSource("../src/client/styles.css");
 
-// Fingerprint of upstream css_tailwind.7d94a432a83c.css after its leading comment, minus DROPPED_RULE, with
-// the trailing blank line trimmed. Pinned here so the check runs without the 141 kB upstream file checked in.
+// Fingerprint of upstream css_tailwind.daa56a5b9e7d.css after its leading comment, minus DROPPED_RULE, with
+// the trailing blank line trimmed. Pinned here so the check runs without the 136 kB upstream file checked in.
 const UPSTREAM_BODY =
 {
-	length: 140_608,
-	sha256: "99a74ff87917a8fb9ccc7b8de959f9043366dccda7a5457c92a8ffa4e3ad7f19",
+	length: 135_405,
+	sha256: "bc02c6cbfd69836a4884e769fc1b8ea24b6a73fae7de5d90a52894f277568c3c",
 };
 
 // lightningcss cannot minify this rule (an unexpanded JS template literal upstream), so the port drops it.
@@ -195,6 +196,22 @@ const SAMPLE_RULES: Record<string, Record<string, string>> =
 	{
 		"min-height": "var(--wf-header-height)",
 	},
+	".focus\\:outline-\\[var\\(--wf-border-tint\\)\\]:focus":
+	{
+		"outline-color": "var(--wf-border-tint)",
+	},
+	".accent-\\[var\\(--wf-text-tint\\)\\]":
+	{
+		"accent-color": "var(--wf-text-tint)",
+	},
+	".min-w-\\[220px\\]":
+	{
+		"min-width": "220px",
+	},
+	".\\[\\&\\>\\.name\\>\\.itemMenu\\]\\:-right-\\[28px\\]>.name>.itemMenu":
+	{
+		right: "-28px",
+	},
 	// Still used by components/side-pane.tsx; upstream dropped them, so they live in a local appendix.
 	".box-content":
 	{
@@ -204,6 +221,108 @@ const SAMPLE_RULES: Record<string, Record<string, string>> =
 	{
 		"min-width": "350px",
 	},
+	// Dropped by daa56a5b9e7d but still used locally, so the appendix keeps 7d94a432a83c's declarations.
+	".\\[\\&\\.children\\]\\:\\!pl-0.children":
+	{
+		"padding-left": "0px !important",
+	},
+	".\\[\\&\\.children\\]\\:ml-0.children":
+	{
+		"margin-left": "0px",
+	},
+	".\\[\\&\\>\\.toggle\\.on\\>div\\:first-child\\>div\\]\\:\\!translate-x-\\[15px\\]>.toggle.on>div:first-child>div":
+	{
+		"--tw-translate-x": "15px !important",
+		transform: `${TRANSFORM} !important`,
+	},
+	".\\[\\&\\>\\.toggle\\>div\\:first-child\\>div\\]\\:\\!h-\\[15px\\]>.toggle>div:first-child>div":
+	{
+		height: "15px !important",
+	},
+	".\\[\\&\\>\\.toggle\\>div\\:first-child\\>div\\]\\:\\!w-\\[15px\\]>.toggle>div:first-child>div":
+	{
+		width: "15px !important",
+	},
+	".\\[\\&\\>\\.toggle\\>div\\:first-child\\]\\:\\!box-border>.toggle>div:first-child":
+	{
+		"box-sizing": "border-box !important",
+	},
+	".\\[\\&\\>\\.toggle\\>div\\:first-child\\]\\:\\!h-\\[21px\\]>.toggle>div:first-child":
+	{
+		height: "21px !important",
+	},
+	".\\[\\&\\>\\.toggle\\>div\\:first-child\\]\\:\\!p-\\[3px\\]>.toggle>div:first-child":
+	{
+		padding: "3px !important",
+	},
+	".\\[\\&\\>\\.toggle\\>div\\:first-child\\]\\:\\!rounded-pill>.toggle>div:first-child":
+	{
+		"border-radius": "9999px !important",
+	},
+	".\\[\\&\\>\\.toggle\\>div\\:first-child\\]\\:\\!w-\\[36px\\]>.toggle>div:first-child":
+	{
+		width: "36px !important",
+	},
+	".\\[\\&\\>\\.toggle\\>div\\:last-child\\]\\:hidden>.toggle>div:last-child":
+	{
+		display: "none",
+	},
+	".\\[\\&\\>\\.toggle\\]\\:\\!gap-0>.toggle":
+	{
+		gap: "0px !important",
+	},
+	".is-mobile .mobile\\:h-\\[22px\\]":
+	{
+		height: "22px",
+	},
+	".is-mobile .mobile\\:rounded-\\[16px\\]":
+	{
+		"border-radius": "16px",
+	},
+	".is-mobile .mobile\\:translate-x-\\[22px\\]":
+	{
+		"--tw-translate-x": "22px",
+		transform: TRANSFORM,
+	},
+	".is-mobile .mobile\\:w-\\[22px\\]":
+	{
+		width: "22px",
+	},
+	".is-mobile .mobile\\:w-\\[44px\\]":
+	{
+		width: "44px",
+	},
+	".translate-x-\\[10px\\]":
+	{
+		"--tw-translate-x": "10px",
+		transform: TRANSFORM,
+	},
+	".w-\\[10px\\]":
+	{
+		width: "10px",
+	},
+	".bottom-\\[0px\\]":
+	{
+		bottom: "0px",
+	},
+	".is-desktop .desktop\\:w-\\[220px\\]":
+	{
+		width: "220px",
+	},
+	".left-sal":
+	{
+		left: "var(--safe-area-inset-left)",
+	},
+	".w-px":
+	{
+		width: "1px",
+	},
+	".shadow-\\[0_2px_10px_rgba\\(0\\2c 0\\2c 0\\2c 0\\.5\\)\\]":
+	{
+		"--tw-shadow": "0 2px 10px rgba(0,0,0,0.5)",
+		"--tw-shadow-colored": "0 2px 10px var(--tw-shadow-color)",
+		"box-shadow": "var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)",
+	},
 };
 
 describe("wf-tailwind.css", () =>
@@ -211,6 +330,19 @@ describe("wf-tailwind.css", () =>
 	it.each(Object.entries(SAMPLE_RULES))("defines upstream rule %s", (selector, expected) =>
 	{
 		expect(cssBlock(tw, selector)).toStrictEqual(expected);
+	});
+
+	it("leaves no hand-ported copy of a layer utility in styles.css", () =>
+	{
+		const ported = [
+			String.raw`.\[\&\>\.name\>\.itemMenu\]\:`,
+			String.raw`.\[\&_\>\.name\]\:text-tertiary`,
+			String.raw`.\[\&_\>\.name\>\.itemMenu\]\:hidden`,
+			String.raw`.print\:overflow-visible`,
+		];
+		expect(
+			cssPreludes(styles).filter((prelude) => ported.some((selector) => prelude.includes(selector))),
+		).toStrictEqual([]);
 	});
 
 	it("nests sm:flex inside the 640px media query", () =>

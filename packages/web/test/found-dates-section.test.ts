@@ -416,16 +416,16 @@ describe("OutlineChildren Found Dates section", () =>
 	});
 });
 
-const styles = readFileSync(fileURLToPath(new URL("../src/client/styles.css", import.meta.url)), "utf8");
+const tw = readFileSync(fileURLToPath(new URL("../src/client/wf-tailwind.css", import.meta.url)), "utf8");
 
 describe("Found Dates styles", () =>
 {
-	it("styles upstream's arbitrary classes: a tertiary name and no item menu", () =>
+	it("gets upstream's arbitrary classes from the Tailwind layer: a tertiary name and no item menu", () =>
 	{
 		expect(
 			{
-				name: cssBlock(styles, String.raw`.\[\&_\>\.name\]\:text-tertiary > .name`),
-				menu: cssBlock(styles, String.raw`.\[\&_\>\.name\>\.itemMenu\]\:hidden > .name > .itemMenu`),
+				name: cssBlock(tw, String.raw`.\[\&_\>\.name\]\:text-tertiary >.name`),
+				menu: cssBlock(tw, String.raw`.\[\&_\>\.name\>\.itemMenu\]\:hidden >.name>.itemMenu`),
 			},
 		).toStrictEqual(
 			{
