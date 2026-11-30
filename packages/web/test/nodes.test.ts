@@ -11,6 +11,8 @@ import
 	stampImportTime,
 	TRANSACTION_TIMEOUT_MS,
 	CacheService,
+	LocalTreeWriter,
+	OutboxRecorder,
 	readPendingAccountOutbox,
 	readPendingOutbox,
 	replaceExpansion,
@@ -239,6 +241,45 @@ describe("nodes changes route", () =>
 					{
 						P1: ["P1c1"],
 					},
+				},
+			);
+		});
+
+		it("answers a completed original with its live mirrors and their parents' children", async () =>
+		{
+			const {db, cacheService, changes} = setup(2);
+			const seededAt = Date.now();
+			vi.setSystemTime(T0);
+			cacheService.insertNode(apiNode("M", "P1", 2), "P1");
+			recordMirror(db, "P0c0", "M");
+			vi.setSystemTime(seededAt);
+			const seeded = await changes(null);
+			new LocalTreeWriter(
+				db,
+				{
+					outbox: new OutboxRecorder(),
+				},
+			).completeNode("M");
+
+			const {body} = await changes(seeded.body.latest);
+
+			const mirror = body.children.find(({parentId}) => parentId === "P1")?.nodes.find(({id}) => id === "M");
+			expect(
+				{
+					...shape(body),
+					mirrorCompletedAt: typeof mirror?.completedAt,
+				},
+			).toStrictEqual(
+				{
+					reset: false,
+					changedIds: new Set(["P0c0", "M"]),
+					deletedIds: new Set(),
+					children:
+					{
+						P0: ["P0c0", "P0c1"],
+						P1: ["P1c0", "P1c1", "M"],
+					},
+					mirrorCompletedAt: "number",
 				},
 			);
 		});

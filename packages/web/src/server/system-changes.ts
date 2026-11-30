@@ -143,8 +143,8 @@ function mirrorsOf(database: Database, content: ReturnType<typeof changedIn>)
 
 /**
  * Ids of nodes whose search row may have changed after `since`, or undefined when more than `limit` did:
- * changed content, metadata, mirror links, references roots or AI metadata, plus live mirrors of a changed original
- * (a mirror shows its original's text). Each leg is its own query, because a Durable Object's SQLite rejects
+ * changed content, metadata, mirror links, references roots or AI metadata, plus live mirrors of an original whose
+ * content or metadata changed (a mirror shows its original's text, completion and layout). Each leg is its own query, because a Durable Object's SQLite rejects
  * compound selects with more than a few terms.
  */
 export function changedNodeIds(database: Database, since: number, limit: number): Set<string> | undefined
@@ -170,8 +170,13 @@ export function changedNodeIds(database: Database, since: number, limit: number)
 		return rows.length <= limit && ids.size <= limit;
 	};
 	const content = changedIn(database, nodeContent, nodeContent.id, since);
-	const others = SEARCH_ROW_TABLES.slice(1).map(([table, id]) => changedIn(database, table, id, since));
-	return collect(content) && collect(mirrorsOf(database, content)) && others.every((query) => collect(query))
+	const metadata = changedIn(database, nodeMetadata, nodeMetadata.nodeId, since);
+	const others = SEARCH_ROW_TABLES.slice(2).map(([table, id]) => changedIn(database, table, id, since));
+	return collect(content) &&
+		collect(mirrorsOf(database, content)) &&
+		collect(metadata) &&
+		collect(mirrorsOf(database, metadata)) &&
+		others.every((query) => collect(query))
 		? ids
 		: undefined;
 }
@@ -208,7 +213,10 @@ const WATERMARK = /^\d{1,16}$/u;
 /** What changed after a {@link changeWatermark}. */
 export interface ChangesAfter
 {
-	/** The changed node ids, each once, plus live mirrors of a changed original (a mirror shows its original's text). */
+	/**
+	 * The changed node ids, each once, plus live mirrors of an original whose content or metadata changed (a mirror
+	 * shows its original's text, completion and layout).
+	 */
 	ids: Set<string>;
 	/** The parents of changed node_content versions closed after the watermark: what a move or delete left. */
 	formerParents: Set<string | null>;

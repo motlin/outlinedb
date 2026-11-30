@@ -3,6 +3,7 @@ import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {NodeResponse} from "../src/node-types.js";
+import {applyNodeChanges} from "../src/client/change-feed.js";
 import {nodeKeys, renderedCopyIds} from "../src/client/node-cache.js";
 import {undoHistory} from "../src/client/undo-history.js";
 
@@ -274,6 +275,70 @@ describe("toggling completion on a mirror", () =>
 			expect(queryClient.isMutating()).toBe(0);
 		});
 		expect(snapshot(queryClient)).toStrictEqual(before);
+	});
+});
+
+describe("a change-feed read after the original completed elsewhere", () =>
+{
+	it("turns each cached mirror the response lists done, with its parent's flag", () =>
+	{
+		const queryClient = seeded();
+		const done = (id: string, parent: string, mirror: boolean) =>
+			node(
+				{
+					id,
+					parent_id: parent,
+					completedAt: 1000,
+					...(mirror
+						?
+							{
+								isMirror: true,
+								originalNodeId: "O",
+							}
+						: {}),
+				},
+			);
+
+		applyNodeChanges(
+			queryClient,
+			{
+				latest: "1",
+				reset: false,
+				changedIds: ["O", "M1", "M2"],
+				deletedIds: [],
+				children: [
+					{
+						parentId: "A",
+						nodes: [done("O", "A", false)],
+					},
+					{
+						parentId: "B",
+						nodes: [done("M1", "B", true)],
+					},
+					{
+						parentId: "C",
+						nodes: [done("M2", "C", true)],
+					},
+				],
+			},
+		);
+
+		expect(snapshot(queryClient)).toStrictEqual(
+			{
+				done:
+				{
+					O: true,
+					M1: true,
+					M2: true,
+				},
+				uncompletedChildren:
+				{
+					A: false,
+					B: false,
+					C: false,
+				},
+			},
+		);
 	});
 });
 
