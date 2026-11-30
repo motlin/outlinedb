@@ -1192,6 +1192,7 @@ describe("Settings dialog", () =>
 		const toggle = section("Features").querySelector<HTMLElement>("label.toggle");
 		const classes = collapse(toggle?.className ?? "");
 		const html = toggle?.innerHTML;
+		const control = toggle?.parentElement?.className;
 		await run(() =>
 		{
 			toggle?.click();
@@ -1201,6 +1202,7 @@ describe("Settings dialog", () =>
 				labels: rowLabels("Features"),
 				classes,
 				html,
+				control,
 				set: calls.setShowKeyboardShortcuts.mock.calls,
 				bar: [calls.toggleRightBar.mock.calls, calls.toggleRightBarCollapsed.mock.calls],
 			},
@@ -1209,6 +1211,7 @@ describe("Settings dialog", () =>
 				labels: ["Keyboard shortcuts helper"],
 				classes: "toggle off inline-flex items-center gap-l shrink-0 showKeyboardShortcuts cursor-pointer",
 				html: '<div class="inline-flex shrink-0 box-border w-[36px] h-[21px] p-[3px] rounded-pill\n        bg-tertiary"><div class="w-[15px] h-[15px] rounded-circle bg-white transition-transform duration-300\n          "></div></div>',
+				control: "\n    shrink-0\n    [&_.menu>div:first-child>div]:!h-2xl\n  ",
 				set: [[true]],
 				bar: [[], []],
 			},

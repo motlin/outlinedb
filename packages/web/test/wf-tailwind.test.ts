@@ -230,47 +230,6 @@ const SAMPLE_RULES: Record<string, Record<string, string>> =
 	{
 		"margin-left": "0px",
 	},
-	".\\[\\&\\>\\.toggle\\.on\\>div\\:first-child\\>div\\]\\:\\!translate-x-\\[15px\\]>.toggle.on>div:first-child>div":
-	{
-		"--tw-translate-x": "15px !important",
-		transform: `${TRANSFORM} !important`,
-	},
-	".\\[\\&\\>\\.toggle\\>div\\:first-child\\>div\\]\\:\\!h-\\[15px\\]>.toggle>div:first-child>div":
-	{
-		height: "15px !important",
-	},
-	".\\[\\&\\>\\.toggle\\>div\\:first-child\\>div\\]\\:\\!w-\\[15px\\]>.toggle>div:first-child>div":
-	{
-		width: "15px !important",
-	},
-	".\\[\\&\\>\\.toggle\\>div\\:first-child\\]\\:\\!box-border>.toggle>div:first-child":
-	{
-		"box-sizing": "border-box !important",
-	},
-	".\\[\\&\\>\\.toggle\\>div\\:first-child\\]\\:\\!h-\\[21px\\]>.toggle>div:first-child":
-	{
-		height: "21px !important",
-	},
-	".\\[\\&\\>\\.toggle\\>div\\:first-child\\]\\:\\!p-\\[3px\\]>.toggle>div:first-child":
-	{
-		padding: "3px !important",
-	},
-	".\\[\\&\\>\\.toggle\\>div\\:first-child\\]\\:\\!rounded-pill>.toggle>div:first-child":
-	{
-		"border-radius": "9999px !important",
-	},
-	".\\[\\&\\>\\.toggle\\>div\\:first-child\\]\\:\\!w-\\[36px\\]>.toggle>div:first-child":
-	{
-		width: "36px !important",
-	},
-	".\\[\\&\\>\\.toggle\\>div\\:last-child\\]\\:hidden>.toggle>div:last-child":
-	{
-		display: "none",
-	},
-	".\\[\\&\\>\\.toggle\\]\\:\\!gap-0>.toggle":
-	{
-		gap: "0px !important",
-	},
 	".is-mobile .mobile\\:h-\\[22px\\]":
 	{
 		height: "22px",

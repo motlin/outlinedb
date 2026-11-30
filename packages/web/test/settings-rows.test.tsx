@@ -9,8 +9,7 @@ function collapse(value: string): string
 	return value.replaceAll(/\s+/gu, " ").trim();
 }
 
-const CONTROL =
-	"shrink-0 [&_.menu>div:first-child>div]:!h-2xl [&>.toggle]:!gap-0 [&>.toggle>div:first-child]:!box-border [&>.toggle>div:first-child]:!h-[21px] [&>.toggle>div:first-child]:!w-[36px] [&>.toggle>div:first-child]:!p-[3px] [&>.toggle>div:first-child]:!rounded-pill [&>.toggle>div:first-child>div]:!h-[15px] [&>.toggle>div:first-child>div]:!w-[15px] [&>.toggle.on>div:first-child>div]:!translate-x-[15px]";
+const CONTROL = "shrink-0 [&_.menu>div:first-child>div]:!h-2xl";
 
 describe("settings rows", () =>
 {

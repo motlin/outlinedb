@@ -35,9 +35,8 @@
 /*
  * Local appendix: dropped upstream, still used locally until their owners
  * switch to upstream's new classes (side-pane: panes; board-classes:
- * board-layout; toggle/settings-rows: domkit-toggle-redesign;
- * calendar-picker-settings, calendar-layout-view: date-picker; dialog-shell:
- * dialog-safe-area-insets; left-sidebar edge: left-sidebar). Rules after
+ * board-layout; calendar-picker-settings, calendar-layout-view: date-picker;
+ * dialog-shell: dialog-safe-area-insets; left-sidebar edge: left-sidebar). Rules after
  * .min-w-[350px] are verbatim from css_tailwind.7d94a432a83c.css.
  */
 .box-content {
@@ -106,47 +105,6 @@
 
 .\[\&\.children\]\:\!pl-0.children {
   padding-left: 0px !important
-}
-
-.\[\&\>\.toggle\.on\>div\:first-child\>div\]\:\!translate-x-\[15px\]>.toggle.on>div:first-child>div {
-  --tw-translate-x: 15px !important;
-  transform: translate(var(--tw-translate-x), var(--tw-translate-y)) rotate(var(--tw-rotate)) skewX(var(--tw-skew-x)) skewY(var(--tw-skew-y)) scaleX(var(--tw-scale-x)) scaleY(var(--tw-scale-y)) !important
-}
-
-.\[\&\>\.toggle\>div\:first-child\>div\]\:\!h-\[15px\]>.toggle>div:first-child>div {
-  height: 15px !important
-}
-
-.\[\&\>\.toggle\>div\:first-child\>div\]\:\!w-\[15px\]>.toggle>div:first-child>div {
-  width: 15px !important
-}
-
-.\[\&\>\.toggle\>div\:first-child\]\:\!box-border>.toggle>div:first-child {
-  box-sizing: border-box !important
-}
-
-.\[\&\>\.toggle\>div\:first-child\]\:\!h-\[21px\]>.toggle>div:first-child {
-  height: 21px !important
-}
-
-.\[\&\>\.toggle\>div\:first-child\]\:\!w-\[36px\]>.toggle>div:first-child {
-  width: 36px !important
-}
-
-.\[\&\>\.toggle\>div\:first-child\]\:\!rounded-pill>.toggle>div:first-child {
-  border-radius: 9999px !important
-}
-
-.\[\&\>\.toggle\>div\:first-child\]\:\!p-\[3px\]>.toggle>div:first-child {
-  padding: 3px !important
-}
-
-.\[\&\>\.toggle\>div\:last-child\]\:hidden>.toggle>div:last-child {
-  display: none
-}
-
-.\[\&\>\.toggle\]\:\!gap-0>.toggle {
-  gap: 0px !important
 }
 
 .\!container {
