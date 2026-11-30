@@ -12,18 +12,13 @@
 	</head>
 	<body class="is-desktop font-system">
 		<script>
-			// Paint the saved theme before the bundle loads (cleared once the app is ready).
+			// Add the saved theme class before the bundle loads (upstream's server writes it into <body class>).
 			try {
 				var name = localStorage.getItem("wire_theme_current");
 				if (!/^[A-Za-z_]+$/.test(name || "")) {
 					name = globalThis.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "default";
 				}
 				document.body.classList.add("_theme-" + name);
-				var bg = localStorage.getItem("loadingBackground");
-				var fg = localStorage.getItem("loadingForeground");
-				if (bg && fg) {
-					document.body.style.background = bg;
-				}
 			} catch (e) {}
 		</script>
 		<style>
@@ -95,6 +90,21 @@
 				<div class="l"></div>
 			</div>
 		</div>
+		<script>
+			try {
+				if (window.localStorage) {
+					const bg = window.localStorage.getItem('loadingBackground');
+					const fg = window.localStorage.getItem('loadingForeground');
+					const screen = document.getElementById('loadingScreen');
+					if (bg && fg) {
+						document.body.style.background = bg;
+						screen && (screen.style.color = fg);
+					}
+				}
+			} catch (e) {
+				console.warn(e);
+			}
+		</script>
 		<div id="root"></div>
 		<script type="module" src="/main.tsx"></script>
 	</body>

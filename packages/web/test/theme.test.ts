@@ -143,32 +143,51 @@ describe("theme apply", () =>
 	describe("index.html pre-paint script", () =>
 	{
 		const script = /<body[^>]*>\s*<script>([\s\S]*?)<\/script>/u.exec(html)?.[1] ?? "";
+		const colorScript =
+			/<script>((?:(?!<\/script>)[\s\S])*loadingForeground[\s\S]*?)<\/script>/u.exec(html)?.[1] ?? "";
 
-		it("is the first body script and names the stored keys", () =>
+		it("names the stored keys, with the theme class first in body and the colors after the loading screen", () =>
 		{
 			expect(
-				["loadingBackground", "loadingForeground", "wire_theme_current"].map((key) => script.includes(key)),
-			).toStrictEqual([true, true, true]);
+				{
+					themeKeys: ["wire_theme_current", "loadingBackground"].map((key) => script.includes(key)),
+					colorKeys: ["loadingBackground", "loadingForeground"].map((key) => colorScript.includes(key)),
+					colorsAfterScreen: html.indexOf('<div id="loadingScreen">') < html.indexOf("loadingForeground"),
+				},
+			).toStrictEqual(
+				{
+					themeKeys: [true, false],
+					colorKeys: [true, true],
+					colorsAfterScreen: true,
+				},
+			);
 		});
 
-		it("adds the stored theme class and the stored background", () =>
+		it("adds the stored theme class, the stored background and the loading screen color", () =>
 		{
 			localStorage.setItem("wire_theme_current", "dark");
 			localStorage.setItem("loadingBackground", "#2a3135");
 			localStorage.setItem("loadingForeground", "#5c6062");
 			document.body.className = "is-desktop font-system";
+			const screen = document.createElement("div");
+			screen.id = "loadingScreen";
+			document.body.append(screen);
 			runScript(script);
+			runScript(colorScript);
 			expect(
 				{
 					className: document.body.className,
 					background: document.body.style.background,
+					screenColor: screen.style.color,
 				},
 			).toStrictEqual(
 				{
 					className: "is-desktop font-system _theme-dark",
 					background: "#2a3135",
+					screenColor: "#5c6062",
 				},
 			);
+			screen.remove();
 		});
 
 		it("resolves the OS preference on a first visit", () =>
