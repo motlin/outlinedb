@@ -22,6 +22,7 @@ import {closeMainPane, stepNav, useNavStackSync} from "../navigation.js";
 import {MAIN_PANE_ID} from "../pane-ids.js";
 import {cachedResolvedId} from "../node-cache.js";
 import {PANE_HEADER_ACTIVE_BORDER} from "./pane-context.js";
+import {canHover} from "../is-mobile.js";
 
 /** The first pane's header while panes are open: upstream's pane header reset, not the fixed single-document bar. */
 const FIRST_PANE_HEADER_STYLE: CSSProperties =
@@ -83,11 +84,6 @@ export function createPeekController({open, close, isHovered}: PeekControllerOpt
 		},
 		dispose: cancel,
 	};
-}
-
-function canHover(): boolean
-{
-	return globalThis.matchMedia("(any-hover: hover) and (pointer: fine)").matches;
 }
 
 /**

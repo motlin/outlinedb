@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useLayoutEffect, useRef, useState} from "react";
 import type {ReactNode, Ref, RefCallback} from "react";
 import {createPortal} from "react-dom";
+import {canHover} from "../is-mobile.js";
 
 /** Gap between trigger bottom and tooltip top (tippy offset [0, 10]). */
 const OFFSET = 10;
@@ -280,11 +281,6 @@ export function measureTooltip(trigger: HTMLElement, root: HTMLElement, skidding
 		arrowX,
 		escaped,
 	};
-}
-
-function canHover(): boolean
-{
-	return globalThis.matchMedia("(any-hover: hover) and (pointer: fine)").matches;
 }
 
 export interface TooltipControllerOptions

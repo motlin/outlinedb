@@ -74,3 +74,9 @@ export function applyDeviceClass(body: HTMLElement, mobile: boolean, userAgent: 
 		body.style.setProperty("--wf-header-height", `${headerHeight(userAgent)}px`);
 	}
 }
+
+/** Whether a fine pointer that can hover is attached, so hover-only affordances (tooltips, the pane peek) can open. */
+export function canHover(): boolean
+{
+	return globalThis.matchMedia("(any-hover: hover) and (pointer: fine)").matches;
+}
