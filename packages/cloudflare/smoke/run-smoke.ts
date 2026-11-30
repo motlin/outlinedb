@@ -15,33 +15,6 @@ const base = `http://localhost:${port}`;
 const editedName = "Smoke home edited";
 const cloudflareDir = new URL("..", import.meta.url).pathname;
 
-async function waitFor(check: () => Promise<boolean> | boolean, what: string, timeoutMs = 60_000): Promise<void>
-{
-	const deadline = Date.now() + timeoutMs;
-	for (;;)
-	{
-		try
-		{
-			if (await check())
-			{
-				return;
-			}
-		}
-		catch
-		{
-			// keep polling
-		}
-		if (Date.now() > deadline)
-		{
-			throw new Error(`timed out waiting for ${what}`);
-		}
-		await new Promise((r) =>
-		{
-			setTimeout(r, 250);
-		});
-	}
-}
-
 const preferences =
 {
 	dateFormat: null,
@@ -136,6 +109,45 @@ wrangler.stdout.on("data", (chunk: Buffer) =>
 	devOutput += chunk.toString();
 });
 
+/**
+ * The first match of `pattern` in the dev server's output, checked as each chunk arrives rather than on a timer. Rejects
+ * when the server exits first or nothing matches within `timeoutMs`.
+ */
+async function devOutputMatch(pattern: RegExp, what: string, timeoutMs = 60_000): Promise<string>
+{
+	return new Promise((resolve, reject) =>
+	{
+		const onData = (): void =>
+		{
+			const match = pattern.exec(devOutput)?.[0];
+			if (match !== undefined)
+			{
+				stop();
+				resolve(match);
+			}
+		};
+		const onExit = (code: number | null): void =>
+		{
+			stop();
+			reject(new Error(`the dev server exited (${code}) before ${what}`));
+		};
+		const timer = setTimeout(() =>
+		{
+			stop();
+			reject(new Error(`timed out waiting for ${what}`));
+		}, timeoutMs);
+		const stop = (): void =>
+		{
+			clearTimeout(timer);
+			wrangler.stdout.off("data", onData);
+			wrangler.off("exit", onExit);
+		};
+		wrangler.stdout.on("data", onData);
+		wrangler.on("exit", onExit);
+		onData();
+	});
+}
+
 /** These three routes read account state the never-provisioned dev object does not hold, so the smoke answers them itself. */
 async function stubInternalApi(target: Page | BrowserContext): Promise<void>
 {
@@ -182,9 +194,12 @@ async function signupVerifyAndLand(active: Browser): Promise<void>
 	await signup.goto(`${base}/signup`);
 	await signup.locator("input[name=email]").fill(email);
 	await signup.locator("input[name=password]").fill("smoke password 1");
-	await waitFor(
-		async () => (await signup.locator("input[name=cf-turnstile-response]").inputValue()) !== "",
-		"the Turnstile test token",
+	await signup.waitForFunction(
+		() => (document.querySelector<HTMLInputElement>("input[name=cf-turnstile-response]")?.value ?? "") !== "",
+		undefined,
+		{
+			timeout: 60_000,
+		},
 	);
 	await signup.locator("form button[type=submit]").click();
 	await signup.waitForURL(
@@ -193,14 +208,12 @@ async function signupVerifyAndLand(active: Browser): Promise<void>
 			timeout: 15_000,
 		},
 	);
-	let verifyUrl: string | undefined;
-	await waitFor(() =>
-	{
-		// The log sender prints the text body as a quoted string, so the link ends at a quote or its escaped newline.
-		verifyUrl = new RegExp(`${base}/api/auth/verify-email\\?[^\\s'"\\\\]+`, "u").exec(devOutput)?.[0];
-		return verifyUrl !== undefined;
-	}, "the verification email in the log sender's output");
-	await signup.goto(verifyUrl ?? "");
+	// The log sender prints the text body as a quoted string, so the link ends at a quote or its escaped newline.
+	const verifyUrl = await devOutputMatch(
+		new RegExp(`${base}/api/auth/verify-email\\?[^\\s'"\\\\]+`, "u"),
+		"the verification email in the log sender's output",
+	);
+	await signup.goto(verifyUrl);
 	// The verify link lands on the signup wizard step; "yes" opens the outline with Settings > Workflowy's connect form.
 	await signup.waitForURL(
 		(url) => url.pathname === "/welcome",
@@ -257,7 +270,13 @@ let page: Page | undefined;
 let failure: unknown;
 try
 {
-	await waitFor(async () => (await fetch(`${base}/health`)).ok, "the worker dev server");
+	// Vite prints its Local URL once the server listens, with the Worker loaded in process by the Cloudflare plugin.
+	await devOutputMatch(/Local:/u, "the worker dev server to listen");
+	const health = await fetch(`${base}/health`);
+	if (!health.ok)
+	{
+		throw new Error(`/health answered ${health.status}: ${await health.text()}`);
+	}
 	for (const node of seedNodes)
 	{
 		const created = await fetch(
@@ -298,6 +317,15 @@ try
 			timeout: 30_000,
 		},
 	);
+	const saved = page.waitForResponse(
+		(response) =>
+			response.request().method() === "POST" &&
+			new URL(response.url()).pathname === `/api/v1/nodes/${homeId}` &&
+			response.request().postData()?.includes(editedName) === true,
+		{
+			timeout: 15_000,
+		},
+	);
 	await target.click();
 	await page.keyboard.press("End");
 	await page.keyboard.type(" edited");
@@ -307,19 +335,26 @@ try
 			timeout: 15_000,
 		},
 	);
-	await waitFor(async () =>
+	const save = await saved;
+	if (!save.ok())
 	{
-		const read: unknown = await (await fetch(`${base}/api/v1/nodes/${homeId}`)).json();
-		return (
-			typeof read === "object" &&
-			read !== null &&
-			"node" in read &&
-			typeof read.node === "object" &&
-			read.node !== null &&
-			"name" in read.node &&
-			read.node.name === editedName
+		throw new Error(`saving the edit answered ${save.status()}: ${await save.text()}`);
+	}
+	const read: unknown = await (await fetch(`${base}/api/v1/nodes/${homeId}`)).json();
+	const persisted =
+		typeof read === "object" &&
+		read !== null &&
+		"node" in read &&
+		typeof read.node === "object" &&
+		read.node !== null &&
+		"name" in read.node &&
+		read.node.name === editedName;
+	if (!persisted)
+	{
+		throw new Error(
+			`expected the Durable Object to hold the edit once its save answered, read ${JSON.stringify(read)}`,
 		);
-	}, "the edit to persist in the Durable Object");
+	}
 	console.log("smoke ok: home page loaded, edit shown and persisted in the Durable Object");
 	await signupVerifyAndLand(browser);
 	console.log("smoke ok: signed up, verified through the log sender and landed on the outline");
