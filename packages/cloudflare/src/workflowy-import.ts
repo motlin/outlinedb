@@ -94,6 +94,8 @@ CREATE TABLE IF NOT EXISTS workflowy_imports (
 CREATE UNIQUE INDEX IF NOT EXISTS workflowy_imports_system_to_idx ON workflowy_imports (run_id, system_to);
 CREATE INDEX IF NOT EXISTS workflowy_imports_closed_at_idx ON workflowy_imports (system_to)
 	WHERE system_to < ${String(FAR_FUTURE_DATE)};
+CREATE INDEX IF NOT EXISTS workflowy_imports_live_started_at_idx ON workflowy_imports (started_at, system_from)
+	WHERE system_to = ${String(FAR_FUTURE_DATE)};
 `;
 
 /**
@@ -404,8 +406,10 @@ export class WorkflowyImportJob
 	{
 		const row = this.sql
 			.exec(
-				"SELECT * FROM workflowy_imports WHERE system_to = ? ORDER BY started_at DESC, system_from DESC LIMIT 1",
-				FAR_FUTURE_DATE,
+				// The sentinel is a literal so the live-versions index applies: the newest run costs one row however many
+				// versions earlier runs left.
+				`SELECT * FROM workflowy_imports WHERE system_to = ${String(FAR_FUTURE_DATE)} ` +
+					"ORDER BY started_at DESC, system_from DESC LIMIT 1",
 			)
 			.toArray()[0];
 		return row === undefined ? null : jobFromRow(row);

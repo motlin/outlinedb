@@ -116,7 +116,11 @@ describe("user store Durable Object behind the Worker", () =>
 				workflowy_imports:
 				{
 					temporal: true,
-					indexes: ["workflowy_imports_closed_at_idx", "workflowy_imports_system_to_idx"],
+					indexes: [
+						"workflowy_imports_closed_at_idx",
+						"workflowy_imports_live_started_at_idx",
+						"workflowy_imports_system_to_idx",
+					],
 				},
 				tree_downloads:
 				{
