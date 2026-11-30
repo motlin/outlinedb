@@ -610,6 +610,8 @@ describe("editable text vertical", () =>
 	{
 		const queryClient = new QueryClient();
 		queryClient.setQueryData(nodeKeys.children("zoom"), [row("A", "Alpha"), row("B", "Bravo")]);
+		queryClient.setQueryData(nodeKeys.children("A"), []);
+		queryClient.setQueryData(nodeKeys.children("B"), []);
 		useOutlineStore.setState(
 			{
 				zoomedNodeId: "zoom",

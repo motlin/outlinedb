@@ -149,6 +149,7 @@ export default defineConfig(
 							...sharedProcess.setupFiles,
 							"packages/web/test/setup/check-op-outputs.ts",
 							"packages/web/test/setup/coalescing-timeout-provider.ts",
+							"packages/web/test/setup/unstubbed-fetch.ts",
 						],
 					},
 				},
@@ -161,6 +162,7 @@ export default defineConfig(
 						setupFiles: [
 							"packages/shared/test/setup/strictly-increasing-clock.ts",
 							"packages/web/test/setup/check-op-outputs.ts",
+							"packages/web/test/setup/unstubbed-fetch.ts",
 						],
 					},
 				},

@@ -211,6 +211,8 @@ describe("outline expand subtree", () =>
 		});
 		root = undefined;
 		queryClient = undefined;
+		// Closing a test's panes saves their expansion, so it runs while the stub still answers.
+		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
 		vi.unstubAllGlobals();
 	});
 
@@ -1620,11 +1622,13 @@ describe("outline view renders", () =>
 		await settle();
 	});
 
-	afterAll(() =>
+	afterAll(async () =>
 	{
-		act(() =>
+		// Unmounting saves the edited row, which reaches fetch a tick later, so it runs while the stub still answers.
+		await act(async () =>
 		{
 			root?.unmount();
+			await Promise.resolve();
 		});
 		vi.unstubAllGlobals();
 	});
