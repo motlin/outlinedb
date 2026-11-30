@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import type {CSSProperties, ReactNode, UIEventHandler} from "react";
+import {usePreventScroll} from "../hooks/use-prevent-scroll.js";
 
 export const BACKDROP_CLASS =
 	"fixed top-sat left-0 right-0 bottom-sab box-border pl-sal pr-sar [@media(max-height:700px)]:px-0 [@media(max-width:576px)]:px-0 flex items-start justify-center print:hidden dialog-backdrop";
@@ -50,6 +51,7 @@ export function DialogShell({
 	children,
 }: DialogShellProps)
 {
+	usePreventScroll(open);
 	const [entered, setEntered] = useState(false);
 	const [mounted, setMounted] = useState(open);
 	const [previousOpen, setPreviousOpen] = useState(open);

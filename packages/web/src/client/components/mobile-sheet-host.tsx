@@ -1,5 +1,6 @@
 import {useEffect} from "react";
 import {useCloseOnLocationChange} from "../hooks/use-close-on-location-change.js";
+import {usePreventScroll} from "../hooks/use-prevent-scroll.js";
 import {hideSheet, useSheetStore} from "../stores/sheet.js";
 import {FontSizeSheet} from "./mobile-font-size.js";
 import {MobileMenu} from "./mobile-menu.js";
@@ -17,6 +18,8 @@ function deferredHide(): void
 export function MobileSheetHost()
 {
 	const sheet = useSheetStore((state) => state.sheet);
+	// Upstream fH4: `WF.Scroll.usePrevent(e !== null)` alongside the injected body style block.
+	usePreventScroll(sheet !== null);
 	// Deferred a tick, like upstream (`setTimeout 0`).
 	useCloseOnLocationChange(deferredHide);
 	useEffect(() =>

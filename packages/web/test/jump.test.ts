@@ -273,6 +273,7 @@ describe("jump menu open in pane", () =>
 				},
 			]);
 			await typeQuery("al");
+			const overflowOpen = document.body.style.overflow;
 			act(() =>
 			{
 				document.querySelector<HTMLButtonElement>(".switcher-option .shrink-0 button")?.click();
@@ -280,6 +281,8 @@ describe("jump menu open in pane", () =>
 			const state = useOutlineStore.getState();
 			expect(
 				{
+					overflowOpen,
+					overflowClosed: document.body.style.overflow,
 					open: state.jumpMenuOpen,
 					panes: state.panes.map((pane) => (
 					{
@@ -290,6 +293,8 @@ describe("jump menu open in pane", () =>
 				},
 			).toStrictEqual(
 				{
+					overflowOpen: "hidden",
+					overflowClosed: "",
 					open: false,
 					panes: [
 						{

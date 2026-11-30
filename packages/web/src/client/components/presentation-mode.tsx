@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo} from "react";
 import {useShallow} from "zustand/react/shallow";
 import {useChildren, useNode} from "../hooks/use-nodes.js";
+import {allowScroll, preventScroll} from "../hooks/use-prevent-scroll.js";
 import {useOutlineStore} from "../stores/outline.js";
 
 /**
@@ -217,14 +218,13 @@ export function PresentationMode()
 		if (presentationOpen)
 		{
 			document.addEventListener("keydown", handleKeyDown);
-			// Prevent body scroll when presentation is open
-			document.body.style.overflow = "hidden";
+			preventScroll();
 		}
 
 		return () =>
 		{
 			document.removeEventListener("keydown", handleKeyDown);
-			document.body.style.overflow = "";
+			allowScroll();
 		};
 	}, [presentationOpen, handleKeyDown]);
 

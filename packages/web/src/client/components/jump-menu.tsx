@@ -19,6 +19,7 @@ import {buildSwitcherRows, sameSwitcherRow, starredNodeIds} from "../switcher-ro
 import type {StarredEntry, SwitcherRow, SwitcherSearchStatus} from "../switcher-rows.js";
 import {useOutlineStore} from "../stores/outline.js";
 import {useZoomTo} from "../hooks/use-zoom-to.js";
+import {usePreventScroll} from "../hooks/use-prevent-scroll.js";
 import {BACKDROP_CLASS, DIALOG_CLASS, SCRIM_CLASS} from "./dialog-shell.js";
 import {FaIcon} from "./fa-icons.js";
 import {Button} from "./button.js";
@@ -441,6 +442,8 @@ function useStarredEntries(stars: readonly Star[]): readonly StarredEntry[]
 
 function JumpMenuDialog()
 {
+	// Upstream locks body scroll through the GuiDialogs host; this dialog is mounted only while open.
+	usePreventScroll(true);
 	const closeJumpMenu = useOutlineStore((state) => state.closeJumpMenu);
 	const cancel = useCallback(() =>
 	{

@@ -582,6 +582,7 @@ describe("mobile sheet", () =>
 					buttons: host.querySelectorAll(".mobile-menu button").length,
 					size: getFontSize(),
 					locked: document.body.classList.contains("mobile-sheet-open"),
+					overflow: document.body.style.overflow,
 				},
 			).toStrictEqual(
 				{
@@ -617,6 +618,7 @@ describe("mobile sheet", () =>
 					buttons: 0,
 					size: 20,
 					locked: true,
+					overflow: "hidden",
 				},
 			);
 		});
@@ -636,12 +638,14 @@ describe("mobile sheet", () =>
 				{
 					sheet: Sheet.get(),
 					locked: document.body.classList.contains("mobile-sheet-open"),
+					overflow: document.body.style.overflow,
 					scrims: host.querySelectorAll(".modal-scrim").length,
 				},
 			).toStrictEqual(
 				{
 					sheet: null,
 					locked: false,
+					overflow: "",
 					scrims: 0,
 				},
 			);

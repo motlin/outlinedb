@@ -46,6 +46,7 @@ afterEach(async () =>
 	});
 	host?.remove();
 	vi.useRealTimers();
+	document.body.style.overflow = "";
 });
 
 async function render(element: ReturnType<typeof createElement>): Promise<void>
@@ -146,6 +147,12 @@ describe("DialogShell", () =>
 			"wf-dialog dialog-box relative mt-[10vh] p-xl [--dialog-padding:1.5rem] !w-[calc(100%-72px)] max-w-[576px] max-h-[80vh] shrink-0 gap-l flex flex-col rounded-m border border-solid border-primary text-primary bg-primary box-border select-text overflow-x-hidden overflow-y-auto overscroll-contain transition-[transform,opacity] duration-300 transition-base desktop:shadow-[var(--wf-box-shadow-m)] mobile:max-w-full mobile:border-0 mobile:!w-[100%] [@media(max-height:700px)]:!mt-0 [@media(max-height:700px)]:!h-full [@media(max-height:700px)]:max-h-none [@media(max-height:700px)]:!rounded-none [@media(max-height:700px)]:pl-[calc(var(--dialog-padding)+var(--safe-area-inset-left))] [@media(max-height:700px)]:pr-[calc(var(--dialog-padding)+var(--safe-area-inset-right))] [@media(max-height:700px)]:[--dialog-close-inset:var(--safe-area-inset-right)] [@media(max-width:576px)]:mt-0 [@media(max-width:576px)]:!w-full [@media(max-width:576px)]:h-full [@media(max-width:576px)]:max-h-none [@media(max-width:576px)]:!rounded-none [@media(max-width:576px)]:border-none [@media(max-width:576px)]:pl-[calc(var(--dialog-padding)+var(--safe-area-inset-left))] [@media(max-width:576px)]:pr-[calc(var(--dialog-padding)+var(--safe-area-inset-right))] [@media(max-width:576px)]:[--dialog-close-inset:var(--safe-area-inset-right)]",
 		);
 		expect(box().textContent).toBe("body");
+		expect(document.body.style.overflow).toBe("hidden");
+		await run(() =>
+		{
+			root?.unmount();
+		});
+		expect(document.body.style.overflow).toBe("");
 	});
 
 	it("keeps p-0 for padding none", async () =>
@@ -272,6 +279,7 @@ describe("DialogShell", () =>
 				},
 			),
 		);
+		expect(document.body.style.overflow).toBe("hidden");
 		await run(() =>
 		{
 			root?.render(
@@ -285,6 +293,7 @@ describe("DialogShell", () =>
 			);
 		});
 		expect(document.querySelector(".dialog-box")).not.toBeNull();
+		expect(document.body.style.overflow).toBe("");
 		await run(() =>
 		{
 			vi.advanceTimersByTime(99);
