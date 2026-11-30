@@ -56,6 +56,17 @@ let root: Root | undefined;
 beforeAll(() =>
 {
 	globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+	// The editors load calendar days, tag suggestions, the account and preferences; answer them so no request reaches the network.
+	vi.stubGlobal("fetch", async () =>
+		Promise.resolve(
+			Response.json(
+				{
+					days: [],
+					tags: [],
+				},
+			),
+		),
+	);
 });
 
 afterEach(() =>
