@@ -51,7 +51,7 @@
 		"@vitest/coverage-v8": "catalog:",
 		"drizzle-kit": "^0.31.11",
 		"eslint-plugin-storybook": "^10.6.8",
-		"fallow": "^3.47.0",
+		"fallow": "^3.48.0",
 		"markdownlint-cli2": "^0.24.2",
 		"oclif": "^6",
 		"shx": "^0.4.0",
