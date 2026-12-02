@@ -59,9 +59,9 @@
 	"devDependencies":
 	{
 		"@cloudflare/vite-plugin": "1.70.1",
-		"@storybook/addon-a11y": "^10.6.8",
-		"@storybook/addon-docs": "^10.6.8",
-		"@storybook/react-vite": "^10.6.8",
+		"@storybook/addon-a11y": "^10.6.9",
+		"@storybook/addon-docs": "^10.6.9",
+		"@storybook/react-vite": "^10.6.9",
 		"@types/better-sqlite3": "^9.6.0",
 		"@types/node": "^26.6.10",
 		"@types/react": "^19.3.2",
@@ -69,7 +69,7 @@
 		"@vitejs/plugin-react": "^6.3.0",
 		"concurrently": "^10.0.7",
 		"happy-dom": "^21.0.4",
-		"storybook": "^10.6.8",
+		"storybook": "^10.6.9",
 		"tsx": "^4.23.15",
 		"typescript": "^7.0.2",
 		"vite": "catalog:",
