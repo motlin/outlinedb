@@ -374,7 +374,8 @@ export function oauthProviderFor(origin: string, defaultHandler: ExportedHandler
 				tokenEndpoint: "/oauth/token",
 				clientRegistrationEndpoint: "/oauth/register",
 				scopesSupported: [READ_SCOPE, WRITE_SCOPE, OFFLINE_SCOPE],
-				requiredScopes: [READ_SCOPE],
+				// Published as /mcp's scopes_supported, which MCP clients such as Claude Code request as-is. Listing write here makes the consent page default to read and write (with a Read only choice); listing only read left every client without the write tools. A token needs only mcp:read to connect.
+				requiredScopes: [READ_SCOPE, WRITE_SCOPE],
 				resourceMetadata:
 				{
 					resource: `${origin}/mcp`,

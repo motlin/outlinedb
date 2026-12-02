@@ -161,7 +161,7 @@ describe("OAuth discovery", () =>
 		);
 	});
 
-	it("publishes protected resource metadata for /mcp", async () =>
+	it("publishes protected resource metadata for /mcp asking for read and write, so a client like Claude Code requests mcp:write and gets the write tools by default", async () =>
 	{
 		const response = await h.mf.dispatchFetch(`${origin}/.well-known/oauth-protected-resource/mcp`);
 		expect(response.status).toBe(200);
@@ -169,7 +169,7 @@ describe("OAuth discovery", () =>
 			{
 				resource: `${origin}/mcp`,
 				authorization_servers: [origin],
-				scopes_supported: ["mcp:read"],
+				scopes_supported: ["mcp:read", "mcp:write"],
 			},
 		);
 	});
