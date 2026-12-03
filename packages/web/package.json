@@ -58,7 +58,7 @@
 	},
 	"devDependencies":
 	{
-		"@cloudflare/vite-plugin": "1.70.1",
+		"@cloudflare/vite-plugin": "1.70.2",
 		"@storybook/addon-a11y": "^10.6.9",
 		"@storybook/addon-docs": "^10.6.9",
 		"@storybook/react-vite": "^10.6.9",
