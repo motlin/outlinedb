@@ -47,7 +47,7 @@
 	"devDependencies":
 	{
 		"@types/better-sqlite3": "^9.6.0",
-		"@types/node": "^26.6.10",
+		"@types/node": "^26.6.11",
 		"@vitest/coverage-v8": "catalog:",
 		"drizzle-kit": "^0.31.11",
 		"eslint-plugin-storybook": "^10.6.9",
