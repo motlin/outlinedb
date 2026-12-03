@@ -3,6 +3,7 @@ import {drizzle} from "drizzle-orm/better-sqlite3";
 import {Hono} from "hono";
 import {CacheService, readPendingOutbox} from "@outlinedb/shared/cache";
 import * as schema from "@outlinedb/shared/db";
+import {FAR_FUTURE_DATE} from "@outlinedb/shared/temporal";
 import type {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import type {WorkflowyNode} from "@outlinedb/shared/types";
 import type {AppEnv, ServerContext} from "../src/server/context.js";
@@ -90,11 +91,35 @@ function setup(configured: boolean)
 			.map(({nodeId, aspect}) => `${nodeId}:${aspect}`)
 			// oxlint-disable-next-line unicorn/no-array-sort -- the test tsconfig lib has no toSorted
 			.sort();
+	/**
+	 * Add `r`, a references root hidden from every list the client reads, at the bottom as a first backlink puts it,
+	 * then append `c` below it, as a later create or move at the end does: Home holds a, b, r, c.
+	 */
+	const addHiddenReferencesRoot = async () =>
+	{
+		cacheService.insertNode(apiNode("r", null, 3), null);
+		db.insert(schema.referencesRoots)
+			.values(
+				{
+					nodeId: "r",
+					systemFrom: 0,
+					systemTo: FAR_FUTURE_DATE,
+				},
+			)
+			.run();
+		await post(
+			"/c/move",
+			{
+				parent_id: "home",
+			},
+		);
+	};
 	return {
 		cacheService,
 		post,
 		order,
 		pending,
+		addHiddenReferencesRoot,
 	};
 }
 
@@ -153,6 +178,29 @@ describe("POST /api/v1/nodes in mirror mode", () =>
 		);
 
 		expect(order(null)).toStrictEqual(["a", "b", "c", NEW_ID]);
+	});
+
+	it("counts the index among the siblings the client lists, skipping a hidden references root", async () =>
+	{
+		const {order, post, addHiddenReferencesRoot} = setup(true);
+		await addHiddenReferencesRoot();
+		const listedBefore = order(null);
+
+		// Enter at the end of `c`, the last listed child: the slot after it among the listed a, b, c.
+		await post(
+			"",
+			{
+				parent_id: "home",
+				name: "",
+				index: 3,
+				id: NEW_ID,
+			},
+		);
+
+		expect([listedBefore, order(null)]).toStrictEqual([
+			["a", "b", "r", "c"],
+			["a", "b", "r", "c", NEW_ID],
+		]);
 	});
 
 	it("keeps note and layoutMode and treats a null parent as Home", async () =>
@@ -339,6 +387,36 @@ describe("POST /api/v1/nodes/:id/move and /move in mirror mode", () =>
 				pending: ["c:placement"],
 			},
 		);
+	});
+
+	it("counts the index among the siblings the client lists, skipping a hidden references root", async () =>
+	{
+		const {order, post, addHiddenReferencesRoot} = setup(true);
+		await addHiddenReferencesRoot();
+
+		// Move-down of `b` below `c`, the last listed child: slot 3 among the listed a, b, c, counted before removal.
+		await post(
+			"/b/move",
+			{
+				parent_id: "home",
+				index: 3,
+			},
+		);
+		const afterMoveDown = order(null);
+		// Move-up of `b` back above `c`: slot 1 among the listed a, c, b puts it right before `c`.
+		await post(
+			"/move",
+			{
+				ids: ["b"],
+				parent_id: "home",
+				index: 1,
+			},
+		);
+
+		expect([afterMoveDown, order(null)]).toStrictEqual([
+			["a", "r", "c", "b"],
+			["a", "r", "b", "c"],
+		]);
 	});
 
 	it("moves to the bottom when the index is omitted", async () =>

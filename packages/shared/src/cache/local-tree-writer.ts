@@ -4,6 +4,7 @@ import type {AnySQLiteColumn} from "drizzle-orm/sqlite-core";
 import
 {
 	account,
+	aiMetadata,
 	fileBlobs,
 	mirrors,
 	nodeContent,
@@ -36,7 +37,18 @@ import type {TemporalTransaction} from "./temporal-merge.js";
 /** A parent: a node id, or Home as `null` (or the `home` target). */
 type Parent = string | null;
 
-export interface LocalCreateInput
+/** How a write's `index` counts siblings. */
+interface ListedSlot
+{
+	/**
+	 * True when `index` counts only the listed siblings, as a client's lists show them: a references root or an in-chat
+	 * item is never listed, so the slot lands right before the listed sibling now at `index`, or at the bottom past the
+	 * last one.
+	 */
+	listed?: boolean;
+}
+
+export interface LocalCreateInput extends ListedSlot
 {
 	/** The parent node id; `null` or `home` for Home. */
 	parentId: Parent;
@@ -60,7 +72,7 @@ export interface LocalUpdateInput
 	metadata?: readonly LocalMetaChange[];
 }
 
-export interface LocalMoveInput
+export interface LocalMoveInput extends ListedSlot
 {
 	ids: string[];
 	/** The target parent node id; `null` or `home` for Home. */
@@ -72,7 +84,7 @@ export interface LocalMoveInput
 	index?: number;
 }
 
-export interface LocalCreateTreesInput
+export interface LocalCreateTreesInput extends ListedSlot
 {
 	/** The parent node id; `null` or `home` for Home. */
 	parentId: Parent;
@@ -83,7 +95,7 @@ export interface LocalCreateTreesInput
 	trees: readonly NewTree[];
 }
 
-export interface LocalAttachmentInput
+export interface LocalAttachmentInput extends ListedSlot
 {
 	/** The parent node id; `null` or `home` for Home. */
 	parentId: Parent;
@@ -108,7 +120,7 @@ export interface LocalMetaChange
 	value?: unknown;
 }
 
-export interface LocalRestoreInput
+export interface LocalRestoreInput extends ListedSlot
 {
 	id: string;
 	/** The parent to restore under (`null` or `home` for Home); omitted = where it was deleted from. */
@@ -117,7 +129,7 @@ export interface LocalRestoreInput
 	index?: number;
 }
 
-export interface LocalMirrorsInput
+export interface LocalMirrorsInput extends ListedSlot
 {
 	/** The originals to mirror, in order; each must be a live node that is not itself a mirror. */
 	originalIds: readonly string[];
@@ -199,15 +211,79 @@ function noteOrNull(note: string | null | undefined): string | null
 	return note === undefined || note === null || note === "" ? null : note;
 }
 
-/** The slot a create lands at: right after a live `afterId`, first for a null one, else `index` clamped (bottom when omitted). */
-function anchoredSlot(order: readonly string[], afterId: string | null | undefined, index: number | undefined): number
+/** The ids among `ids` that no list shows: current references roots and in-chat items. */
+function unlistedIds(tx: TemporalTransaction, ids: readonly string[]): Set<string>
 {
-	if (afterId === null)
+	const roots = tx
+		.select(
+			{
+				id: referencesRoots.nodeId,
+			},
+		)
+		.from(referencesRoots)
+		.where(and(inIds(referencesRoots.nodeId, ids), currentVersion(referencesRoots)))
+		.all();
+	const inChat = tx
+		.select(
+			{
+				id: aiMetadata.nodeId,
+			},
+		)
+		.from(aiMetadata)
+		.where(and(inIds(aiMetadata.nodeId, ids), eq(aiMetadata.inChat, 1), currentVersion(aiMetadata)))
+		.all();
+	return new Set([...roots, ...inChat].map(({id}) => id));
+}
+
+/**
+ * The slot in `order` for `index` (bottom when omitted), clamped. A `listed` index counts only the siblings a list
+ * shows: it lands right before the listed sibling now at `index`, or at the bottom past the last one.
+ */
+function slotOf(
+	tx: TemporalTransaction,
+	order: readonly string[],
+	{
+		index,
+		listed,
+	}:
+	{
+		index?: number | undefined;
+		listed?: boolean | undefined;
+	},
+): number
+{
+	if (index === undefined)
+	{
+		return order.length;
+	}
+	if (listed !== true)
+	{
+		return clampIndex(index, order.length);
+	}
+	const unlisted = unlistedIds(tx, order);
+	const shown = order.filter((id) => !unlisted.has(id));
+	const next = shown[clampIndex(index, shown.length)];
+	return next === undefined ? order.length : order.indexOf(next);
+}
+
+/** The slot a create lands at: right after a live `afterId`, first for a null one, else {@link slotOf} its `index`. */
+function anchoredSlot(
+	tx: TemporalTransaction,
+	order: readonly string[],
+	slot:
+	{
+		afterId?: string | null | undefined;
+		index?: number | undefined;
+		listed?: boolean | undefined;
+	},
+): number
+{
+	if (slot.afterId === null)
 	{
 		return 0;
 	}
-	const anchor = order.indexOf(afterId ?? "");
-	return anchor === -1 ? clampIndex(index ?? order.length, order.length) : anchor + 1;
+	const anchor = order.indexOf(slot.afterId ?? "");
+	return anchor === -1 ? slotOf(tx, order, slot) : anchor + 1;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown>
@@ -777,7 +853,7 @@ export class LocalTreeWriter
 		{
 			requireParent(unitOfWork.tx, parentId);
 			const order = pending.order(parentId);
-			const index = anchoredSlot(order, input.afterId, input.index);
+			const index = anchoredSlot(unitOfWork.tx, order, input);
 			this.insertNode(
 				pending,
 				unitOfWork,
@@ -830,6 +906,7 @@ export class LocalTreeWriter
 				{
 					parentId: input.parentId,
 					index: input.index,
+					listed: input.listed === true,
 					trees: [
 						{
 							name: "",
@@ -887,6 +964,7 @@ export class LocalTreeWriter
 							:
 								{
 									index: input.index,
+									listed: input.listed === true,
 								}),
 						trees: input.originalIds.map((originalId) => (
 						{
@@ -1037,7 +1115,7 @@ export class LocalTreeWriter
 			return id;
 		};
 		const order = pending.order(parentId);
-		const index = anchoredSlot(order, input.afterId, input.index);
+		const index = anchoredSlot(tx, order, input);
 		const ids = input.trees.map((tree) => insert(tree, parentId, null));
 		order.splice(index, 0, ...ids);
 		for (const id of ids)
@@ -1238,10 +1316,10 @@ export class LocalTreeWriter
 		const parentId = input.parentId === undefined ? root.content.parentId : toParent(input.parentId);
 		requireParent(tx, parentId);
 		const order = pending.order(parentId);
-		const index = clampIndex(
-			input.index ?? (input.parentId === undefined ? slotFor(tx, order, root.metadata) : order.length),
-			order.length,
-		);
+		const index =
+			input.index === undefined && input.parentId === undefined
+				? slotFor(tx, order, root.metadata)
+				: slotOf(tx, order, input);
 		const subtree = readSubtreeAt(tx, input.id, asOf);
 		const restored: string[] = [];
 		const reopen = (id: string, nodeParent: string | null): void =>
@@ -1768,7 +1846,7 @@ export class LocalTreeWriter
 				}
 			}
 			const order = pending.order(target);
-			const index = clampIndex(move.index ?? order.length, order.length);
+			const index = slotOf(tx, order, move);
 			const moving = new Set(move.ids);
 			const before = order.slice(0, index).filter((sibling) => !moving.has(sibling));
 			const after = order.slice(index).filter((sibling) => !moving.has(sibling));

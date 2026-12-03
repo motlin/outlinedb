@@ -141,6 +141,7 @@ export const nodesTrees = defineOp(
 					:
 						{
 							index: body.index,
+							listed: true,
 						}),
 				...(body.after_id === undefined
 					? {}
@@ -286,6 +287,7 @@ export const nodesDuplicate = defineOp(
 					:
 						{
 							index: body.index,
+							listed: true,
 						}),
 				trees,
 			};
@@ -334,6 +336,7 @@ function moveNodes(
 		ids: string[];
 		parentId: string | null;
 		index: number | undefined;
+		listed: true;
 	}[] = [];
 	for (const {ids, rawParent, index} of rawBlocks)
 	{
@@ -361,6 +364,7 @@ function moveNodes(
 				ids,
 				parentId: parent.parentId,
 				index,
+				listed: true,
 			},
 		);
 	}

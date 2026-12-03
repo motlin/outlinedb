@@ -192,6 +192,7 @@ export const filesUpload = defineOp(
 				{
 					parentId: parent.parentId,
 					index: input.index,
+					listed: true,
 					s3File:
 					{
 						isFile: true,

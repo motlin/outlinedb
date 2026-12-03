@@ -236,6 +236,7 @@ export const nodesCreate = defineOp(
 						:
 							{
 								index,
+								listed: true,
 							}),
 					...(afterId === undefined || index === undefined
 						? {}
@@ -661,6 +662,7 @@ async function restoreLocally(
 	if (body.index !== undefined)
 	{
 		input.index = body.index;
+		input.listed = true;
 	}
 	if (!local.restoreNode(input))
 	{

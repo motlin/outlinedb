@@ -124,6 +124,7 @@ export const nodesMirror = defineOp(
 					originalIds: originals,
 					parentId,
 					index: body.index ?? countChildren(ctx, parentId),
+					listed: true,
 				},
 			);
 			// A mirror's new mirror opens like its source row (upstream `mirrorProjectTree`: `expanded:
