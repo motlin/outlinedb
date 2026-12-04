@@ -260,14 +260,14 @@ export function goToNode(
 		}
 		zoom(nodeId, instance);
 	});
-	void (replace
+	replace
 		? navigate(
 				url,
 				{
 					replace: true,
 				},
 			)
-		: navigate(url));
+		: navigate(url);
 }
 
 /**

@@ -22,7 +22,7 @@ export function attachStripZoomFade(el: HTMLElement, doc: Document): () => void
 		if (doc.body.classList.contains(ZOOMING_CLASS))
 		{
 			el.style.animation = "none";
-			void el.offsetWidth;
+			el.offsetWidth;
 			el.style.animation = ANIMATION;
 		}
 	});

@@ -135,7 +135,7 @@ function slide(
 			return;
 		}
 		// Flush the starting styles so the browser transitions from them.
-		void el.offsetWidth;
+		el.offsetWidth;
 		setStyles(
 			el,
 			{
