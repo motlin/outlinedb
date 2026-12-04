@@ -99,7 +99,7 @@ export async function loadOutlineView(
 	{
 		return;
 	}
-	await Promise.all([pendingMoves.settled(rootId), expansionSaved()]);
+	await Promise.all([pendingMoves.settled(rootId), expansionSaved(rootId)]);
 	const {lists, expandedIds, foundDates} = await fetchView(
 		{
 			rootId,

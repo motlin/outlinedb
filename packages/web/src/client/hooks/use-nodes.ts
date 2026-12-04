@@ -551,7 +551,7 @@ let subtreeQueue: SubtreeLoad[] = [];
  */
 async function loadRowSubtree(queryClient: QueryClient, rowId: string, paneId: string): Promise<NodeResponse[]>
 {
-	await Promise.all([pendingMoves.settled(rowId), expansionSaved()]);
+	await Promise.all([pendingMoves.settled(rowId), expansionSaved(rowId)]);
 	const state = useOutlineStore.getState();
 	const request =
 	{

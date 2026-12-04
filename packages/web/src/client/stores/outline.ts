@@ -1205,6 +1205,7 @@ function commitExpanded(next: Set<string>): void
 					changes,
 				},
 			),
+			Object.keys(changes),
 		);
 	}
 }
@@ -1220,6 +1221,7 @@ function replacePaneExpansion(paneId: string, expandedIds: ReadonlySet<string>):
 				replace: true,
 			},
 		),
+		null,
 	);
 }
 
@@ -1253,6 +1255,7 @@ function savePaneExpansions(previous: readonly ItemTreePane[], next: readonly It
 						changes,
 					},
 				),
+				Object.keys(changes),
 			);
 		}
 	}

@@ -118,6 +118,23 @@ describe("outline expand subtree", () =>
 	let viewBodies: unknown[] = [];
 	/** Expansion saves as they land and view requests as they arrive, in order. */
 	let arrivals: string[] = [];
+	/**
+	 * Set by a test whose view must not wait for the save: each save then lands only once a view arrives, so the order
+	 * is fixed however slow the render. A view that waited for the save would never arrive, and the test times out.
+	 */
+	let savesAwaitView = false;
+	/** Saves held until the next view arrives. */
+	let heldSaves: (() => void)[] = [];
+
+	function releaseSaves(): void
+	{
+		const held = heldSaves;
+		heldSaves = [];
+		for (const release of held)
+		{
+			release();
+		}
+	}
 
 	beforeEach(() =>
 	{
@@ -125,6 +142,7 @@ describe("outline expand subtree", () =>
 		requests = [];
 		viewBodies = [];
 		arrivals = [];
+		savesAwaitView = false;
 		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
 		useOutlineStore.setState(
 			{
@@ -145,6 +163,7 @@ describe("outline expand subtree", () =>
 					};
 					viewBodies.push(body);
 					arrivals.push(`view ${body.rootId}`);
+					releaseSaves();
 					const view = body.rootId === null ? undefined : views[body.rootId];
 					await new Promise((resolve) =>
 					{
@@ -173,9 +192,16 @@ describe("outline expand subtree", () =>
 					if (init?.method === "PATCH")
 					{
 						// The save lands after the expand renders, so a view sent without waiting for it arrives first.
-						await new Promise((resolve) =>
+						await new Promise<void>((resolve) =>
 						{
-							setTimeout(resolve, 30);
+							if (savesAwaitView)
+							{
+								heldSaves.push(resolve);
+							}
+							else
+							{
+								setTimeout(resolve, 30);
+							}
 						});
 						arrivals.push(`saved ${init.body as string}`);
 					}
@@ -212,7 +238,10 @@ describe("outline expand subtree", () =>
 		root = undefined;
 		queryClient = undefined;
 		// Closing a test's panes saves their expansion, so it runs while the stub still answers.
+		savesAwaitView = false;
 		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
+		// A save still held would keep every later view load waiting on it.
+		releaseSaves();
 		vi.unstubAllGlobals();
 	});
 
@@ -337,6 +366,7 @@ describe("outline expand subtree", () =>
 				throw new TypeError("alice's expand arrow did not render");
 			}
 
+			savesAwaitView = true;
 			const commits = await commitsAfter(container, () =>
 			{
 				arrow.click();
@@ -354,7 +384,8 @@ describe("outline expand subtree", () =>
 					commits: [["alice", "bob", "carol", "dan", "erin", "fay", "zed"]],
 					treeRequests: [],
 					viewBodies: [viewBody("alice")],
-					arrivals: ['saved {"changes":{"alice":true}}', "view alice"],
+					// The view walks alice's children whatever alice's own stored state, so it does not wait for that save.
+					arrivals: ["view alice", 'saved {"changes":{"alice":true}}'],
 				},
 			);
 		});
@@ -406,6 +437,7 @@ describe("outline expand subtree", () =>
 				throw new TypeError("the pane's alice expand arrow did not render");
 			}
 
+			savesAwaitView = true;
 			const commits = await commitsAfter(pane, () =>
 			{
 				arrow.click();
@@ -433,7 +465,7 @@ describe("outline expand subtree", () =>
 							paneId,
 						},
 					],
-					arrivals: [`saved {"paneId":"${paneId}","changes":{"alice":true}}`, "view alice"],
+					arrivals: ["view alice", `saved {"paneId":"${paneId}","changes":{"alice":true}}`],
 					mainExpanded: ["bob", "carol", "erin", "yan"],
 				},
 			);
