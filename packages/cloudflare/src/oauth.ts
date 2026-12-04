@@ -15,7 +15,13 @@ interface McpProps
 	userId: string;
 }
 
-type OAuthEnv = Env & DevEnv & ProvisionEnv;
+/** The Worker's bindings plus `OAUTH_KV`, the library's storage, which the Worker builds over the OAUTH_STORE Durable Object. */
+type OAuthEnv = Env &
+	DevEnv &
+	ProvisionEnv &
+	{
+		OAUTH_KV: KVNamespace;
+	};
 
 const escapeHtml = (value: string): string => value.replaceAll(/[&<>"']/gu, (char) => `&#${char.codePointAt(0)};`);
 

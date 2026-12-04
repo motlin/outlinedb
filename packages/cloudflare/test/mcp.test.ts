@@ -20,6 +20,7 @@ import
 	exchange,
 	mcpRpc,
 	openConsent,
+	refresh,
 	registerClient,
 } from "./oauth-flow";
 import type {UserStore} from "../src/user-store";
@@ -397,6 +398,17 @@ describe("OAuth consent", () =>
 		const read = await accessToken(h.mf, alice.cookie, "read");
 		expect([write.scope, read.scope]).toStrictEqual(["mcp:read mcp:write", "mcp:read"]);
 		expect([typeof write.refresh_token, typeof read.refresh_token]).toStrictEqual(["string", "string"]);
+	});
+
+	// 2026-12-03: grants lived in KV, whose reads are eventually consistent across locations. A client rotated its refresh token twice in one location, then presented the newest token in another location whose cached grant still named an older one, and was refused "Invalid refresh token". Grants now live in the OAUTH_STORE Durable Object, which every location reads through.
+	it("rotates the refresh token on each refresh, so the newest pair serves /mcp and a token two rotations old is refused", async () =>
+	{
+		const issued = await accessToken(h.mf, alice.cookie, "write");
+		const first = await refresh(h.mf, issued);
+		const second = await refresh(h.mf, first);
+		const list = await mcpRpc(h.mf, second.access_token, 1, "tools/list", {});
+		expect([second.scope, list.status]).toStrictEqual(["mcp:read mcp:write", 200]);
+		await expect(refresh(h.mf, issued)).rejects.toThrow(/refresh: 400/u);
 	});
 
 	it("rejects a code exchange with the wrong PKCE verifier", async () =>

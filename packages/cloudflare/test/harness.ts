@@ -34,7 +34,7 @@ export interface Harness
 	dispose(keepData?: boolean): Promise<void>;
 }
 
-/** A Miniflare running the bundled Worker with a persisted USER_STORE Durable Object and the built client as assets. */
+/** A Miniflare running the bundled Worker with persisted USER_STORE and OAUTH_STORE Durable Objects and the built client as assets. */
 export async function startHarness(
 	entry: string,
 	className = "UserStore",
@@ -78,12 +78,15 @@ export async function startHarness(
 					className,
 					useSQLite: true,
 				},
+				OAUTH_STORE:
+				{
+					className: "OAuthStore",
+					useSQLite: true,
+				},
 			},
 			durableObjectsPersist: join(persistDir, "do"),
 			r2Buckets: ["SNAPSHOTS", "FILES"],
 			r2Persist: join(persistDir, "r2"),
-			kvNamespaces: ["OAUTH_KV"],
-			kvPersist: join(persistDir, "kv"),
 			d1Databases: ["AUTH_DB"],
 			d1Persist: join(persistDir, "d1"),
 			analyticsEngineDatasets:

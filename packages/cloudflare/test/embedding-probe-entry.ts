@@ -5,6 +5,8 @@ import {drizzle} from "drizzle-orm/durable-sqlite";
 import type {Embedder} from "../src/embeddings";
 import {UserStore} from "../src/user-store";
 import worker from "../src/worker";
+
+export {OAuthStore} from "../src/worker";
 import {AlarmRuns} from "./alarm-runs";
 import {FAR_FUTURE_DATE, systemTimeAt} from "@outlinedb/shared/temporal";
 

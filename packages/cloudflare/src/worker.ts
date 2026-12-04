@@ -7,11 +7,13 @@ import {authConfig, captchaMissing, createAuth} from "./auth/auth";
 import type {AuthEnv} from "./auth/auth";
 import {deprovisionUser, provisionUser} from "./auth/provision";
 import {authorize, oauthProviderFor} from "./oauth";
+import {oauthKv} from "./oauth-store";
 import {resolvePrincipal} from "./principal";
 import type {DevEnv, Principal} from "./principal";
 import {storeClient} from "./store-client";
 import type {UserStore} from "./user-store";
 
+export {OAuthStore} from "./oauth-store";
 export {UserStore} from "./user-store";
 
 /**
@@ -40,6 +42,7 @@ type WorkerEnv = Env &
 	AuthEnv &
 	{
 		OAUTH_PROVIDER: OAuthHelpers;
+		OAUTH_KV: KVNamespace;
 	};
 interface WorkerApp
 {
@@ -281,7 +284,14 @@ export default
 			url.protocol = "https:";
 			return Response.redirect(url.toString(), 308);
 		}
-		return oauthProviderFor(url.origin, app).fetch(request, env, ctx);
+		return oauthProviderFor(url.origin, app).fetch(
+			request,
+			{
+				...env,
+				OAUTH_KV: oauthKv(env.OAUTH_STORE),
+			},
+			ctx,
+		);
 	},
 } satisfies ExportedHandler<WorkerEnv>;
 

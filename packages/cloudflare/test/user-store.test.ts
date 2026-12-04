@@ -426,7 +426,7 @@ describe("user store restart", () =>
 				{
 					recursive: true,
 				},
-			).find((name) => typeof name === "string" && name.endsWith(".sqlite"));
+			).find((name) => typeof name === "string" && name.includes("ProbeStore") && name.endsWith(".sqlite"));
 			if (file === undefined)
 			{
 				throw new Error("no Durable Object database was persisted");

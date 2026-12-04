@@ -3,6 +3,7 @@ import {cookiesFrom, drainEmails, linkIn, origin, post, signUp, startAuthHarness
 import type {AuthHarness} from "./auth-harness";
 import {authDb, countStoreCalls} from "./harness";
 import {accessToken} from "./oauth-flow";
+import type {OAuthStore} from "../src/oauth-store";
 import {storeClient} from "../src/store-client";
 import type {UserStore} from "../src/user-store";
 
@@ -763,8 +764,15 @@ describe("a signed-in user deletes their own account", () =>
 	async function grantKeys(userId: string): Promise<string[]>
 	{
 		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Miniflare types its namespace with undici classes
-		const kv = (await h.mf.getKVNamespace("OAUTH_KV")) as unknown as KVNamespace;
-		return (await kv.list()).keys.map((key) => key.name).filter((name) => name.includes(userId));
+		const ns = (await h.mf.getDurableObjectNamespace(
+			"OAUTH_STORE",
+		)) as unknown as DurableObjectNamespace<OAuthStore>;
+		const page = await ns.get(ns.idFromName("oauth")).list(
+			{
+				prefix: "",
+			},
+		);
+		return page.keys.map((key) => key.name).filter((name) => name.includes(userId));
 	}
 
 	async function tables(userId: string): Promise<string[]>

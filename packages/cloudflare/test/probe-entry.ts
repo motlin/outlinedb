@@ -11,6 +11,8 @@ import type {RowCounts} from "../src/row-meter";
 import {UserStore} from "../src/user-store";
 import type {AccountSync, AdminStatus, AdminSyncStatus, ProvisionInput, ProvisionResult} from "../src/user-store";
 import worker from "../src/worker";
+
+export {OAuthStore} from "../src/worker";
 import type {WorkflowyImportView} from "../src/workflowy-import";
 
 type Cursor = SqlStorageCursor<Record<string, SqlStorageValue>>;

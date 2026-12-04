@@ -26,10 +26,12 @@
 	},
 	"durable_objects":
 	{
-		"bindings": [{"name": "USER_STORE", "class_name": "UserStore"}],
+		// OAUTH_STORE holds the MCP connector's OAuth clients, grants and hashed tokens in one instance (src/oauth-store.ts); Workers KV's cross-location staleness refused rotated refresh tokens.
+		"bindings": [
+			{"name": "USER_STORE", "class_name": "UserStore"},
+			{"name": "OAUTH_STORE", "class_name": "OAuthStore"},
+		],
 	},
-	// OAuth clients, grants and hashed tokens for the MCP connector; deploy provisions the namespace when it has no id.
-	"kv_namespaces": [{"binding": "OAUTH_KV"}],
 	// Better Auth users, sessions and verification tokens. CI applies migrations/ remotely before each deploy.
 	"d1_databases": [
 		{
@@ -54,7 +56,10 @@
 	// Cloudflare Email Service sends Better Auth mail from EMAIL_FROM; no destination restriction so any user can be mailed
 	// (Workers Paid). Deploys without the domain onboarded; only send() fails, with E_SENDER_DOMAIN_NOT_AVAILABLE.
 	"send_email": [{"name": "EMAIL"}],
-	"migrations": [{"tag": "v1", "new_sqlite_classes": ["UserStore"]}],
+	"migrations": [
+		{"tag": "v1", "new_sqlite_classes": ["UserStore"]},
+		{"tag": "v2", "new_sqlite_classes": ["OAuthStore"]},
+	],
 	// OUTLINEDB_CREDENTIALS_KEY (seals each account's workflowy.com session) must not be a var: deploy would reset it. Set it as a secret; use .dev.vars locally (also DEV_IDENTITY).
 	"vars":
 	{

@@ -191,6 +191,7 @@ export async function approveRemembering(
 
 export interface TokenResponse
 {
+	client_id: string;
 	access_token: string;
 	refresh_token: string | undefined;
 	scope: string | undefined;
@@ -225,6 +226,41 @@ export async function exchange(mf: Miniflare, page: ConsentPage, redirect: URL):
 	}
 	const body = await readBody(response);
 	return {
+		client_id: page.clientId,
+		access_token: stringField(body, "access_token") ?? "",
+		refresh_token: stringField(body, "refresh_token"),
+		scope: stringField(body, "scope"),
+	};
+}
+
+/** Trade `tokens`' refresh token for a new access and refresh token, the way an MCP client does once its access token expires; throws with the status on a refusal. */
+export async function refresh(mf: Miniflare, tokens: TokenResponse): Promise<TokenResponse>
+{
+	const response = await mf.dispatchFetch(
+		`${origin}/oauth/token`,
+		{
+			method: "POST",
+			headers:
+			{
+				"content-type": "application/x-www-form-urlencoded",
+			},
+			body: new URLSearchParams(
+				{
+					grant_type: "refresh_token",
+					refresh_token: tokens.refresh_token ?? "",
+					client_id: tokens.client_id,
+					resource: `${origin}/mcp`,
+				},
+			).toString(),
+		},
+	);
+	if (response.status !== 200)
+	{
+		throw new Error(`refresh: ${response.status} ${await response.text()}`);
+	}
+	const body = await readBody(response);
+	return {
+		client_id: tokens.client_id,
 		access_token: stringField(body, "access_token") ?? "",
 		refresh_token: stringField(body, "refresh_token"),
 		scope: stringField(body, "scope"),
