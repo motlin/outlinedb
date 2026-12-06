@@ -37,13 +37,11 @@ export function newSystemTimestamp(): number
 }
 
 /**
- * The longest a unit of work may run between reading its system time and
- * committing. A unit that would commit later rolls back and throws, so every
- * row with a `system_from` older than `now - TRANSACTION_TIMEOUT_MS` is known
- * to be committed: a change feed can trail the clock by this lag and never
- * miss a late commit.
+ * The longest a unit of work may run between reading its system time and committing. A unit that would commit later rolls back and throws, so every row with a `system_from` older than `now - TRANSACTION_TIMEOUT_MS` is known to be committed: a change feed can trail the clock by this lag and never miss a late commit.
+ *
+ * Neither host's database enforces a transaction timeout: Durable Object SQLite has no transaction or statement timeout, and better-sqlite3 has only a lock-wait timeout. {@link assertWithinTransactionTimeout}, run just before commit, is the only enforcement. The value is therefore tied to the one bound a platform does enforce, `limits.cpu_ms` in `packages/cloudflare/wrangler.jsonc`, and a test there fails when this constant is smaller.
  */
-export const TRANSACTION_TIMEOUT_MS = 60_000;
+export const TRANSACTION_TIMEOUT_MS = 300_000;
 
 /**
  * The longest a bulk import (a whole backup or API snapshot, one atomic unit
@@ -104,37 +102,4 @@ export function assertWithinTransactionTimeout(start: UnitOfWorkStart, timeoutMs
 	{
 		throw new TransactionTimeoutError(start.systemTime, elapsed, timeoutMs);
 	}
-}
-
-/** An AbortSignal for an upstream fetch inside the unit, aborting when the unit's remaining time runs out. */
-export function unitOfWorkSignal(start: UnitOfWorkStart): AbortSignal
-{
-	const controller = new AbortController();
-	const remaining = TRANSACTION_TIMEOUT_MS - elapsedSince(start);
-	const abort = () =>
-	{
-		controller.abort(new TransactionTimeoutError(start.systemTime, elapsedSince(start)));
-	};
-	if (remaining <= 0)
-	{
-		abort();
-	}
-	else
-	{
-		const timer: unknown = setTimeout(abort, remaining);
-		// Node would otherwise stay alive until the timer fires; Workers return a plain number.
-		if (isUnrefable(timer))
-		{
-			timer.unref();
-		}
-	}
-	return controller.signal;
-}
-
-function isUnrefable(timer: unknown): timer is
-{
-	unref: () => void;
-}
-{
-	return typeof timer === "object" && timer !== null && "unref" in timer && typeof timer.unref === "function";
 }

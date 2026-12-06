@@ -228,7 +228,6 @@ export
 	systemClock,
 	TRANSACTION_TIMEOUT_MS,
 	TransactionTimeoutError,
-	unitOfWorkSignal,
 } from "./system-time.js";
 export type {UnitOfWorkStart} from "./system-time.js";
 export {WorkflowyWriteThroughClient} from "./workflowy-write-through-client.js";

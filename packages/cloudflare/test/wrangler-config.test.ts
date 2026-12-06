@@ -1,3 +1,4 @@
+import {TRANSACTION_TIMEOUT_MS} from "@outlinedb/shared/cache";
 import {readFileSync} from "node:fs";
 import {describe, expect, it} from "vite-plus/test";
 import {field} from "./json-field";
@@ -47,11 +48,21 @@ describe("wrangler.jsonc", () =>
 		);
 	});
 
-	it("raises the CPU limit so the alarm-driven import is not cut off at 30 s", () =>
+	it("raises the CPU limit so the alarm-driven import is not cut off at 30 s, and the transaction timeout the change feed trails the clock by is no shorter", () =>
 	{
-		expect(readWranglerConfig().limits).toStrictEqual(
+		const {limits} = readWranglerConfig();
+		expect(
 			{
-				cpu_ms: 300_000,
+				limits,
+				transactionTimeoutCoversCpuLimit: TRANSACTION_TIMEOUT_MS >= Number(field(limits, "cpu_ms")),
+			},
+		).toStrictEqual(
+			{
+				limits:
+				{
+					cpu_ms: 300_000,
+				},
+				transactionTimeoutCoversCpuLimit: true,
 			},
 		);
 	});

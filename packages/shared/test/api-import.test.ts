@@ -170,7 +170,7 @@ describe("shared API import", () =>
 					now: T0,
 				},
 			);
-			const {db, stampsAndLeases} = slowDb(TRANSACTION_TIMEOUT_MS / 2);
+			const {db, stampsAndLeases} = slowDb(Math.ceil((2 * TRANSACTION_TIMEOUT_MS) / FIXTURE.length));
 
 			const result = importFromApi(db, FIXTURE);
 

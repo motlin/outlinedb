@@ -6,13 +6,7 @@ import {join} from "node:path";
 import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {applyApiBatch, beginApiImport, finishApiImport} from "../src/cache/api-import.js";
 import {runUnitOfWork} from "../src/cache/node-composite.js";
-import
-{
-	TRANSACTION_TIMEOUT_MS,
-	TransactionTimeoutError,
-	startUnitOfWork,
-	unitOfWorkSignal,
-} from "../src/cache/system-time.js";
+import {TRANSACTION_TIMEOUT_MS, TransactionTimeoutError, startUnitOfWork} from "../src/cache/system-time.js";
 import * as schema from "../src/db/schema.js";
 import {nodeContent} from "../src/db/schema.js";
 import {FAR_FUTURE_DATE, systemTimeAt} from "../src/temporal/constants.js";
@@ -72,11 +66,6 @@ describe("transaction timeout", () =>
 		{
 			sqlite.close();
 		}
-	});
-
-	it("is 60 seconds, the lag every change-feed poll re-reads", () =>
-	{
-		expect(TRANSACTION_TIMEOUT_MS).toBe(60_000);
 	});
 
 	it("commits a unit of work that finishes exactly at the timeout", () =>
@@ -218,8 +207,8 @@ describe("transaction timeout", () =>
 
 	it("names the system time and the elapsed time in the error", () =>
 	{
-		expect(new TransactionTimeoutError(systemTimeAt("2026-02-01 00:00:00.000"), 60_001).message).toBe(
-			"Unit of work stamped 2026-02-01T00:00:00.000000Z would commit 60001ms after it started, past the 60000ms transaction timeout; rolled back",
+		expect(new TransactionTimeoutError(systemTimeAt("2026-02-01 00:00:00.000"), 300_001).message).toBe(
+			"Unit of work stamped 2026-02-01T00:00:00.000000Z would commit 300001ms after it started, past the 300000ms transaction timeout; rolled back",
 		);
 	});
 
@@ -295,50 +284,5 @@ describe("transaction timeout", () =>
 				systemTo: FAR_FUTURE_DATE,
 			},
 		]);
-	});
-
-	it("gives upstream fetches a signal that aborts when the unit's remaining time runs out", () =>
-	{
-		vi.useFakeTimers(
-			{
-				toFake: ["Date", "setTimeout", "clearTimeout"],
-				now: START,
-			},
-		);
-		const start = startUnitOfWork();
-		vi.setSystemTime(START.getTime() + 20_000);
-
-		const signal = unitOfWorkSignal(start);
-		vi.advanceTimersByTime(TRANSACTION_TIMEOUT_MS - 20_000 - 1);
-		const beforeDeadline = signal.aborted;
-		vi.advanceTimersByTime(1);
-
-		expect(
-			{
-				beforeDeadline,
-				afterDeadline: signal.aborted,
-				reason: signal.reason,
-			},
-		).toStrictEqual(
-			{
-				beforeDeadline: false,
-				afterDeadline: true,
-				reason: new TransactionTimeoutError(systemTimeAt("2026-02-01 00:00:00.000"), TRANSACTION_TIMEOUT_MS),
-			},
-		);
-	});
-
-	it("gives an already-expired unit a signal that is already aborted", () =>
-	{
-		vi.useFakeTimers(
-			{
-				toFake: ["Date", "setTimeout", "clearTimeout"],
-				now: START,
-			},
-		);
-		const start = startUnitOfWork();
-		vi.setSystemTime(START.getTime() + TRANSACTION_TIMEOUT_MS + 5);
-
-		expect(unitOfWorkSignal(start).aborted).toBe(true);
 	});
 });

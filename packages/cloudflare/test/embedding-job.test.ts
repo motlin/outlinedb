@@ -1,4 +1,5 @@
 import {afterAll, beforeAll, describe, expect, it} from "vite-plus/test";
+import {TRANSACTION_TIMEOUT_MS} from "@outlinedb/shared/cache";
 import {readJson, startHarness} from "./harness";
 import type {Harness} from "./harness";
 import type {EmbeddingProbeStore} from "./embedding-probe-entry";
@@ -236,7 +237,7 @@ describe("related notes on the Worker", () =>
 		await related(h, "garden");
 		await probeStore.embedStarted();
 		await node(h, "mint", "Mint", "garden");
-		await probeStore.advanceSystemClock(120_000);
+		await probeStore.advanceSystemClock(2 * TRANSACTION_TIMEOUT_MS);
 		await related(h, "kitchen");
 		await probeStore.releaseEmbed();
 		await related(h, "garden");
