@@ -1098,6 +1098,19 @@ describe("shared API import", () =>
 					timestamp: T1,
 				},
 			);
+			// The write-through cache then stores the same child list in a third numbering.
+			new CacheService(db).storeApiResponse(
+				["x", "y", "z"].map((id, index) =>
+					apiNode(
+						id,
+						{
+							parent_id: "p",
+							priority: 7 + index * 3,
+						},
+					),
+				),
+				"p",
+			);
 
 			expect(
 				{
