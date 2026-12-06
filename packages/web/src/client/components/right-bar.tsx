@@ -89,9 +89,9 @@ const PILL = "cursor-pointer py-2xs px-ml rounded-[16px]";
 function PanelContent()
 {
 	const shown = shownRightBarPanel();
-	const bumpRevision = useOutlineStore((s) => s.rightBarPanelRevision);
+	// Subscribes to the revision so a panel registered or shown later re-renders this.
+	useOutlineStore((s) => s.rightBarPanelRevision);
 	const rerender = useState(0)[1];
-	bumpRevision;
 	return (
 		<>
 			<div className="pb-ml text-base font-bold">

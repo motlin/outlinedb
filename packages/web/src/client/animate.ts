@@ -31,7 +31,7 @@ export interface SlideElement
 	style: Partial<SlideStyle>;
 	addEventListener: (type: "transitionend", listener: (event: {target: unknown}) => void) => void;
 	removeEventListener: (type: "transitionend", listener: (event: {target: unknown}) => void) => void;
-	readonly offsetWidth?: number;
+	getBoundingClientRect?: () => unknown;
 }
 
 export interface SlideDeps
@@ -135,7 +135,7 @@ function slide(
 			return;
 		}
 		// Flush the starting styles so the browser transitions from them.
-		el.offsetWidth;
+		el.getBoundingClientRect?.();
 		setStyles(
 			el,
 			{

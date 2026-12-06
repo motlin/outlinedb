@@ -2,7 +2,8 @@ import {z} from "zod";
 import {collectCustomSections, findCustomRoot, readCustomTree} from "../custom-tree.js";
 import {defineOp, ok, toJson} from "./define.js";
 
-const CustomNodeSchema = z.strictObject(
+/** Exported so the op registry's declaration can name this self-referencing schema instead of inlining it. */
+export const CustomNodeSchema = z.strictObject(
 	{
 		name: z.string(),
 		completed: z.boolean(),

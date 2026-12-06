@@ -4,10 +4,12 @@ import {Hono} from "hono";
 import {CacheService, readPendingOutbox} from "@outlinedb/shared/cache";
 import * as schema from "@outlinedb/shared/db";
 import {FAR_FUTURE_DATE} from "@outlinedb/shared/temporal";
-import type {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
+import {WorkflowyInternalClient} from "@outlinedb/shared/api";
+import {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import type {WorkflowyNode} from "@outlinedb/shared/types";
 import type {AppEnv, ServerContext} from "../src/server/context.js";
 import {httpAppFor} from "./http-app-for.js";
+import {fakeSessionStore} from "../../shared/test/helpers/fake-internal-api.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
 
 const WRITE_CLIENT_REQUIRED = "WORKFLOWY_API_KEY environment variable is required";
@@ -27,15 +29,27 @@ function apiNode(id: string, parentId: string | null, priority: number): Workflo
 }
 
 /** An internal adapter whose every member fails the test: a mirror-mode tree write never calls upstream. */
-const untouchableAdapter = new Proxy(
-	{},
-	{
-		get: (_target, member) =>
+function untouchableAdapter(db: ServerContext["db"]): WorkflowyInternalAdapter
+{
+	return new Proxy(
+		new WorkflowyInternalAdapter(
+			{
+				client: new WorkflowyInternalClient(
+					{
+						sessionStore: fakeSessionStore(),
+					},
+				),
+				db,
+			},
+		),
 		{
-			throw new Error(`a mirror-mode tree write called the adapter's ${String(member)}`);
+			get: (_target, member) =>
+			{
+				throw new Error(`a mirror-mode tree write called the adapter's ${String(member)}`);
+			},
 		},
-	},
-) as WorkflowyInternalAdapter;
+	);
+}
 
 /** A mirror Node host whose Home holds `a`, `b`, `c` (priorities 0..2); `configured` gives it the internal API. */
 function setup(configured: boolean)
@@ -60,7 +74,7 @@ function setup(configured: boolean)
 		apiKey: "test-key",
 		config: {} as ServerContext["config"],
 		internalAuth: configured ? {} : undefined,
-		internalAdapter: () => (configured ? untouchableAdapter : undefined),
+		internalAdapter: () => (configured ? untouchableAdapter(db) : undefined),
 	} as unknown as ServerContext;
 	const app = new Hono<AppEnv>();
 	app.use("*", async (c, next) =>

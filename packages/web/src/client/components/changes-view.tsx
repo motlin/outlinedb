@@ -3,12 +3,11 @@ import {stripHtmlTags as stripHtml} from "@outlinedb/shared/html";
 import {useState} from "react";
 import {useSearchParams} from "react-router-dom";
 import {diffChars} from "diff";
-import type {ChangesResponse} from "../../node-types.js";
+import type {ChangeTreeNode, ChangesResponse} from "../../node-types.js";
 import {usePreferences} from "../hooks/use-preferences.js";
 import {readJson} from "../read-json.js";
 
 type NodeChange = ChangesResponse["changes"][number];
-type ChangeTreeNode = ChangesResponse["tree"][number];
 type ChangeSummary = ChangesResponse["summary"];
 
 function getChangeLabels(change: NodeChange): string[]

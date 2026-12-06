@@ -24,8 +24,8 @@ import type {AppEnv, ServerContext} from "../src/server/context.js";
 import type {NodeChangesResponse, NodeResponse} from "../src/node-types.js";
 import {httpAppFor} from "./http-app-for.js";
 import {FAR_FUTURE_DATE} from "@outlinedb/shared/temporal";
-import {WorkflowyApiClient} from "@outlinedb/shared/api";
-import type {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
+import {WorkflowyApiClient, WorkflowyInternalClient} from "@outlinedb/shared/api";
+import {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import {readNodeConfig} from "../src/server/config.js";
 import {buildServerContext} from "../src/server/context.js";
 import {changesAfter} from "../src/server/system-changes.js";
@@ -33,6 +33,7 @@ import {inProcessStore} from "../src/server/store.js";
 import type {StoreClient} from "../src/server/store.js";
 import {upstreamExpansionKey} from "@outlinedb/shared/workflowy";
 import {integerOrderKey} from "./helpers/integer-order-key.js";
+import {fakeSessionStore} from "../../shared/test/helpers/fake-internal-api.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
 import {recordMirror} from "../../shared/test/helpers/record-relationships.js";
 
@@ -762,7 +763,21 @@ describe("nodes complete mirror route", () =>
 			apiKey: "test-key",
 			config: {} as ServerContext["config"],
 			internalAuth: {},
-			internalAdapter: () => ({}) as WorkflowyInternalAdapter,
+			internalAdapter: () =>
+				new WorkflowyInternalAdapter(
+					{
+						client: new WorkflowyInternalClient(
+							{
+								sessionStore: fakeSessionStore(),
+								fetch: () =>
+								{
+									throw new Error("completing a mirror called workflowy.com");
+								},
+							},
+						),
+						db,
+					},
+				),
 		} as unknown as ServerContext;
 		const app = new Hono<AppEnv>();
 		app.use("*", async (c, next) =>

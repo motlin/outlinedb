@@ -23,7 +23,8 @@ const NodeChangeSchema = z.strictObject(
 	},
 );
 
-const ChangeTreeNodeSchema = z.strictObject(
+/** Exported so the op registry's declaration can name this self-referencing schema instead of inlining it. */
+export const ChangeTreeNodeSchema = z.strictObject(
 	{
 		id: z.string(),
 		name: z.string().nullable(),

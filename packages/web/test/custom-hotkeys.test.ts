@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vite-plus/test";
 import {parseCustomHotkeys} from "../src/client/keys/custom-hotkeys.js";
-import type {CustomNode} from "../src/client/keys/custom-hotkeys.js";
+import type {CustomNode} from "../src/node-types.js";
 
 const defaults: [string, string][] = [
 	["meta+.", "zoom_in"],

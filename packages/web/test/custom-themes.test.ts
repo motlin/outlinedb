@@ -1,6 +1,6 @@
 import {describe, expect, it} from "vite-plus/test";
 import {THEME_PROPS, isValidHex, isValidThemeName, parseCustomThemes} from "../src/client/custom-themes.js";
-import type {CustomNode} from "../src/client/keys/custom-hotkeys.js";
+import type {CustomNode} from "../src/node-types.js";
 
 const n = (name: string, children: CustomNode[] = [], completed = false): CustomNode => (
 {

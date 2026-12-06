@@ -1,13 +1,7 @@
 /** Upstream's hotkeys grammar (`u70`): `Hotkeys > [combo] > [command]` nodes become overrides of the hotkey table. */
 
+import type {CustomNode} from "../../node-types.js";
 import type {HotkeyOverride} from "./custom-overlay.js";
-
-export interface CustomNode
-{
-	name: string;
-	completed: boolean;
-	children: CustomNode[];
-}
 
 export function parseCustomHotkeys(
 	hotkeysNodes: readonly CustomNode[],

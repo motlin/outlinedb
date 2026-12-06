@@ -3,7 +3,7 @@
  * Settings, each compiled into one constructable stylesheet of `._theme-<key>` custom-property rules.
  */
 
-import type {CustomNode} from "./keys/custom-hotkeys.js";
+import type {CustomNode} from "../node-types.js";
 
 const SUFFIXES = [
 	"primary",

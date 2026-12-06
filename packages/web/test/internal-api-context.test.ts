@@ -3,7 +3,6 @@ import os from "node:os";
 import path from "node:path";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import {Hono} from "hono";
-import type {CacheService} from "@outlinedb/shared/cache";
 import {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import {fileSessionStore} from "@outlinedb/shared/node";
 import type {AppEnv, ServerContext} from "../src/server/context.js";
@@ -110,8 +109,6 @@ function makeApp(internalAuth: ServerContext["internalAuth"])
 {
 	const ctx =
 	{
-		db: {},
-		cacheService: {} as CacheService,
 		internalAuth,
 	} as ServerContext;
 	const app = new Hono<AppEnv>();

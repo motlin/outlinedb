@@ -51,8 +51,8 @@ import type
 	CalendarSettingsSchema,
 	LayoutStepSchema,
 } from "./server/ops/calendar.js";
-import type {ChangesSchema} from "./server/ops/changes.js";
-import type {CustomTreeResponseSchema} from "./server/ops/custom-tree.js";
+import type {ChangeTreeNodeSchema, ChangesSchema} from "./server/ops/changes.js";
+import type {CustomNodeSchema, CustomTreeResponseSchema} from "./server/ops/custom-tree.js";
 import type {FeatureSetResponseSchema, FeaturesResponseSchema} from "./server/ops/features.js";
 import type {PreferencesSchema} from "./server/ops/preferences.js";
 import type {RelatedResponseSchema} from "./server/ops/related.js";
@@ -103,6 +103,7 @@ export type AppliedCalendarLayout = z.output<typeof AppliedLayoutSchema>;
 export type CalendarLayout = z.output<typeof CalendarLayoutSchema>;
 export type AccountResponse = z.output<typeof AccountResponseSchema>;
 export type AccountAiResponse = z.output<typeof AccountAiResponseSchema>;
+export type CustomNode = z.output<typeof CustomNodeSchema>;
 export type CustomTreeResponse = z.output<typeof CustomTreeResponseSchema>;
 export type FeaturesResponse = z.output<typeof FeaturesResponseSchema>;
 export type FeatureSetResponse = z.output<typeof FeatureSetResponseSchema>;
@@ -117,6 +118,7 @@ export type CalendarDayResponse = z.output<typeof CalendarDayResponseSchema>;
 export type CalendarDaysResponse = z.output<typeof CalendarDaysResponseSchema>;
 export type CalendarDotsResponse = z.output<typeof CalendarDotsResponseSchema>;
 export type CalendarEnsureResponse = z.output<typeof CalendarEnsureResponseSchema>;
+export type ChangeTreeNode = z.output<typeof ChangeTreeNodeSchema>;
 export type ChangesResponse = z.output<typeof ChangesSchema>;
 export type RelatedResponse = z.output<typeof RelatedResponseSchema>;
 export type HelperTags = z.output<typeof HelperTagsSchema>;
