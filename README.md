@@ -83,13 +83,13 @@ Run `just` to list every recipe. The ones you reach for:
 
 The `legacy` group runs the [local CLI pipeline](#local-cli-legacy-import-pipeline) over `outlinedb.sqlite`:
 
-| Recipe                                                  | What it does                                                                                                                  |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `just web`, `just dev-node`                             | The Node host over `outlinedb.sqlite`.                                                                                        |
-| `just daily`, `just backup-db`, `just download-backups` | The daily import (backups, API, embeddings, vacuum), copy `outlinedb.sqlite` to `.bak`, sync Dropbox backups into `backups/`. |
-| `op run -- just build-fresh-database`                   | Rebuild the database from every backup into a new file, then swap it in.                                                      |
-| `just db-browser`, `just db-cli`, `just db-web`         | Open `outlinedb.sqlite` in DB Browser for SQLite, `sqlite3`, or Datasette.                                                    |
-| `just demo`                                             | Walk through the CLI commands.                                                                                                |
+| Recipe                                          | What it does                                                                            |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `just web`, `just dev-node`                     | The Node host over `outlinedb.sqlite`.                                                  |
+| `just daily`, `just backup-db`                  | The daily import (backups, API, embeddings, vacuum), copy `outlinedb.sqlite` to `.bak`. |
+| `op run -- just build-fresh-database`           | Rebuild the database from every backup into a new file, then swap it in.                |
+| `just db-browser`, `just db-cli`, `just db-web` | Open `outlinedb.sqlite` in DB Browser for SQLite, `sqlite3`, or Datasette.              |
+| `just demo`                                     | Walk through the CLI commands.                                                          |
 
 The `package.json` scripts back these recipes: `vp run typecheck`, `vp run fallow`, `vp run fallow:ci`, and the `vp run eval:structural` and `eval:deterministic` scripts. Run `vp run gen:migrations` after changing a Drizzle migration to regenerate the Durable Object migrations bundle.
 

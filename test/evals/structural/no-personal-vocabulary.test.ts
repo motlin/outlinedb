@@ -132,7 +132,6 @@ describe("Structural Eval: No Personal Vocabulary", () =>
 				"db-cli": ["legacy"],
 				"db-web": ["legacy"],
 				web: ["legacy"],
-				"download-backups": ["legacy"],
 			},
 		);
 	});
