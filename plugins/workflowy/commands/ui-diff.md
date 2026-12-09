@@ -30,7 +30,7 @@ Ensure both sites are open in Chrome:
 
 ### Select Widget Category
 
-Use AskUserQuestion to let user pick which widget category to analyze:
+Use the widget category the user named when invoking the command. If they named none, ask which one to analyze:
 
 - **Node row** - bullet, toggle, text, spacing
 - **Top bar** - navigation, breadcrumbs, toolbar icons
