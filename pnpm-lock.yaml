@@ -310,8 +310,8 @@ importers:
         specifier: ^10.66.0
         version: 10.66.0
       node-html-parser:
-        specifier: ^9.0.7
-        version: 9.0.7
+        specifier: ^9.0.10
+        version: 9.0.10
       pino:
         specifier: ^10.4.0
         version: 10.4.0
@@ -4897,8 +4897,8 @@ packages:
     resolution: {integrity: sha512-LA4ZjwlnUblHVgq0oBF3Jl/6h/Nvs5fzBLwdEF4nuxnFdsfajde4WfxtJr3CaiH+F6ewcIB/q4jQ4UzPyid+CQ==}
     hasBin: true
 
-  node-html-parser@9.0.7:
-    resolution: {integrity: sha512-0Io6nKYNN2e+QSoJFxU991Z8kX4H2Ogy3l14Ow0XxR2Wonk9l5qBonx1dYO97UyVfYJ1U9H0WHZOIZW6q5KPrA==}
+  node-html-parser@9.0.10:
+    resolution: {integrity: sha512-P/vamr83CSnn/TpFppqFK2G8pvFvPYQS+eROmXNPtZdi4LV8Ey9la+DsnQCfM//nIXnP9aw9DXHkPqauWjqgUA==}
 
   node-llama-cpp@3.22.3:
     resolution: {integrity: sha512-B1gM/ra5WwXFSd40fdiFCMC4+HHYz+1000Muoj7FBMdhsSuSxcbwbRNNvq9opgBLYYEqMu6Zo9BP/aIhq1XFLw==}
@@ -9851,7 +9851,7 @@ snapshots:
 
   node-gyp-build@4.8.4: {}
 
-  node-html-parser@9.0.7:
+  node-html-parser@9.0.10:
     dependencies:
       css-select: 5.2.2
       entities: 8.1.0
