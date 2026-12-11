@@ -1432,16 +1432,20 @@ export function useDeleteNode()
 			mutationFn: deleteNode,
 			async onMutate(nodeId)
 			{
+				const parentId = readNode(queryClient, nodeId)?.parent_id ?? null;
+				// Until the server has the delete, a read of the parent's children (another write's settle sync, a refetch) would answer the row and put it back, so it waits or skips the list like a move's.
+				const pending = {};
+				pendingMoves.begin(pending, [parentId]);
 				// Cancel first: a cancelled refetch reverts to the data it started from, row included.
 				await queryClient.cancelQueries(
 					{
 						queryKey: nodeKeys.all,
 					},
 				);
-				const parentId = readNode(queryClient, nodeId)?.parent_id ?? null;
 				removeDeletedRow(queryClient, nodeId);
 				return {
 					parentId,
+					pending,
 				};
 			},
 			onSuccess(data, nodeId)
@@ -1461,6 +1465,10 @@ export function useDeleteNode()
 			},
 			async onSettled(_data, error, _nodeId, context)
 			{
+				if (context !== undefined)
+				{
+					pendingMoves.end(context.pending);
+				}
 				if (error === null && context !== undefined)
 				{
 					verifyAgainstServer(queryClient, "delete", affectedKeys(queryClient, [], [context.parentId]));

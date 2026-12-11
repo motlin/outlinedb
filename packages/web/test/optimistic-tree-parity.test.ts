@@ -42,7 +42,7 @@ vi.mock("../src/client/stores/outline.js", () => (
 	),
 }));
 
-const {fetchChildren, useCreateNode, useMoveNode} = await import("../src/client/hooks/use-nodes.js");
+const {fetchChildren, useCreateNode, useDeleteNode, useMoveNode} = await import("../src/client/hooks/use-nodes.js");
 
 /** The server's tree: each node's parent, completion and its ordered children. */
 interface ServerNode
@@ -56,6 +56,8 @@ let serverNodes: Map<string, ServerNode>;
 let serverChildren: Map<string | null, string[]>;
 /** Requests the fake server has answered, in arrival order. */
 let arrivals: string[];
+/** How many deletes the fake server has received, so each later one takes longer to land. */
+let deletesSent: number;
 /**
  * The fake server's change seq and its writes, for `GET /changes`. The seq never resets between tests: the client's
  * high-water mark lives in a module that outlives each test, and it only ever advances.
@@ -187,6 +189,32 @@ async function answer(url: string, init: RequestInit | undefined): Promise<Respo
 			},
 		);
 	}
+	const nodePrefix = "/api/v1/nodes/";
+	if (url.startsWith(nodePrefix) && init?.method === "DELETE")
+	{
+		const id = url.slice(nodePrefix.length);
+		deletesSent += 1;
+		// Each delete lands later than the one sent before it, so an earlier delete's settle sync reads the server first.
+		const delay = 20 * deletesSent;
+		await new Promise((resolve) =>
+		{
+			setTimeout(resolve, delay);
+		});
+		arrivals.push(`delete ${id}`);
+		const parent = serverNodes.get(id)?.parent ?? null;
+		serverChildren.set(
+			parent,
+			(serverChildren.get(parent) ?? []).filter((child) => child !== id),
+		);
+		serverNodes.delete(id);
+		recordWrite(id, [parent]);
+		return new Response(
+			null,
+			{
+				status: 204,
+			},
+		);
+	}
 	const movePrefix = "/api/v1/nodes/";
 	if (url.startsWith(movePrefix) && url.endsWith("/move"))
 	{
@@ -271,6 +299,7 @@ function useHooks()
 {
 	return {
 		create: useCreateNode(),
+		delete: useDeleteNode(),
 		move: useMoveNode(),
 	};
 }
@@ -381,6 +410,7 @@ beforeEach(() =>
 	serverNodes = new Map();
 	serverChildren = new Map();
 	arrivals = [];
+	deletesSent = 0;
 	writes = [];
 	// Home > g > (a, b); b has a completed child c.
 	addServerNode("g", null);
@@ -395,7 +425,7 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 });
 
-describe("optimistic Enter/Tab write what the server will answer", () =>
+describe("optimistic Enter/Tab/Delete write what the server will answer", () =>
 {
 	it("Enter: the new empty bullet is a leaf at once", async () =>
 	{
@@ -535,6 +565,33 @@ describe("optimistic Enter/Tab write what the server will answer", () =>
 				],
 				// Each write's settle patches the lists from the server's changes, with no children refetch.
 				arrivals: ["create n", "move n"],
+			},
+		);
+	});
+
+	it("Delete twice in a row: the first delete's change sync never puts the second deleted row back", async () =>
+	{
+		await fetchChildren("g");
+		arrivals = [];
+		const queryClient = loaded([null, "g"]);
+		showChildren(queryClient, "g");
+		const hooks = captureHooks(queryClient);
+		const states = recordList(queryClient, "g");
+		hooks.delete.mutate("a");
+		await optimistic();
+		hooks.delete.mutate("b");
+		await queryClientIdle(queryClient);
+		// Let the list's last batched notification flush.
+		await optimistic();
+		expect(
+			{
+				states,
+				arrivals,
+			},
+		).toStrictEqual(
+			{
+				states: [[]],
+				arrivals: ["delete a", "delete b"],
 			},
 		);
 	});
