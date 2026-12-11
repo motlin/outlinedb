@@ -170,6 +170,9 @@ app.get("/api/v1/nodes/events", async (c) =>
 
 // Any signed-in user's own import progress, which the empty outline shows while the first sync runs.
 app.get("/api/v1/sync-status", async (c) => c.json(await c.var.stub.accountSync()));
+// The writes a push reply left out, which the main page's banner counts: POST resend sends them again, DELETE drops them.
+app.post("/api/v1/unconfirmed-writes/resend", async (c) => c.json(await c.var.stub.resendUnconfirmedWrites()));
+app.delete("/api/v1/unconfirmed-writes", async (c) => c.json(await c.var.stub.dismissUnconfirmedWrites()));
 
 // The signed-in user's own workflowy.com connection: GET reads it, PATCH {mirror} turns keep-syncing on or off, DELETE
 // disconnects and wipes the cookie. POST relays workflowy.com's login form a step at a time: {email} starts an attempt,

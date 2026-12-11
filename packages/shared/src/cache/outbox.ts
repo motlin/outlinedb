@@ -365,6 +365,29 @@ export function readLeftOutRows(tx: TemporalTransaction): LeftOutRow[]
 	return rows as LeftOutRow[];
 }
 
+/** Send every flagged row again: each opens an unflagged version with its `enqueued_at`, so the next drain sends it. Returns how many. */
+export function resendLeftOutRows(unitOfWork: UnitOfWork): number
+{
+	const flagged = readLeftOutRows(unitOfWork.tx);
+	new OutboxRecorder().record(
+		unitOfWork,
+		flagged.map(({nodeId, aspect}) => (
+		{
+			nodeId,
+			aspect,
+		})),
+	);
+	return flagged.length;
+}
+
+/** Close every flagged row unsent, leaving workflowy.com's copy as it is. Returns how many. */
+export function dismissLeftOutRows(unitOfWork: UnitOfWork): number
+{
+	const flagged = readLeftOutRows(unitOfWork.tx);
+	closeOutboxRows(unitOfWork, flagged);
+	return flagged.length;
+}
+
 /** Mirror mode's outbox at a glance (node and account rows), for the sync status. */
 export interface OutboxStatus
 {

@@ -1132,10 +1132,16 @@ describe("importing an account from workflowy.com over its stored session", () =
 			},
 		);
 		await settled();
+		const flagged = await outbox();
+		// The banner's Send again: the drain sends the flagged rows at once, and a reply that leaves them out flags them again.
+		const resent = await send("unconfirmed-writes/resend", "POST");
+		await settled();
 		serverRunDropped = false;
 		expect(
 			{
 				created: unechoed.status,
+				flagged,
+				resent,
 				upstreamCalls,
 				outbox: await outbox(),
 				unechoedItems: unechoedItems.map(({nm, prnt}) => [nm, prnt]),
@@ -1144,14 +1150,31 @@ describe("importing an account from workflowy.com over its stored session", () =
 		).toStrictEqual(
 			{
 				created: 201,
-				upstreamCalls: ["/push_and_poll"],
+				flagged:
+				{
+					pending: 0,
+					flagged: 2,
+					lastError: null,
+				},
+				resent:
+				{
+					status: 200,
+					body:
+					{
+						resent: 2,
+					},
+				},
+				upstreamCalls: ["/push_and_poll", "/push_and_poll"],
 				outbox:
 				{
 					pending: 0,
 					flagged: 2,
 					lastError: null,
 				},
-				unechoedItems: [["Pushed but left out of the server run", null]],
+				unechoedItems: [
+					["Pushed but left out of the server run", null],
+					["Pushed but left out of the server run", null],
+				],
 				logins: 1,
 			},
 		);
@@ -1577,7 +1600,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 						{
 							phase: "needs_seed",
 							applied: 0,
-							error: "Workflowy answered need_refreshed_project_tree: the cache's transaction id 709 is no longer in the tree's log; run './bin/run.js cache import-api' to reseed it. Import again from Settings > Workflowy to resume syncing.",
+							error: "Workflowy answered need_refreshed_project_tree: the cache's transaction id 710 is no longer in the tree's log; run './bin/run.js cache import-api' to reseed it. Import again from Settings > Workflowy to resume syncing.",
 							unconfirmedWrites: 2,
 						},
 					},
@@ -1633,6 +1656,13 @@ describe("importing an account from workflowy.com over its stored session", () =
 			outbox: await outbox(),
 			syncScheduled: typeof (await alarmDue("sync")),
 		};
+		// The banner's Dismiss: the flagged rows close unsent, and the banner's count goes with them.
+		const dismissed =
+		{
+			response: await send("unconfirmed-writes", "DELETE"),
+			outbox: await outbox(),
+			syncStatus: await send("sync-status", "GET"),
+		};
 		const turnedOff = await send(
 			"workflowy-connection",
 			"PATCH",
@@ -1644,6 +1674,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 			{
 				paused,
 				resumed,
+				dismissed,
 				off:
 				{
 					connection: turnedOff.body,
@@ -1691,11 +1722,11 @@ describe("importing an account from workflowy.com over its stored session", () =
 					// The queued write drains first, then the catch-up polls on from its transaction.
 					pushes: [
 						{
-							from: "711",
+							from: "712",
 							ops: ["bulk_create"],
 						},
 						{
-							from: "712",
+							from: "713",
 							ops: [],
 						},
 					],
@@ -1706,6 +1737,32 @@ describe("importing an account from workflowy.com over its stored session", () =
 						lastError: null,
 					},
 					syncScheduled: "number",
+				},
+				dismissed:
+				{
+					response:
+					{
+						status: 200,
+						body:
+						{
+							dismissed: 2,
+						},
+					},
+					outbox:
+					{
+						pending: 0,
+						flagged: 0,
+						lastError: null,
+					},
+					syncStatus:
+					{
+						status: 200,
+						body:
+						{
+							phase: "idle",
+							applied: 0,
+						},
+					},
 				},
 				off:
 				{

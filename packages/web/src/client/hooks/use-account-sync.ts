@@ -5,7 +5,7 @@
  * end, invalidates every other query so the imported outline appears without a reload.
  */
 
-import {useQuery, useQueryClient} from "@tanstack/react-query";
+import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useEffect, useRef} from "react";
 import type {AccountSync} from "../../node-types.js";
 import {readJson} from "../read-json.js";
@@ -74,4 +74,57 @@ export function useAccountSync(): AccountSync | undefined
 		}
 	}, [queryClient, data]);
 	return data;
+}
+
+/** What the unconfirmed-writes banner can do with the writes a push reply left out. */
+type UnconfirmedWritesAction = "resend" | "dismiss";
+
+const UNCONFIRMED_WRITES_REQUESTS: Record<
+	UnconfirmedWritesAction,
+	{
+		path: string;
+		method: string;
+	}
+> =
+{
+	resend:
+	{
+		path: "/api/v1/unconfirmed-writes/resend",
+		method: "POST",
+	},
+	dismiss:
+	{
+		path: "/api/v1/unconfirmed-writes",
+		method: "DELETE",
+	},
+};
+
+/** Send the writes a push reply left out again, or dismiss them; either way the banner's count is read again. */
+export function useUnconfirmedWritesAction()
+{
+	const queryClient = useQueryClient();
+	return useMutation(
+		{
+			mutationFn: async (action: UnconfirmedWritesAction) =>
+			{
+				const {path, method} = UNCONFIRMED_WRITES_REQUESTS[action];
+				const response = await fetch(
+					path,
+					{
+						method,
+					},
+				);
+				if (!response.ok)
+				{
+					throw new Error(`${method} ${path} failed with ${String(response.status)}`);
+				}
+			},
+			onSettled: async () =>
+				queryClient.invalidateQueries(
+					{
+						queryKey: accountSyncKeys.all,
+					},
+				),
+		},
+	);
 }

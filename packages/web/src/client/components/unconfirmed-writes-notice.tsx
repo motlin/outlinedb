@@ -1,29 +1,61 @@
 import {memo} from "react";
-import {useAccountSync} from "../hooks/use-account-sync.js";
+import {useAccountSync, useUnconfirmedWritesAction} from "../hooks/use-account-sync.js";
 
 /**
- * The main page's banner while workflowy.com's reply to a push left some of its writes out: how many, that they are not
- * sent again, and that a sync showing them settles them.
+ * The main page's banner while workflowy.com's reply to a push left some of its writes out: how many, and a choice to send them again or dismiss them, leaving workflowy.com as it is. A sync that shows them on workflowy.com also clears it.
  */
 export const UnconfirmedWritesNotice = memo(function UnconfirmedWritesNotice()
 {
 	const count = useAccountSync()?.unconfirmedWrites ?? 0;
+	const action = useUnconfirmedWritesAction();
 	if (count === 0)
 	{
 		return null;
 	}
+	const them = count === 1 ? "it" : "them";
 	return (
 		<section
-			className="unconfirmed-writes-notice mb-m px-m py-s rounded text-s leading-base text-primary bg-warning print:hidden"
+			className="unconfirmed-writes-notice import-notice notice-warning mb-m px-m py-s rounded text-s leading-base text-primary print:hidden"
 			aria-live="polite"
 		>
-			<p>
-				<strong>
-					{count.toLocaleString()} {count === 1 ? "change" : "changes"} not confirmed by workflowy.com.
-				</strong>{" "}
-				Its reply to the push left {count === 1 ? "it" : "them"} out.
-			</p>
-			<p>Not sent again; the next sync that shows {count === 1 ? "it" : "them"} on workflowy.com clears this.</p>
+			<div className="import-notice-row">
+				<div className="import-notice-text">
+					<p>
+						<strong>
+							{count.toLocaleString()} {count === 1 ? "change" : "changes"} not confirmed by
+							workflowy.com.
+						</strong>{" "}
+						Its reply to the push left {them} out.
+					</p>
+					{action.error === null ? (
+						<p>Send {them} again, or dismiss to leave workflowy.com as it is.</p>
+					) : (
+						<p>{action.error.message}</p>
+					)}
+				</div>
+				<button
+					className="import-notice-action"
+					disabled={action.isPending}
+					onClick={() =>
+					{
+						action.mutate("resend");
+					}}
+					type="button"
+				>
+					Send again
+				</button>
+				<button
+					className="import-notice-action"
+					disabled={action.isPending}
+					onClick={() =>
+					{
+						action.mutate("dismiss");
+					}}
+					type="button"
+				>
+					Dismiss
+				</button>
+			</div>
 		</section>
 	);
 });

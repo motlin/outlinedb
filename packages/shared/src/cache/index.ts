@@ -61,7 +61,9 @@ export
 {
 	closeOutboxRows,
 	failOutboxRows,
+	dismissLeftOutRows,
 	flaggedOutboxCount,
+	resendLeftOutRows,
 	listPendingOutbox,
 	OUTBOX_ASPECTS,
 	type OutboxAspect,

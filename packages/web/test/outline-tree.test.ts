@@ -250,6 +250,14 @@ let accountSync: AccountSync | undefined;
 vi.mock("../src/client/hooks/use-account-sync.js", () => (
 {
 	useAccountSync: () => accountSync,
+	useUnconfirmedWritesAction: () => (
+	{
+		isPending: false,
+		error: null,
+		mutate: () =>
+		{
+		},
+	}),
 }));
 
 const {AddChildButton, AddSiblingButton, OutlineTree} = await import("../src/client/components/outline-tree.js");
@@ -1235,7 +1243,7 @@ describe("OutlineTree empty account", () =>
 		];
 		const unconfirmed = [
 			"2 changes not confirmed by workflowy.com. Its reply to the push left them out.",
-			"Not sent again; the next sync that shows them on workflowy.com clears this.",
+			"Send them again, or dismiss to leave workflowy.com as it is.",
 		];
 		const empty = renderPage();
 		childrenByParent.set(null, [

@@ -59,7 +59,7 @@ function ImportNotice()
 	return (
 		<section
 			aria-label="Import from workflowy.com"
-			className={`import-notice mb-m px-m py-s rounded text-s leading-base text-primary print:hidden${ok && problems === 0 ? "" : " bg-warning"}`}
+			className={`import-notice mb-m px-m py-s rounded text-s leading-base text-primary print:hidden${ok && problems === 0 ? "" : " notice-warning"}`}
 			data-workflowy-import-notice={run.status}
 		>
 			<div className="import-notice-row">

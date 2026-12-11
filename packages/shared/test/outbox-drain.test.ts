@@ -11,6 +11,8 @@ import
 	OutboxRecorder,
 	outboxStatus,
 	readLeftOutRows,
+	resendLeftOutRows,
+	dismissLeftOutRows,
 	readPendingOutbox,
 } from "../src/cache/outbox.js";
 import type {OutboxAspect} from "../src/cache/outbox.js";
@@ -1142,6 +1144,96 @@ describe("drainOutbox", () =>
 						},
 					),
 				],
+			},
+		);
+	});
+
+	it("sends flagged rows again on resend, and closes them on dismiss, each answering how many it changed", async () =>
+	{
+		const {database, writer, outboxRows, pushes, pusher, drain} = setup();
+		setClock(at(0));
+		writer.updateNode(
+			"a",
+			{
+				name: "A",
+			},
+		);
+		const {upstreamNode: _upstreamNode, ...blind} = pusher(() => []);
+		await drain(blind);
+		const RESENT = systemTimeAt("2026-03-02 00:00:01.000");
+		setClock(RESENT);
+		const resent = runUnitOfWork(database, (unitOfWork) => resendLeftOutRows(unitOfWork));
+		const resentStatus = outboxStatus(database);
+		const REFLAGGED = systemTimeAt("2026-03-02 00:00:02.000");
+		await drain(blind, REFLAGGED);
+		const DISMISSED = systemTimeAt("2026-03-02 00:00:03.000");
+		setClock(DISMISSED);
+		const dismissed = runUnitOfWork(database, (unitOfWork) => dismissLeftOutRows(unitOfWork));
+
+		const leftOut =
+			"Workflowy's server run left out edit a; not sent again until a catch-up shows it or the node changes";
+		expect(
+			{
+				resent,
+				resentStatus,
+				dismissed,
+				pushed: pushes.map((ops) => ops.map(({type}) => type)),
+				outbox: outboxRows(),
+				status: outboxStatus(database),
+			},
+		).toStrictEqual(
+			{
+				resent: 1,
+				resentStatus:
+				{
+					pending: 1,
+					flagged: 0,
+					oldestEnqueuedAt: at(0),
+					lastError: null,
+				},
+				dismissed: 1,
+				pushed: [["edit"], ["edit"]],
+				outbox: [
+					row("a", "name", at(0)),
+					row(
+						"a",
+						"name",
+						at(0),
+						{
+							systemFrom: DRAIN,
+							systemTo: RESENT,
+							lastError: leftOut,
+							leftOutOp: "edit",
+						},
+					),
+					row(
+						"a",
+						"name",
+						at(0),
+						{
+							systemFrom: RESENT,
+							systemTo: REFLAGGED,
+						},
+					),
+					row(
+						"a",
+						"name",
+						at(0),
+						{
+							systemFrom: REFLAGGED,
+							systemTo: DISMISSED,
+							lastError: leftOut,
+							leftOutOp: "edit",
+						},
+					),
+				],
+				status:
+				{
+					pending: 0,
+					flagged: 0,
+					oldestEnqueuedAt: null,
+					lastError: null,
+				},
 			},
 		);
 	});

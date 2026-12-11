@@ -2,11 +2,14 @@ import {DurableObject} from "cloudflare:workers";
 import
 {
 	accountVersion,
+	dismissLeftOutRows,
 	ensureNodeTags,
 	flaggedOutboxCount,
 	provisionLocalAccount,
 	readAccountRows,
 	readAccountState,
+	resendLeftOutRows,
+	runUnitOfWork,
 } from "@outlinedb/shared/cache";
 import type {AccountState} from "@outlinedb/shared/cache";
 import * as schema from "@outlinedb/shared/db";
@@ -1005,6 +1008,35 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 					applied: 0,
 					...unconfirmedWrites,
 				};
+	}
+
+	/** The banner's Send again: the writes a push reply left out go back to the drain, which runs at once. */
+	// fallow-ignore-next-line unused-class-member -- the Worker invokes it over RPC
+	async resendUnconfirmedWrites(): Promise<
+	{
+		resent: number;
+	}>
+	{
+		const resent = runUnitOfWork(this.db, (unitOfWork) => resendLeftOutRows(unitOfWork));
+		if (resent > 0)
+		{
+			await this.alarms.set("outbox", Date.now());
+		}
+		return {
+			resent,
+		};
+	}
+
+	/** The banner's Dismiss: the writes a push reply left out close unsent, leaving workflowy.com's copy as it is. */
+	// fallow-ignore-next-line unused-class-member -- the Worker invokes it over RPC
+	dismissUnconfirmedWrites():
+	{
+		dismissed: number;
+	}
+	{
+		return {
+			dismissed: runUnitOfWork(this.db, (unitOfWork) => dismissLeftOutRows(unitOfWork)),
+		};
 	}
 
 	/** Database size, live node count, the last sync result and whether the in-memory tree snapshot is held. */

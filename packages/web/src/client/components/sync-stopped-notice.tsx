@@ -14,7 +14,7 @@ export const SyncStoppedNotice = memo(function SyncStoppedNotice()
 	}
 	return (
 		<section
-			className="sync-stopped-notice mb-m px-m py-s rounded text-s leading-base text-primary bg-warning print:hidden"
+			className="sync-stopped-notice mb-m px-m py-s rounded text-s leading-base text-primary notice-warning print:hidden"
 			aria-live="polite"
 		>
 			<p>

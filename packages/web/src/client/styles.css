@@ -3200,6 +3200,13 @@ body.moving .itemMenu
 	background: var(--wf-background-secondary);
 }
 
+/* A warning banner in the outline: the theme's own text on a warning tint, readable in light and dark themes alike. */
+.notice-warning
+{
+	border: 1px solid var(--wf-border-warning);
+	background: color-mix(in srgb, var(--wf-background-warning) 18%, var(--wf-background-primary));
+}
+
 .import-notice-row
 {
 	display: flex;
