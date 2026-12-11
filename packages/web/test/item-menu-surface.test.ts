@@ -43,6 +43,7 @@ vi.stubGlobal(
 );
 
 const {ItemMenuTrigger} = await import("../src/client/components/node-context-menu.js");
+const {itemMenuSelectHandlers} = await import("../src/client/item-menu-select.js");
 const NOOP_ACTIONS: ItemMenuActions =
 {
 	onOpenInPane: () =>
@@ -430,5 +431,14 @@ describe("item menu surface", () =>
 			html.includes("bullet.layout"),
 			html.includes("arrows-cross"),
 		]).toStrictEqual([false, false, false]);
+	});
+
+	it("closes the menu after every row's action, Expand all and Collapse all included", () =>
+	{
+		const onClose = vi.fn<() => void>();
+		const handlers = itemMenuSelectHandlers(NOOP_ACTIONS, onClose);
+		const results = Object.entries(handlers).map(([key, run]) => [key, run()]);
+		expect(results.filter(([, keepOpen]) => keepOpen !== false)).toStrictEqual([]);
+		expect(onClose).toHaveBeenCalledTimes(results.length);
 	});
 });

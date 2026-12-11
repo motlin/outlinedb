@@ -7,13 +7,13 @@ import {readJson} from "../read-json.js";
 import {buildItemMenu, hasFooter, mirrorBannerOriginalId} from "../item-menu-model.js";
 import {qualifyItemMenu} from "../app-menu.js";
 import {MAIN_PANE_ID} from "../pane-ids.js";
-import type {ItemMenuKey} from "../item-menu-model.js";
 import {formatMenuTimestamp} from "../menu-timestamp.js";
 import {useOutlineStore} from "../stores/outline.js";
 import type {SortDirection} from "../sort-children.js";
 import {ButtonMenu} from "./flyout/button-menu.js";
 import {MenuSeparator} from "./flyout/menu-item.js";
 import {renderAssembledMenu} from "./assembled-menu.js";
+import {itemMenuSelectHandlers} from "../item-menu-select.js";
 import {usePaneId} from "./pane-context.js";
 
 /**
@@ -163,64 +163,7 @@ export function ItemMenuBody({
 	]);
 	const entries = buildItemMenu(node, qualifiers);
 	const mirrorOriginalId = mirrorBannerOriginalId(node);
-	/** Runs the action, then closes the menu (returning false so MenuItem does not keep it open). */
-	const thenClose = (run: () => void) => (): boolean =>
-	{
-		run();
-		onClose();
-		return false;
-	};
-	/** Closes the menu first, for actions that move focus or open another surface. */
-	const closeThen = (run: () => void) => (): boolean =>
-	{
-		onClose();
-		run();
-		return false;
-	};
-	// Expand all / Collapse all return true so the menu stays open; the rest close it.
-	const select: Partial<Record<ItemMenuKey, () => boolean>> =
-	{
-		open_in_pane: closeThen(actions.onOpenInPane),
-		complete: thenClose(actions.onComplete),
-		add_note: closeThen(actions.onAddNote),
-		add_date: closeThen(actions.onAddDate),
-		present_it: closeThen(actions.onPresent),
-		move_to: closeThen(actions.onMoveTo),
-		mirror_to: closeThen(actions.onMirrorTo),
-		mirror: closeThen(actions.onMirror),
-		detach_mirror: thenClose(actions.onDetachMirror),
-		duplicate: thenClose(actions.onDuplicate),
-		duplicate_table_column: thenClose(() =>
-		{
-			actions.onDuplicateColumn?.();
-		}),
-		delete_table_column: thenClose(() =>
-		{
-			actions.onDeleteColumn?.();
-		}),
-		show_export: closeThen(actions.onExport),
-		copy_link: thenClose(actions.onCopyLink),
-		make_template: thenClose(actions.onMakeTemplate),
-		delete: thenClose(actions.onDelete),
-		expand_all: () =>
-		{
-			actions.onExpandAll();
-			return true;
-		},
-		collapse_all: () =>
-		{
-			actions.onCollapseAll();
-			return true;
-		},
-		sort_children_asc: thenClose(() =>
-		{
-			actions.onSort("asc");
-		}),
-		sort_children_desc: thenClose(() =>
-		{
-			actions.onSort("desc");
-		}),
-	};
+	const select = itemMenuSelectHandlers(actions, onClose);
 
 	return (
 		<>
