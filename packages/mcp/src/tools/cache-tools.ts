@@ -7,7 +7,8 @@ export function registerCacheTools(server: McpServer, store: StoreClient): void
 	server.registerTool(
 		"outlinedb_cache_status",
 		{
-			description: "Get cache database status and statistics",
+			description:
+				"Get cache database status and statistics, and sync health: sync.paused is true while delivery to workflowy.com is paused because its session expired (sign in again under Settings > Workflowy), with sync.pendingWrites waiting since sync.oldestPendingAt",
 			inputSchema: {},
 		},
 		async () =>

@@ -550,6 +550,15 @@ describe("tools", () =>
 						completedNodes: expect.any(Number),
 						lastSync: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/u),
 						lastBackupImport: null,
+						sync:
+						{
+							paused: false,
+							connection: null,
+							// Earlier tests' writes wait in this mirror-mode harness's outbox, which nothing drains.
+							pendingWrites: expect.any(Number),
+							oldestPendingAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/u),
+							unconfirmedWrites: 0,
+						},
 					},
 				},
 			);

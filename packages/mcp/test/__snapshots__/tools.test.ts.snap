@@ -440,7 +440,7 @@ exports[`tools > MCP tools over a store > advertises every tool with its name, d
   {
     "_meta": undefined,
     "annotations": undefined,
-    "description": "Get cache database status and statistics",
+    "description": "Get cache database status and statistics, and sync health: sync.paused is true while delivery to workflowy.com is paused because its session expired (sign in again under Settings > Workflowy), with sync.pendingWrites waiting since sync.oldestPendingAt",
     "execution": {
       "taskSupport": "forbidden",
     },

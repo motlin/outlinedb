@@ -299,6 +299,14 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 		this.drainOutbox =
 			internalAuth && (async () => announced(async () => serverContext.internalAdapter?.()?.drainOutbox()));
 		this.signalClientId = internalAuth && (async () => serverContext.internalAdapter?.()?.clientId());
+		if (this.connectionMirror)
+		{
+			serverContext.mirrorConnection = () =>
+			{
+				const view = this.workflowyConnection.view();
+				return view.connected ? view.status : "expired";
+			};
+		}
 		// A mirror-mode write arms the outbox job for now; the request never waits for the drain.
 		serverContext.outboxWritten = () =>
 		{

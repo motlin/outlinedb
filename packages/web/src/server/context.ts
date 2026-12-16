@@ -35,6 +35,10 @@ export interface ServerContext
 	 * drain (the Node host's sync lane, the Worker's outbox alarm job). Undefined: the rows wait for the next trigger.
 	 */
 	outboxWritten?: () => void;
+	/**
+	 * The status of the workflowy.com connection this store mirrors, read when the sync health is reported; the Worker sets it for a connection mirror. Undefined: no connection mirrors this store.
+	 */
+	mirrorConnection?: () => "connected" | "expired";
 	/** Internal-API auth (saved session cookie and/or login), or undefined when internal-API routes are unavailable. */
 	internalAuth?: InternalAuth;
 	/**

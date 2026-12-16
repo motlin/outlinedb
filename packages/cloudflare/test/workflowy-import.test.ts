@@ -1,4 +1,6 @@
 import {afterAll, beforeAll, describe, expect, it} from "vite-plus/test";
+import {storeClient} from "../src/store-client";
+import type {UserStore} from "../src/user-store";
 import {readJson, startHarness} from "./harness";
 import type {Harness} from "./harness";
 import {field} from "./json-field";
@@ -1031,6 +1033,25 @@ describe("importing an account from workflowy.com over its stored session", () =
 		return field(await probe(`/__alarm-due?job=${job}`), "due");
 	}
 
+	/** The cache.status op's sync summary, its oldest pending write time replaced by its type. */
+	async function cacheSync(): Promise<unknown>
+	{
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- Miniflare types its namespace with undici classes
+		const ns = (await harness.mf.getDurableObjectNamespace(
+			"USER_STORE",
+		)) as unknown as DurableObjectNamespace<UserStore>;
+		const status = await storeClient(ns.getByName("dev")).call("cache.status", {});
+		if (!status.ok)
+		{
+			return status;
+		}
+		const {sync} = status.value;
+		return {
+			...sync,
+			oldestPendingAt: typeof sync.oldestPendingAt,
+		};
+	}
+
 	async function outbox(): Promise<
 	{
 		pending: number;
@@ -1638,6 +1659,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 			queued: queued.status,
 			connection: (await send("workflowy-connection", "GET")).body,
 			syncStatus: typedPendingAt((await send("sync-status", "GET")).body),
+			cacheSync: await cacheSync(),
 			upstreamCalls: [...upstreamCalls],
 			outbox: await outbox(),
 			syncDue: await alarmDue("sync"),
@@ -1709,6 +1731,15 @@ describe("importing an account from workflowy.com over its stored session", () =
 							pendingWrites: 2,
 							oldestPendingAt: "string",
 						},
+					},
+					// The MCP server's outlinedb_cache_status reads the same pause through the cache.status op.
+					cacheSync:
+					{
+						paused: true,
+						connection: "expired",
+						pendingWrites: 2,
+						oldestPendingAt: "string",
+						unconfirmedWrites: 2,
 					},
 					// One refused catch-up, and no password to log in again with.
 					upstreamCalls: ["/push_and_poll"],
