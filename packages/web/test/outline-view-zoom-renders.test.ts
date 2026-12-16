@@ -291,6 +291,7 @@ describe("55-row OutlineView renders", () =>
 				// Each once to mount and once when the sync status answers.
 				SyncStoppedNotice: 2,
 				UnconfirmedWritesNotice: 2,
+				MirrorPausedNotice: 2,
 				WorkflowyImportNotice: 1,
 				OutlineRow: VIEWPORT_ROWS,
 				NodeName: VIEWPORT_ROWS,

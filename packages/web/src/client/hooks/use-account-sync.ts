@@ -10,7 +10,7 @@ import {useEffect, useRef} from "react";
 import type {AccountSync} from "../../node-types.js";
 import {readJson} from "../read-json.js";
 
-const accountSyncKeys =
+export const accountSyncKeys =
 {
 	all: ["account-sync"] as const,
 };

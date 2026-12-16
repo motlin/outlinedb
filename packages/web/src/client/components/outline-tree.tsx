@@ -6,6 +6,7 @@ import type {ReactNode, Ref} from "react";
 import type {BacklinkItem, FoundDateItem, FoundDatesResponse, NodeResponse} from "../../node-types.js";
 import {hideLoadingScreenOnce} from "../loading-screen.js";
 import {RootEmptyOutline} from "./empty-outline.js";
+import {MirrorPausedNotice} from "./mirror-paused-notice.js";
 import {SyncStoppedNotice} from "./sync-stopped-notice.js";
 import {UnconfirmedWritesNotice} from "./unconfirmed-writes-notice.js";
 import {WorkflowyImportNotice} from "./workflowy-import-notice.js";
@@ -1192,6 +1193,7 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 		<>
 			{shell === "page" && (
 				<>
+					<MirrorPausedNotice />
 					<SyncStoppedNotice />
 					<UnconfirmedWritesNotice />
 					<WorkflowyImportNotice />

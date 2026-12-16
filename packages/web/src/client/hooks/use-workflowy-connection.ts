@@ -15,6 +15,7 @@ import type
 	WorkflowyRefusal,
 } from "../../node-types.js";
 import {readJson} from "../read-json.js";
+import {accountSyncKeys} from "./use-account-sync.js";
 
 /** A refused connection request: the Worker's `{error, message?, detail?}` body and its status. */
 export class WorkflowyRequestError extends Error
@@ -209,9 +210,15 @@ export function useWorkflowyConnection()
 	);
 	const run = useWorkflowyImportRun();
 
+	/** Store the connection's new state and read the sync status again, so signing in clears the main page's paused banner. */
 	const setConnection = (next: WorkflowyConnection) =>
 	{
 		queryClient.setQueryData(connectionKeys.connection, next);
+		void queryClient.invalidateQueries(
+			{
+				queryKey: accountSyncKeys.all,
+			},
+		);
 	};
 	return {
 		connection: connection.data,

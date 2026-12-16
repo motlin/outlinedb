@@ -1228,7 +1228,7 @@ describe("OutlineTree empty account", () =>
 		]);
 	});
 
-	it("shows a sync stopped until an admin seed and the writes workflowy.com left unconfirmed in the main page's banners, not the empty panel or a side pane, whatever the outline holds", () =>
+	it("shows a sync stopped until an admin seed, the writes workflowy.com left unconfirmed and a mirror paused by an expired session in the main page's banners, not the empty panel or a side pane, whatever the outline holds", () =>
 	{
 		accountSync =
 		{
@@ -1236,7 +1236,17 @@ describe("OutlineTree empty account", () =>
 			applied: 0,
 			error: "A catch-up needs internal auth (WORKFLOWY_USERNAME and WORKFLOWY_PASSWORD)",
 			unconfirmedWrites: 2,
+			mirrorPaused:
+			{
+				connection: "expired",
+				pendingWrites: 3,
+				oldestPendingAt: "2026-12-15T09:00:00.000000Z",
+			},
 		};
+		const paused = [
+			"Sync with workflowy.com is paused. workflowy.com signed this account out, so 3 changes made here wait to be sent and edits made there are not coming in.",
+			"Sign in to workflowy.com again in Settings to resume syncing.",
+		];
 		const banner = [
 			"Sync stopped. A catch-up needs internal auth (WORKFLOWY_USERNAME and WORKFLOWY_PASSWORD)",
 			"Nothing retries it on a schedule; an admin seed restarts the sync.",
@@ -1266,27 +1276,32 @@ describe("OutlineTree empty account", () =>
 				panel: emptyOutlineText(html),
 				banner: bannerText(html, "sync-stopped-notice"),
 				unconfirmed: bannerText(html, "unconfirmed-writes-notice"),
+				paused: bannerText(html, "mirror-paused-notice"),
 			})),
 		).toStrictEqual([
 			{
 				panel: null,
 				banner,
 				unconfirmed,
+				paused,
 			},
 			{
 				panel: null,
 				banner,
 				unconfirmed,
+				paused,
 			},
 			{
 				panel: null,
 				banner: null,
 				unconfirmed: null,
+				paused: null,
 			},
 			{
 				panel: null,
 				banner: null,
 				unconfirmed: null,
+				paused: null,
 			},
 		]);
 	});
