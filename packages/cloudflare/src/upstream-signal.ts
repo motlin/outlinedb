@@ -27,6 +27,8 @@ export type SignalConnect =
 	  {
 			/** workflowy.com no longer honors the stored session. */
 			kind: "refused";
+			/** What workflowy.com answered, so the log says why the connection was marked expired. */
+			message: string;
 	  }
 	|
 	  {
@@ -91,6 +93,7 @@ export async function connectSignal(
 	{
 		return {
 			kind: "refused",
+			message: `the signal socket answered ${String(response.status)}`,
 		};
 	}
 	return {
@@ -104,8 +107,8 @@ export interface UpstreamSignalDeps
 	connect: () => Promise<SignalConnect>;
 	/** Called once per nudge frame; the caller coalesces them into catch-ups. */
 	nudge: () => void;
-	/** workflowy.com refused the session while opening the socket. */
-	refused: () => Promise<void> | void;
+	/** workflowy.com refused the session while opening the socket, answering `message`. */
+	refused: (message: string) => Promise<void> | void;
 	log?: (message: string) => void;
 }
 
@@ -154,7 +157,7 @@ export class UpstreamSignal
 		const result = await this.deps.connect();
 		if (result.kind === "refused")
 		{
-			await this.deps.refused();
+			await this.deps.refused(result.message);
 			return false;
 		}
 		if (result.kind === "failed")

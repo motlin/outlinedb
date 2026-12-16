@@ -132,9 +132,9 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 					console.error("arming the catch-up for a workflowy.com nudge failed", error);
 				});
 			},
-			refused: async () =>
+			refused: async (message) =>
 			{
-				this.workflowyConnection.expire();
+				this.expireConnection(`opening the signal socket: ${message}`);
 				await this.reconfigureSync();
 			},
 			log: (message) =>
@@ -240,7 +240,7 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 				openClient: async () => this.storedSessionClient(),
 				expireSession: () =>
 				{
-					this.workflowyConnection.expire();
+					this.expireConnection("the import's tree download");
 				},
 				alarm: this.alarms.for("import"),
 				rows: () => this.rowMeter.rows(),
@@ -348,6 +348,15 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 		return this.connectionMirror && this.mirrorCookie !== undefined && !this.workflowyImport.running();
 	}
 
+	/** Mark the connection expired because workflowy.com refused the stored session during `during`. Logged as an error, since from here on the outbox drain and catch-up are skipped without a run until the user signs in again, so this line is the only trace of why mirror-mode writes stopped reaching workflowy.com. */
+	private expireConnection(during: string): void
+	{
+		console.error(
+			`workflowy.com refused the stored session during ${during}; the connection is now expired, and outbox delivery and catch-up pause until the user signs in again under Settings > Workflowy`,
+		);
+		this.workflowyConnection.expire();
+	}
+
 	/** Run a drain or catch-up over the stored session, marking the connection expired when workflowy.com refuses it. */
 	private async watchSession<T>(run: () => Promise<T>): Promise<T>
 	{
@@ -359,7 +368,7 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 		{
 			if (this.connectionMirror && isSessionRefused(error))
 			{
-				this.workflowyConnection.expire();
+				this.expireConnection(`a drain or catch-up: ${error instanceof Error ? error.message : String(error)}`);
 				this.sessionRefused = true;
 			}
 			throw error;
@@ -427,6 +436,7 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 				?
 					{
 						kind: "refused",
+						message: error instanceof Error ? error.message : String(error),
 					}
 				:
 					{

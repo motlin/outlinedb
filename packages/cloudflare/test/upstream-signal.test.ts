@@ -103,9 +103,9 @@ describe("workflowy.com's signal socket", () =>
 		).toStrictEqual(
 			{
 				open: "open",
-				notFound: '{"kind":"refused"}',
-				redirected: '{"kind":"refused"}',
-				forbidden: '{"kind":"refused"}',
+				notFound: '{"kind":"refused","message":"the signal socket answered 404"}',
+				redirected: '{"kind":"refused","message":"the signal socket answered 302"}',
+				forbidden: '{"kind":"refused","message":"the signal socket answered 403"}',
 				unavailable: '{"kind":"failed","message":"the signal socket answered 503"}',
 				unreachable: '{"kind":"failed","message":"connection reset"}',
 				request:
@@ -133,6 +133,7 @@ describe("workflowy.com's signal socket", () =>
 			},
 			{
 				kind: "refused",
+				message: "the signal socket answered 403",
 			},
 			{
 				kind: "open",
@@ -156,9 +157,9 @@ describe("workflowy.com's signal socket", () =>
 				{
 					events.push("nudge");
 				},
-				refused: () =>
+				refused: (message) =>
 				{
-					events.push("refused");
+					events.push(`refused: ${message}`);
 				},
 				log: (message) =>
 				{
@@ -201,7 +202,7 @@ describe("workflowy.com's signal socket", () =>
 				refused: false,
 				reopened: true,
 				released: false,
-				events: ["connect", "nudge", "nudge", "connect", "refused", "connect"],
+				events: ["connect", "nudge", "nudge", "connect", "refused: the signal socket answered 403", "connect"],
 				first: [
 					"accept",
 					`send {"type":"do.subscribe","channels":[{"type":"OWNER_DOCUMENT_UPDATE"}]}`,
