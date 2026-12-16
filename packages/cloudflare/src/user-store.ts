@@ -5,6 +5,7 @@ import
 	dismissLeftOutRows,
 	ensureNodeTags,
 	flaggedOutboxCount,
+	outboxStatus,
 	provisionLocalAccount,
 	readAccountRows,
 	readAccountState,
@@ -45,7 +46,7 @@ import
 import type {InternalAuth, LoginFormField, LoginStepOutcome} from "@outlinedb/shared/api";
 import {LoggedOut} from "@outlinedb/shared/internal";
 import {drizzle} from "drizzle-orm/durable-sqlite";
-import {FAR_FUTURE_DATE} from "@outlinedb/shared/temporal";
+import {FAR_FUTURE_DATE, systemTimeToIso} from "@outlinedb/shared/temporal";
 import {AlarmSchedule} from "./alarm-schedule";
 import {deriveCredentialsKey, openSecret, sealSecret} from "./credentials-crypto";
 import {deleteR2Prefix, r2BlobStore} from "./blob-store-r2";
@@ -990,33 +991,50 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 
 	/**
 	 * The signed-in user's view of the sync: `needs_seed` with its error once a connection mirror's catch-up stopped for
-	 * good, else idle.
+	 * good, else idle; plus, while a mirror's session is expired, that delivery is paused and how many writes wait.
 	 */
 	// fallow-ignore-next-line unused-class-member -- the Worker invokes it over RPC
 	async accountSync(): Promise<AccountSync>
 	{
 		const lastResult = this.connectionMirror ? (await this.sync.status()).lastResult : null;
 		const unconfirmed = flaggedOutboxCount(this.db);
-		const unconfirmedWrites =
-			unconfirmed > 0
+		const connection = this.workflowyConnection.view();
+		const expired = this.connectionMirror && connection.connected && connection.status === "expired";
+		const outbox = expired ? outboxStatus(this.db) : undefined;
+		const extras =
+		{
+			...(unconfirmed > 0
 				?
 					{
 						unconfirmedWrites: unconfirmed,
 					}
-				: {};
+				: {}),
+			...(outbox === undefined
+				? {}
+				:
+					{
+						mirrorPaused:
+						{
+							connection: "expired",
+							pendingWrites: outbox.pending,
+							oldestPendingAt:
+								outbox.oldestEnqueuedAt === null ? null : systemTimeToIso(outbox.oldestEnqueuedAt),
+						} satisfies MirrorPaused,
+					}),
+		};
 		return lastResult?.status === "needs_seed"
 			?
 				{
 					phase: "needs_seed",
 					applied: 0,
 					error: lastResult.message,
-					...unconfirmedWrites,
+					...extras,
 				}
 			:
 				{
 					phase: "idle",
 					applied: 0,
-					...unconfirmedWrites,
+					...extras,
 				};
 	}
 
@@ -1221,7 +1239,20 @@ export type AccountSync = (
 	 * shows them. Absent when there are none.
 	 */
 	unconfirmedWrites?: number;
+	/** Present while a mirror's outbox delivery and catch-up are paused because its connection is not usable. */
+	mirrorPaused?: MirrorPaused;
 };
+
+/** A mirror whose writes stopped reaching workflowy.com until the user signs in again under Settings > Workflowy. */
+export interface MirrorPaused
+{
+	/** The connection's status: `expired` once workflowy.com refused the stored session. */
+	connection: "expired";
+	/** Outbox rows waiting to be delivered (node and account writes), not counting those a push reply left out. */
+	pendingWrites: number;
+	/** When the oldest waiting row was written (ISO 8601 UTC), or null when none waits. */
+	oldestPendingAt: string | null;
+}
 
 /** The user an object was provisioned for. */
 export interface Profile

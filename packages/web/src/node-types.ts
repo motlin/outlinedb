@@ -133,7 +133,7 @@ export interface OpErrorBody
 /**
  * `GET /api/v1/sync-status`, answered by the Cloudflare Worker itself rather than an op (its `UserStore.accountSync`):
  * whether the signed-in account's sync is fetching, importing, failed before any import or stopped until an admin seed,
- * and how many items the run has applied.
+ * how many items the run has applied, and whether a mirror's delivery is paused with writes waiting.
  */
 export type AccountSync = (
 	|
@@ -165,7 +165,20 @@ export type AccountSync = (
 	 * them. Absent when there are none.
 	 */
 	unconfirmedWrites?: number;
+	/** Present while a mirror's delivery to workflowy.com and catch-up are paused because its connection is not usable. */
+	mirrorPaused?: MirrorPaused;
 };
+
+/** A mirror whose writes stopped reaching workflowy.com until the user signs in again under Settings > Workflowy. */
+export interface MirrorPaused
+{
+	/** The connection's status: `expired` once workflowy.com refused the stored session. */
+	connection: "expired";
+	/** Writes waiting to be delivered, not counting those a push reply left out. */
+	pendingWrites: number;
+	/** When the oldest waiting write was made (ISO 8601 UTC), or null when none waits. */
+	oldestPendingAt: string | null;
+}
 
 /** One tree of a `POST /api/v1/nodes/trees` body. */
 export interface BulkTree

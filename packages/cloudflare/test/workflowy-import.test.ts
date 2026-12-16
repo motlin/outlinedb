@@ -1637,6 +1637,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 			due: due.status,
 			queued: queued.status,
 			connection: (await send("workflowy-connection", "GET")).body,
+			syncStatus: typedPendingAt((await send("sync-status", "GET")).body),
 			upstreamCalls: [...upstreamCalls],
 			outbox: await outbox(),
 			syncDue: await alarmDue("sync"),
@@ -1695,6 +1696,19 @@ describe("importing an account from workflowy.com over its stored session", () =
 						email: "alice@example.com",
 						mirror: true,
 						lastSyncAt: "number",
+					},
+					// The main page's poll says the mirror is paused and how many writes wait for sign-in; the flagged create is not among them.
+					syncStatus:
+					{
+						phase: "idle",
+						applied: 0,
+						unconfirmedWrites: 2,
+						mirrorPaused:
+						{
+							connection: "expired",
+							pendingWrites: 2,
+							oldestPendingAt: "string",
+						},
 					},
 					// One refused catch-up, and no password to log in again with.
 					upstreamCalls: ["/push_and_poll"],
@@ -1897,5 +1911,27 @@ function typedSyncTime(body: unknown): unknown
 	return {
 		...body,
 		lastSyncAt: "number",
+	};
+}
+
+/** A sync status with its paused mirror's oldest pending write time replaced by its type, which the test cannot pin. */
+function typedPendingAt(body: unknown): unknown
+{
+	if (typeof body !== "object" || body === null)
+	{
+		return body;
+	}
+	const paused: unknown = Reflect.get(body, "mirrorPaused");
+	if (typeof paused !== "object" || paused === null)
+	{
+		return body;
+	}
+	return {
+		...body,
+		mirrorPaused:
+		{
+			...paused,
+			oldestPendingAt: typeof Reflect.get(paused, "oldestPendingAt"),
+		},
 	};
 }
