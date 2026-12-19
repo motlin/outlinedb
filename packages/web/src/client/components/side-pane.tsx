@@ -342,6 +342,7 @@ function PaneSeparator({index}: {index: number})
 			{
 				zIndex: 200,
 			}}
+			// oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a separator with aria-valuenow is a focusable widget in WAI-ARIA, moved by its arrow keys
 			tabIndex={0}
 		/>
 	);

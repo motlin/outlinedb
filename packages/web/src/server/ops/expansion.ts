@@ -41,7 +41,7 @@ const ExpansionPatchSchema = z
 	.refine(
 		(patch) => patch.replace !== true || patch.paneId !== undefined,
 		{
-			message: "replace needs a paneId",
+			error: "replace needs a paneId",
 		},
 	);
 
