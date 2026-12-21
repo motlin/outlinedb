@@ -88,7 +88,7 @@ function rowsIn(scope: Element, parentOf: (id: string) => string | null): DragRo
 }
 
 /**
- * Upstream's hide rule, verbatim. It loses to `.content ::selection`, so it never hides row text: what keeps the dragged text on the start row is that the row's `.content` is the editing host the native selection stays inside (see `lendEditingHost` and `clampExtentToHost`).
+ * Upstream's hide rule, verbatim. It loses to `.content ::selection`, so it never hides row text: what keeps the dragged text on the start row is that every row's `.content` is a contenteditable host, which Chrome keeps a drag's native selection inside.
  */
 export const HIDE_SELECTION_CSS =
 	"\n    ::selection { background: transparent }\n    ::-moz-selection { background: transparent }\n  ";
@@ -106,92 +106,14 @@ function setNativeSelectionHidden(hidden: boolean): void
 	selectionStyle.textContent = hidden ? HIDE_SELECTION_CSS : "";
 }
 
-/**
- * Make a resting row's full-width `.content` an editing host for one press, as upstream's rows always are, so Chrome keeps the drag's native selection inside the start row: press-to-end going down, start-to-press going up. The editing row already has a host (its span), and making its `.content` editable would blur the span and remount the row, so it gets a no-op.
- */
-export function lendEditingHost(content: HTMLElement): () => void
-{
-	if (content.hasAttribute("contenteditable") || content.querySelector("[contenteditable]") !== null)
-	{
-		return keepEditingHost;
-	}
-	content.contentEditable = "true";
-	return () =>
-	{
-		content.removeAttribute("contenteditable");
-	};
-}
-
-function keepEditingHost(): void
-{
-}
-
-/** The first and last text nodes inside `host`. */
-function textBounds(host: Element): [Node, Node] | null
-{
-	const walker = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
-	const first = walker.nextNode();
-	if (first === null)
-	{
-		return null;
-	}
-	let last = first;
-	for (let node = walker.nextNode(); node !== null; node = walker.nextNode())
-	{
-		last = node;
-	}
-	return [first, last];
-}
-
-/**
- * Pull a selection whose focus left `host` back to `host`'s text end (focus after it) or start (focus before it), as Chrome does for an editing host. For the editing row pressed past its text, where the press lands outside the span that is its host. Returns whether it changed the selection.
- */
-export function clampExtentToHost(host: Element, selection: Selection): boolean
-{
-	const {anchorNode, anchorOffset, focusNode, focusOffset} = selection;
-	if (focusNode === null || host.contains(focusNode))
-	{
-		return false;
-	}
-	const bounds = textBounds(host);
-	if (bounds === null)
-	{
-		return false;
-	}
-	const [first, last] = bounds;
-	const lastLength = last.nodeValue?.length ?? 0;
-	const range = document.createRange();
-	range.selectNodeContents(host);
-	const after = range.comparePoint(focusNode, focusOffset) > 0;
-	const anchorIn = anchorNode !== null && host.contains(anchorNode);
-	selection.setBaseAndExtent(
-		anchorIn ? anchorNode : after ? first : last,
-		anchorIn ? anchorOffset : after ? 0 : lastLength,
-		after ? last : first,
-		after ? lastLength : 0,
-	);
-	return true;
-}
-
 /** Arm drag-select from `nodeId`'s `.name`: once the pointer leaves it, select every row between start and pointer. */
-function armDragSelect(nodeId: string, name: Element, queryClient: QueryClient, restoreHost: () => void): void
+function armDragSelect(nodeId: string, name: Element, queryClient: QueryClient): void
 {
 	const startName = name.getBoundingClientRect();
 	let dragging = false;
 	let rows: DragRow[] = [];
 	let startIndex = -1;
 	let view: SelectionView | null = null;
-	// The editing row remounts as RestingText once its span blurs, so look its `.content` up again on each change.
-	const clampToEditingRow = () =>
-	{
-		const host = name.closest(".project")?.querySelector(":scope > .name > .content");
-		const selection = document.getSelection();
-		if (host != null && selection !== null)
-		{
-			clampExtentToHost(host, selection);
-		}
-	};
-	const clampsEditingRow = restoreHost === keepEditingHost;
 
 	const onMove = (event: MouseEvent) =>
 	{
@@ -221,14 +143,8 @@ function armDragSelect(nodeId: string, name: Element, queryClient: QueryClient, 
 
 	const finish = () =>
 	{
-		// First, so a dead-zone click reaches RestingText's click-to-edit on a row that is no longer editable.
-		restoreHost();
 		globalThis.removeEventListener("mousemove", onMove, true);
 		globalThis.removeEventListener("mouseup", finish, true);
-		if (clampsEditingRow)
-		{
-			document.removeEventListener("selectionchange", clampToEditingRow);
-		}
 		if (!dragging)
 		{
 			return;
@@ -245,10 +161,6 @@ function armDragSelect(nodeId: string, name: Element, queryClient: QueryClient, 
 
 	globalThis.addEventListener("mousemove", onMove, true);
 	globalThis.addEventListener("mouseup", finish, true);
-	if (clampsEditingRow)
-	{
-		document.addEventListener("selectionchange", clampToEditingRow);
-	}
 }
 
 /**
@@ -284,8 +196,7 @@ export function useContentMouseDown(nodeId: string): (event: React.MouseEvent<HT
 				const name = event.currentTarget.closest(".name");
 				if (name !== null)
 				{
-					// Before Chrome's default mousedown handling, which starts the native selection in this host.
-					armDragSelect(nodeId, name, queryClient, lendEditingHost(event.currentTarget));
+					armDragSelect(nodeId, name, queryClient);
 				}
 				return;
 			}
