@@ -193,10 +193,12 @@ describe("caret dom", () =>
 		{
 			stubPanes(
 				{
-					'.innerContentContainer.editing[data-node-id="alice"]': "main editor",
+					[`.project[projectid="alice"] > .name.name--focused > .content, .references .innerContentContainer.editing[data-node-id="alice"]`]:
+						"main editor",
 				},
 				{
-					'.innerContentContainer.editing[data-node-id="alice"]': "side editor",
+					[`.project[projectid="alice"] > .name.name--focused > .content, .references .innerContentContainer.editing[data-node-id="alice"]`]:
+						"side editor",
 				},
 			);
 			expect(editorElement("alice")).toBe("side editor");
@@ -206,7 +208,8 @@ describe("caret dom", () =>
 		{
 			stubPanes(
 				{
-					'.innerContentContainer.editing[data-node-id="alice"]': "main editor",
+					[`.project[projectid="alice"] > .name.name--focused > .content, .references .innerContentContainer.editing[data-node-id="alice"]`]:
+						"main editor",
 				},
 			);
 			expect(editorElement("alice")).toBe("main editor");
@@ -216,10 +219,10 @@ describe("caret dom", () =>
 		{
 			stubPanes(
 				{
-					'.innerContentContainer[data-node-id="bob"]': "main row",
+					'.project[projectid="bob"] > .name > .content': "main row",
 				},
 				{
-					'.innerContentContainer[data-node-id="bob"]': "side row",
+					'.project[projectid="bob"] > .name > .content': "side row",
 				},
 			);
 			expect(rowContent("bob")).toBe("side row");

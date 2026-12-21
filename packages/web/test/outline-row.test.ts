@@ -112,6 +112,8 @@ vi.mock("../src/client/components/editable-text-content.js", async () =>
 				"div",
 				{
 					className: "notranslate content whitespace-pre-wrap",
+					contentEditable: true,
+					suppressContentEditableWarning: true,
 				},
 				h(
 					"span",
@@ -300,7 +302,7 @@ const DROP_LINE = '<div class="drop-line"><div class="line"></div></div>';
 
 function expectedRow(projectClass: string, nameClass: string, content: string): string
 {
-	return `<div projectid="alice" class="${projectClass}"><div tabindex="-1" class="${nameClass}">${expectedBullet("alice", "bullet", DOT_SVG)}<div class="notranslate content whitespace-pre-wrap">${content}</div>${NAME_BUTTONS}${EXPAND_LEAF}</div>${DROP_LINE}</div>`;
+	return `<div projectid="alice" class="${projectClass}"><div tabindex="-1" class="${nameClass}">${expectedBullet("alice", "bullet", DOT_SVG)}<div class="notranslate content whitespace-pre-wrap" contentEditable="true">${content}</div>${NAME_BUTTONS}${EXPAND_LEAF}</div>${DROP_LINE}</div>`;
 }
 
 describe("OutlineRow name and content markup", () =>
@@ -312,7 +314,7 @@ describe("OutlineRow name and content markup", () =>
 		);
 	});
 
-	it("marks an empty-name leaf and omits its text span", () =>
+	it("marks an empty-name leaf and keeps upstream's empty text span", () =>
 	{
 		expect(
 			render(
@@ -323,7 +325,7 @@ describe("OutlineRow name and content markup", () =>
 				),
 				false,
 			),
-		).toBe(expectedRow("font-custom project task", "name empty", ""));
+		).toBe(expectedRow("font-custom project task", "name empty", '<span class="innerContentContainer"></span>'));
 	});
 
 	it("highlights the project whose item menu is open, and no other", () =>
@@ -684,7 +686,7 @@ describe("OutlineRow prefix slot", () =>
 		expect(prefixMarkup(html)).toContain('style="font-size:16px"');
 		expect(
 			prefixMarkup(html).endsWith(
-				'<input type="checkbox" tabindex="-1" name="complete"/></label></div></div><div class="notranslate content whitespace-pre-wrap">',
+				'<input type="checkbox" tabindex="-1" name="complete"/></label></div></div><div class="notranslate content whitespace-pre-wrap" contentEditable="true">',
 			),
 		).toBe(true);
 	});
@@ -761,7 +763,7 @@ describe("OutlineRow prefix slot", () =>
 			),
 		);
 		expect(prefixMarkup(html)).toBe(
-			`${PREFIX_OPEN}<span class="[.done_&amp;]:line-through [.done_&amp;]:opacity-[.37]">3.</span></div></div><div class="notranslate content whitespace-pre-wrap">`,
+			`${PREFIX_OPEN}<span class="[.done_&amp;]:line-through [.done_&amp;]:opacity-[.37]">3.</span></div></div><div class="notranslate content whitespace-pre-wrap" contentEditable="true">`,
 		);
 	});
 });

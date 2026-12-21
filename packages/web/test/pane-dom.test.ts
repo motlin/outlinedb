@@ -20,15 +20,18 @@ declare global
 describe("pane focus", () =>
 {
 	const zoomed =
-		'<div class="name name--main"><div class="content"><span class="innerContentContainer" data-node-id="T">T</span></div></div><div class="project"><div class="name"><div class="content"><span class="innerContentContainer" data-node-id="C">child</span></div></div></div>';
+		'<div class="name name--main"><div class="content" contenteditable="true"><span class="innerContentContainer">T</span></div></div><div class="project" projectid="C"><div class="name"><div class="content" contenteditable="true"><span class="innerContentContainer">child</span></div></div></div>';
 	const home =
-		'<div class="name name--root"><div class="content"></div></div><div class="project"><div class="name"><div class="content"><span class="innerContentContainer" data-node-id="R1">first</span></div></div></div>';
+		'<div class="name name--root"><div class="content"></div></div><div class="project" projectid="R1"><div class="name"><div class="content" contenteditable="true"><span class="innerContentContainer">first</span></div></div></div>';
 	const references =
-		'<div class="name name--main"><div class="content"><span class="innerContentContainer">2 Backlinks</span></div></div><div class="project"><div class="name"><div class="content"><span class="innerContentContainer" data-node-id="B1">source</span></div></div></div>';
+		'<div class="name name--main"><div class="content"><span class="innerContentContainer">2 Backlinks</span></div></div><div class="project" projectid="B1"><div class="name"><div class="content" contenteditable="true"><span class="innerContentContainer">source</span></div></div></div>';
 
+	/** The zoom root's own `.project`, whose `.name > .content` is not a row past it. */
 	function rootRow(html: string): HTMLElement
 	{
 		const element = document.createElement("div");
+		element.className = "project root";
+		element.setAttribute("projectid", "ROOT");
 		element.innerHTML = html;
 		return element;
 	}

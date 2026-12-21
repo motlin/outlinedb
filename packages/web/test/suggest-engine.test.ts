@@ -219,7 +219,8 @@ describe("triggerSuggest", () =>
 				),
 			);
 		});
-		const editor = container.querySelector<HTMLElement>(".innerContentContainer.editing");
+		// The slash menu reads the name's text span inside the `.content` host.
+		const editor = container.querySelector<HTMLElement>(".content > .innerContentContainer");
 		if (editor === null)
 		{
 			throw new Error("editor did not render");

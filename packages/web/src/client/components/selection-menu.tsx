@@ -26,8 +26,7 @@ import {popoverBox} from "./flyout/popover-box.js";
 /** The `.project` row element of `id` in any pane, or null when it is not rendered. */
 function projectElement(id: string): HTMLElement | null
 {
-	const content = document.querySelector(`.innerContentContainer[data-node-id="${CSS.escape(id)}"]`);
-	return content?.closest<HTMLElement>(".project") ?? null;
+	return document.querySelector<HTMLElement>(`.project[projectid="${CSS.escape(id)}"]`);
 }
 
 const MENU_CLASS_NAME = (() =>

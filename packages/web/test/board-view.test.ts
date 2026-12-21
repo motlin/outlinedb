@@ -178,27 +178,19 @@ vi.mock("../src/client/components/editable-text-content.js", async () =>
 {
 	const {createElement: h} = await import("react");
 	return {
-		editableText: ({initialValue, isEditing, nodeId}: {initialValue: string; isEditing: boolean; nodeId: string}) =>
+		editableText: ({initialValue}: {initialValue: string}) =>
 			h(
 				"div",
 				{
 					className: "notranslate content whitespace-pre-wrap",
+					contentEditable: true,
+					suppressContentEditableWarning: true,
 				},
 				h(
 					"span",
-					isEditing
-						?
-							{
-								className: "innerContentContainer editing",
-								"data-node-id": nodeId,
-								contentEditable: true,
-								suppressContentEditableWarning: true,
-							}
-						:
-							{
-								className: "innerContentContainer",
-								"data-node-id": nodeId,
-							},
+					{
+						className: "innerContentContainer",
+					},
 					initialValue,
 				),
 			),

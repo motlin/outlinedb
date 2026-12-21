@@ -295,7 +295,7 @@ describe("55-row OutlineView renders", () =>
 				WorkflowyImportNotice: 1,
 				OutlineRow: VIEWPORT_ROWS,
 				NodeName: VIEWPORT_ROWS,
-				RestingText: VIEWPORT_ROWS,
+				NameContent: VIEWPORT_ROWS,
 			},
 		);
 	});
@@ -329,7 +329,7 @@ describe("55-row OutlineView renders", () =>
 				OutlineRow: VIEWPORT_ROWS,
 				NodeName: VIEWPORT_ROWS,
 				// The rows' and the zoomed title's.
-				RestingText: VIEWPORT_ROWS + 1,
+				NameContent: VIEWPORT_ROWS + 1,
 			},
 		);
 	});

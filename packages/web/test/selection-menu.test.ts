@@ -185,7 +185,9 @@ function addRow(id: string): void
 {
 	const project = document.createElement("div");
 	project.className = "project";
-	project.innerHTML = `<div class="innerContentContainer" data-node-id="${id}"></div>`;
+	project.setAttribute("projectid", id);
+	project.innerHTML =
+		'<div class="name"><div class="content" contenteditable="true"><span class="innerContentContainer"></span></div></div>';
 	document.body.append(project);
 }
 
@@ -273,7 +275,7 @@ describe("SelectionMenu", () =>
 			useOutlineStore.getState().restoreItemSelection(["Delta", "Alpha"]);
 		});
 		spy.mockRestore();
-		const alpha = document.querySelector('[data-node-id="Alpha"]')?.closest(".project");
+		const alpha = document.querySelector('.project[projectid="Alpha"]');
 		expect(
 			{
 				footer: menu()?.querySelector(".text-center")?.textContent,
@@ -295,9 +297,9 @@ describe("SelectionMenu", () =>
 		{
 			useOutlineStore.getState().restoreItemSelection(["Bravo"]);
 		});
-		document.querySelector('[data-node-id="Bravo"]')?.closest(".project")?.remove();
+		document.querySelector('.project[projectid="Bravo"]')?.remove();
 		addRow("Bravo");
-		const remounted = document.querySelector('[data-node-id="Bravo"]')?.closest(".project");
+		const remounted = document.querySelector('.project[projectid="Bravo"]');
 		const measured: Element[] = [];
 		const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element)
 		{

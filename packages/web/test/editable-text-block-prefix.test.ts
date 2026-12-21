@@ -151,7 +151,7 @@ function mount(node: React.ReactElement, siblings: NodeResponse[]): HTMLElement
 			),
 		);
 	});
-	const editor = container.querySelector<HTMLElement>(".innerContentContainer.editing, .notes .content");
+	const editor = container.querySelector<HTMLElement>(".content");
 	if (editor === null)
 	{
 		throw new Error("editor did not render");

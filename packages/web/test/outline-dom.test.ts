@@ -273,8 +273,8 @@ describe("outline expand subtree", () =>
 
 	function shownRows(container: HTMLElement): string[]
 	{
-		const ids = [...container.querySelectorAll("[data-node-id]")].map((element) =>
-			element.getAttribute("data-node-id"),
+		const ids = [...container.querySelectorAll(".project[projectid] > .name > .content")].map(
+			(element) => element.closest(".project")?.getAttribute("projectid") ?? null,
 		);
 		return [...new Set(ids.filter((id) => id !== null))];
 	}
@@ -357,10 +357,7 @@ describe("outline expand subtree", () =>
 		it("loads the row's expanded subtree in one request and mounts every level in one commit", async () =>
 		{
 			const container = await mountHome();
-			const arrow = container
-				.querySelector('[data-node-id="alice"]')
-				?.closest(".name")
-				?.querySelector("a.expand");
+			const arrow = container.querySelector('.project[projectid="alice"] > .name')?.querySelector("a.expand");
 			if (!(arrow instanceof HTMLElement))
 			{
 				throw new TypeError("alice's expand arrow did not render");
@@ -431,7 +428,7 @@ describe("outline expand subtree", () =>
 				return arrivals;
 			})();
 			const pane = container.querySelector(`[data-pane-id="${paneId}"]`);
-			const arrow = pane?.querySelector('[data-node-id="alice"]')?.closest(".name")?.querySelector("a.expand");
+			const arrow = pane?.querySelector('.project[projectid="alice"] > .name')?.querySelector("a.expand");
 			if (!(pane instanceof HTMLElement) || !(arrow instanceof HTMLElement))
 			{
 				throw new TypeError("the pane's alice expand arrow did not render");
@@ -591,7 +588,7 @@ describe("outline row renders", () =>
 					...PROVIDERS,
 					OutlineRow: 1,
 					NodeName: 1,
-					RestingText: 1,
+					NameContent: 1,
 				},
 			);
 		});
@@ -603,7 +600,7 @@ describe("outline row renders", () =>
 					...PROVIDERS,
 					OutlineRow: 1,
 					NodeName: 1,
-					RestingText: 1,
+					NameContent: 1,
 				},
 			);
 		});
@@ -848,7 +845,7 @@ describe("outline row renders", () =>
 						...PROVIDERS,
 						OutlineRow: 1,
 						NodeName: 1,
-						RestingText: 1,
+						NameContent: 1,
 						DayTitlePrefix: 1,
 					},
 					ancestorRequests: [],
@@ -1182,7 +1179,7 @@ describe("outline tab renders", () =>
 	{
 		it("expands the previous sibling in the same commit as the splice, re-rendering only the two rows involved", async () =>
 		{
-			const editor = document.querySelector<HTMLElement>('.innerContentContainer.editing[data-node-id="n10"]');
+			const editor = document.querySelector<HTMLElement>('.project[projectid="n10"] > .name--focused > .content');
 			renders.clear();
 			requests.length = 0;
 			act(() =>
@@ -1239,7 +1236,7 @@ describe("outline tab renders", () =>
 				);
 			});
 			await settle();
-			const editor = document.querySelector<HTMLElement>('.innerContentContainer.editing[data-node-id="n11"]');
+			const editor = document.querySelector<HTMLElement>('.project[projectid="n11"] > .name--focused > .content');
 			act(() =>
 			{
 				if (editor !== null)
@@ -1282,7 +1279,9 @@ describe("outline tab renders", () =>
 					await Promise.resolve();
 				});
 			}
-			const remounted = document.querySelector<HTMLElement>('.innerContentContainer.editing[data-node-id="n11"]');
+			const remounted = document.querySelector<HTMLElement>(
+				'.project[projectid="n11"] > .name--focused > .content',
+			);
 			expect(
 				{
 					remounted: remounted !== editor,
@@ -1432,8 +1431,8 @@ describe("outline view load renders", () =>
 		const commits: string[][] = [];
 		const observer = new MutationObserver(() =>
 		{
-			const ids = [...container.querySelectorAll("[data-node-id]")].map((element) =>
-				element.getAttribute("data-node-id"),
+			const ids = [...container.querySelectorAll(".project[projectid] > .name > .content")].map(
+				(element) => element.closest(".project")?.getAttribute("projectid") ?? null,
 			);
 			commits.push([...new Set(ids.filter((id) => id !== null))]);
 		});
@@ -1684,7 +1683,9 @@ describe("outline view renders", () =>
 
 		it("renders the outline rows it is given", () =>
 		{
-			expect(document.querySelectorAll('[data-node-id="alice"]').length).toBeGreaterThan(0);
+			expect(document.querySelectorAll('.project[projectid="alice"] > .name > .content').length).toBeGreaterThan(
+				0,
+			);
 		});
 
 		it("re-renders only the new row when a sibling joins an unchanged list", async () =>
@@ -1727,12 +1728,14 @@ describe("outline view renders", () =>
 
 		it("re-renders no component when a keystroke types into the edited row", async () =>
 		{
-			const editor = document.querySelector<HTMLElement>('.innerContentContainer.editing[data-node-id="alice"]');
+			const editor = document.querySelector<HTMLElement>(
+				'.project[projectid="alice"] > .name--focused > .content',
+			);
 			const fetchingWhenMeasured = queryClient.isFetching();
 			renders.clear();
 			act(() =>
 			{
-				editor?.append("x");
+				editor?.querySelector(".innerContentContainer")?.append("x");
 				editor?.dispatchEvent(
 					new InputEvent(
 						"input",

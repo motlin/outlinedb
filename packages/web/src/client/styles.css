@@ -1653,17 +1653,10 @@ a.bullet
 	overflow-wrap: break-word;
 }
 
-/* Upstream makes the full-width .content editable; ours is the span, which collapses to zero width
-   as a flex item when empty, and Chrome draws no caret in a zero-width box. */
-.innerContentContainer.editing
+/* The edited name's span keeps a 1px box when empty, so the caret inside it has somewhere to draw. */
+.name--focused > .content > .innerContentContainer
 {
 	min-width: 1px;
-}
-
-/* No focus ring on the editable text - production workflowy.com shows only the caret */
-.innerContentContainer.editing:focus
-{
-	outline: none;
 }
 
 /* Hashtags and mentions - upstream wf-base .contentTag rules, verbatim; .content wraps both names and notes */
@@ -2409,10 +2402,10 @@ time > .bc-pink.bc-pink
 	display: block;
 }
 
-/* Upstream slash hint: a focused empty name shows `Type "/" for commands` until the menu is discovered. */
-.innerContentContainer.editing[data-placeholder]:empty::before
+/* Upstream slash hint: a focused empty name shows `Type "/" for commands` until the menu is discovered. The editor sets the text as `--name-placeholder` on .content, since the span carries only its class. */
+.name--focused > .content > .innerContentContainer:empty::before
 {
-	content: attr(data-placeholder);
+	content: var(--name-placeholder, none);
 	color: var(--wf-text-tertiary);
 	pointer-events: none;
 }

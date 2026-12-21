@@ -104,7 +104,7 @@ function mountEditor(initialValue: string): HTMLElement
 			),
 		);
 	});
-	const editor = container.querySelector<HTMLElement>(".innerContentContainer.editing");
+	const editor = container.querySelector<HTMLElement>(".content");
 	if (editor === null)
 	{
 		throw new Error("editor did not render");

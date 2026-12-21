@@ -108,7 +108,7 @@ describe("editors with an unstable mutate", () =>
 	{
 		const focus = vi.spyOn(HTMLElement.prototype, "focus");
 		const body = render(nameEditor());
-		const editor = body.querySelector<HTMLElement>(".innerContentContainer.editing");
+		const editor = body.querySelector<HTMLElement>(".content");
 		if (editor === null)
 		{
 			throw new Error("editor did not render");

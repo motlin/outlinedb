@@ -120,9 +120,7 @@ function mount(field: "name" | "note", initialValue: string): HTMLElement
 			),
 		);
 	});
-	const content = container.querySelector<HTMLElement>(
-		field === "name" ? ".innerContentContainer.editing" : ".notes .content",
-	);
+	const content = container.querySelector<HTMLElement>(field === "name" ? ".content" : ".notes .content");
 	if (content === null)
 	{
 		throw new Error("editor did not render");
@@ -267,7 +265,7 @@ describe("tag retagging in the name editor", () =>
 			},
 		).toStrictEqual(
 			{
-				html: '/<span class="contentTag explosive" title="Filter #t" data-val="#t">#<span class="contentTagText">t</span><span class="contentTagNub"></span></span>',
+				html: '<span class="innerContentContainer">/<span class="contentTag explosive" title="Filter #t" data-val="#t">#<span class="contentTagText">t</span><span class="contentTagNub"></span></span></span>',
 				connected: true,
 				slashMenu: false,
 			},

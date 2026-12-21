@@ -12,11 +12,14 @@ function activePaneScope(): Pick<ParentNode, "querySelector">
 	return document.querySelector('[data-pane-active="true"]') ?? document;
 }
 
-/** The contenteditable of the node being edited, when it is rendered in the active pane. */
+/**
+ * The editing host of the node being edited, when it is rendered in the active pane: a row's contenteditable `.content`, or the Backlinks label's own editable span.
+ */
 export function editorElement(nodeId: string): HTMLElement | null
 {
+	const id = CSS.escape(nodeId);
 	return activePaneScope().querySelector<HTMLElement>(
-		`.innerContentContainer.editing[data-node-id="${CSS.escape(nodeId)}"]`,
+		`.project[projectid="${id}"] > .name.name--focused > .content, .references .innerContentContainer.editing[data-node-id="${id}"]`,
 	);
 }
 
@@ -27,10 +30,12 @@ export function activeNoteContent(): HTMLElement | null
 	return note?.querySelector<HTMLElement>(".innerContentContainer") ?? note ?? null;
 }
 
-/** The node's name content (`.innerContentContainer`) in the active pane, edited or not. */
+/** The node's name `.content` in the active pane, edited or not. */
 export function rowContent(nodeId: string): HTMLElement | null
 {
-	return activePaneScope().querySelector<HTMLElement>(`.innerContentContainer[data-node-id="${CSS.escape(nodeId)}"]`);
+	return activePaneScope().querySelector<HTMLElement>(
+		`.project[projectid="${CSS.escape(nodeId)}"] > .name > .content`,
+	);
 }
 
 function isPill(node: Node): node is Element

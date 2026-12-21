@@ -61,6 +61,7 @@ const {createRoot} = await import("react-dom/client");
 const {QueryClient, QueryClientProvider} = await import("@tanstack/react-query");
 const {editableText} = await import("../src/client/components/editable-text-content.js");
 const {nodeKeys} = await import("../src/client/node-cache.js");
+const {EMPTY_PREFERENCES, preferenceKeys} = await import("../src/client/hooks/use-preferences.js");
 const {useOutlineStore} = await import("../src/client/stores/outline.js");
 
 let root: Root | undefined;
@@ -155,7 +156,7 @@ describe("EditableText Enter", () =>
 				),
 			);
 		});
-		const editor = container.querySelector<HTMLElement>(".innerContentContainer.editing");
+		const editor = container.querySelector<HTMLElement>(".content");
 		act(() =>
 		{
 			editor?.dispatchEvent(
@@ -180,6 +181,65 @@ describe("EditableText Enter", () =>
 				},
 			},
 		]);
+	});
+
+	it("shows the slash hint on an edited empty name through its .content's --name-placeholder, the span keeping only its class, and drops it when editing ends", () =>
+	{
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(
+			preferenceKeys.all,
+			{
+				preferences:
+				{
+					...EMPTY_PREFERENCES,
+					slashDiscovered: false,
+				},
+				available: true,
+				error: null,
+			},
+		);
+		const container = document.createElement("div");
+		document.body.append(container);
+		root = createRoot(container);
+		const renderRow = (isEditing: boolean) =>
+		{
+			act(() =>
+			{
+				root?.render(
+					createElement(
+						QueryClientProvider,
+						{
+							client: queryClient,
+						},
+						createElement(
+							editableText,
+							{
+								nodeId: "alice",
+								initialValue: "",
+								parentId: null,
+								priority: 0,
+								isEditing,
+							},
+						),
+					),
+				);
+			});
+		};
+		renderRow(true);
+		const content = container.querySelector<HTMLElement>(".content");
+		const editing = [content?.style.getPropertyValue("--name-placeholder"), content?.innerHTML];
+		renderRow(false);
+		expect(
+			{
+				editing,
+				resting: [content?.getAttribute("style"), container.querySelector(".content") === content],
+			},
+		).toStrictEqual(
+			{
+				editing: [JSON.stringify('Type "/" for commands'), '<span class="innerContentContainer"></span>'],
+				resting: [null, true],
+			},
+		);
 	});
 
 	it("selects the whole name on a triple-click past its end, like upstream's full-width editable .content, and leaves one and two clicks there to the browser", () =>

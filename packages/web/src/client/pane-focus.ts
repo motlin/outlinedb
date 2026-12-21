@@ -14,5 +14,12 @@ export interface PaneFocusRequest
  */
 export function paneFocusNodeId(rootRow: ParentNode, titleId: string | null): string | null
 {
-	return titleId ?? rootRow.querySelector<HTMLElement>(".name .content [data-node-id]")?.dataset.nodeId ?? null;
+	return (
+		titleId ??
+		rootRow
+			.querySelector(":scope .project[projectid] > .name > .content")
+			?.closest(".project")
+			?.getAttribute("projectid") ??
+		null
+	);
 }

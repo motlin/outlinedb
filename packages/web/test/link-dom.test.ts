@@ -235,7 +235,7 @@ describe("link popup open", () =>
 
 	function row(): HTMLElement
 	{
-		document.body.innerHTML = `<span class="innerContentContainer editing" data-node-id="n1" contenteditable="true">${NAME}</span>`;
+		document.body.innerHTML = `<div class="project" projectid="n1"><div class="name name--focused"><div class="content" contenteditable="true"><span class="innerContentContainer">${NAME}</span></div></div></div>`;
 		return document.querySelector<HTMLElement>(".innerContentContainer")!;
 	}
 

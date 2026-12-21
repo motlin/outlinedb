@@ -197,7 +197,7 @@ function mountEditor(initialValue: string, row: Partial<NodeResponse> = {}): HTM
 			),
 		);
 	});
-	const editor = container.querySelector<HTMLElement>(".innerContentContainer.editing");
+	const editor = container.querySelector<HTMLElement>(".content");
 	if (editor === null)
 	{
 		throw new Error("editor did not render");

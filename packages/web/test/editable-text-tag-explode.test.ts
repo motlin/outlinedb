@@ -46,7 +46,7 @@ vi.mock("../src/client/hooks/use-tag-colors.js", () => (
 	useTagColors: () => ({}),
 }));
 
-const {act, createElement} = await import("react");
+const {act, createElement, StrictMode} = await import("react");
 const {createRoot} = await import("react-dom/client");
 const {QueryClient, QueryClientProvider} = await import("@tanstack/react-query");
 const {editableText} = await import("../src/client/components/editable-text-content.js");
@@ -132,7 +132,7 @@ describe("EditableText tag explode", () =>
 		});
 		expect(useOutlineStore.getState().editingId).toBe("alice");
 		render(true);
-		const editor = container.querySelector<HTMLElement>(".innerContentContainer.editing");
+		const editor = container.querySelector<HTMLElement>(".content");
 		expect(
 			{
 				text: editor?.textContent,
@@ -151,7 +151,7 @@ describe("EditableText tag explode", () =>
 		);
 	});
 
-	it("puts the resting row's pointer handlers on .content like upstream: a tag click toggles the search, a text click edits", () =>
+	it("puts the resting row's pointer handlers on upstream's contenteditable .content: a tag click toggles the search, a text click does not edit, and a native focus edits at the DOM caret in the same element", () =>
 	{
 		useOutlineStore.setState(
 			{
@@ -224,11 +224,26 @@ describe("EditableText tag explode", () =>
 				),
 			);
 		});
+		const afterTextClick = useOutlineStore.getState().editingId;
+		// The browser puts the caret before it focuses the host for a keyboard focus; a click's caret comes after.
+		const text = span.firstChild!;
+		getSelection()?.collapse(text, 3);
+		act(() =>
+		{
+			content.focus();
+		});
+		const {editingId, editingCaretOffset} = useOutlineStore.getState();
 		expect(
 			{
 				handlers,
 				afterTag,
-				editingId: useOutlineStore.getState().editingId,
+				afterTextClick,
+				editingId,
+				editingCaretOffset,
+				sameHost: container.querySelector(".content") === content,
+				sameText: span.firstChild === text && content.firstChild === span,
+				focused: document.activeElement === content,
+				caret: [getSelection()?.anchorNode === text, getSelection()?.anchorOffset],
 			},
 		).toStrictEqual(
 			{
@@ -242,7 +257,113 @@ describe("EditableText tag explode", () =>
 					searched: [["#todo"]],
 					editingId: null,
 				},
+				afterTextClick: null,
 				editingId: "alice",
+				editingCaretOffset: 3,
+				sameHost: true,
+				sameText: true,
+				focused: true,
+				caret: [true, 3],
+			},
+		);
+	});
+
+	it("leaves a mouse press's caret to the browser when its focus edits a resting row, and selects the whole name only for a focus with no press (Tab)", () =>
+	{
+		useOutlineStore.setState(
+			{
+				editingId: null,
+			},
+		);
+		const container = document.createElement("div");
+		document.body.append(container);
+		root = createRoot(container);
+		const renderRow = (nodeId: string) =>
+			createElement(
+				editableText,
+				{
+					key: nodeId,
+					nodeId,
+					initialValue: "Charlie row text here",
+					parentId: null,
+					priority: 0,
+					isEditing: useOutlineStore.getState().editingId === nodeId,
+				},
+			);
+		const renderRows = () =>
+		{
+			// The app renders in StrictMode, which runs a mounting editor's effects twice.
+			root?.render(
+				createElement(
+					StrictMode,
+					null,
+					createElement(
+						QueryClientProvider,
+						{
+							client: new QueryClient(),
+						},
+						renderRow("charlie"),
+						renderRow("delta"),
+					),
+				),
+			);
+		};
+		act(renderRows);
+		const unsubscribe = useOutlineStore.subscribe(renderRows);
+		const contents = [...container.querySelectorAll<HTMLElement>(".content")];
+		const charlie = contents.at(0);
+		const delta = contents.at(1);
+		if (charlie === undefined || delta === undefined)
+		{
+			throw new Error("rows did not render");
+		}
+		// Chrome focuses the pressed host first and places the click's caret after the focus handlers ran.
+		getSelection()?.removeAllRanges();
+		act(() =>
+		{
+			charlie.dispatchEvent(
+				new MouseEvent(
+					"mousedown",
+					{
+						bubbles: true,
+						cancelable: true,
+						button: 0,
+					},
+				),
+			);
+			charlie.focus();
+		});
+		const pressed =
+		{
+			editingId: useOutlineStore.getState().editingId,
+			selected: getSelection()?.toString() ?? "",
+		};
+		act(() =>
+		{
+			delta.focus();
+		});
+		unsubscribe();
+		expect(
+			{
+				pressed,
+				tabbed:
+				{
+					editingId: useOutlineStore.getState().editingId,
+					selected: getSelection()?.toString(),
+				},
+			},
+		).toStrictEqual(
+			{
+				pressed:
+				{
+					editingId: "charlie",
+					selected: "",
+				},
+				tabbed:
+				{
+					editingId: "delta",
+					selected: "Charlie row text here",
+				},
 			},
 		);
 	});
@@ -273,7 +394,7 @@ describe("EditableText tag explode", () =>
 				),
 			);
 		});
-		const tag = container.querySelector<HTMLElement>(".innerContentContainer.editing .contentTag");
+		const tag = container.querySelector<HTMLElement>(".content .contentTag");
 		if (tag === null)
 		{
 			throw new Error("tag did not render");

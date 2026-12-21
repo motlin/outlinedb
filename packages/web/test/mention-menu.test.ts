@@ -168,9 +168,7 @@ function mount(field: "name" | "note", initialValue: string): HTMLElement
 			),
 		);
 	});
-	const content = container.querySelector<HTMLElement>(
-		field === "name" ? ".innerContentContainer.editing" : ".notes .content",
-	);
+	const content = container.querySelector<HTMLElement>(field === "name" ? ".content" : ".notes .content");
 	if (content === null)
 	{
 		throw new Error("editor did not render");

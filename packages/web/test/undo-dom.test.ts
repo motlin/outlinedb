@@ -894,7 +894,9 @@ describe("undo edited row", () =>
 		caret: number | null;
 	}
 	{
-		const element = document.querySelector<HTMLElement>(`.innerContentContainer.editing[data-node-id="${nodeId}"]`);
+		const element = document.querySelector<HTMLElement>(
+			`.project[projectid="${nodeId}"] > .name--focused > .content`,
+		);
 		const focusNode = globalThis.getSelection()?.focusNode ?? null;
 		return {
 			text: element?.textContent ?? null,

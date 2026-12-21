@@ -1,4 +1,5 @@
 import {memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
+import type {RefObject} from "react";
 import {useQueryClient} from "@tanstack/react-query";
 import
 {
@@ -46,8 +47,10 @@ import
 	placeCaretAtTextOffset,
 	placeSelectionAtTextOffsets,
 	selectionTextOffsets,
+	selectionTextRange,
 	textUnitLength,
 } from "../caret-dom.js";
+import {nameTextElement, wrapNameHtml} from "../name-host.js";
 import {openLinkAtCaret} from "../content-link-click.js";
 import {toolbarLinkTarget} from "../link-popup-open.js";
 import {classifyEditorKey, classifyFormatKey, isHighlightKey, isMacPlatform} from "../editable-text-keys.js";
@@ -115,7 +118,6 @@ import {clickedPill, offsetAfterPill, usePillDatePicker} from "./pill-date-picke
 import {highlightSearchMatches} from "../highlight-html.js";
 import {useAccount} from "../hooks/use-account.js";
 import {useDateSettings, useSlashDiscovered} from "../hooks/use-preferences.js";
-import {renderLinks} from "../link-render.js";
 import type {TagColorName} from "./tag-color-picker.js";
 import {useMentionMenu} from "../hooks/use-mention-menu.js";
 import {stripMirrorChip, useMirrorMenu} from "../hooks/use-mirror-menu.js";
@@ -187,17 +189,22 @@ const CARET_ARROWS: Readonly<Partial<Record<EditorKeyAction, "Up" | "Down" | "Le
  * - Escape commits the text and opens search; dismissing search resumes editing here
  */
 
-export function EditingText({
+function EditingText({
 	nodeId,
 	initialValue,
+	storedEditorHtml,
 	parentId,
 	priority,
 	isEditing,
 	clickPosition,
 	layoutMode,
-}: EditableTextProps)
+	hostRef,
+	handlersRef,
+	keepCaretRef,
+}: EditingTextProps)
 {
-	const contentRef = useRef<HTMLSpanElement>(null);
+	// The name's text span, looked up live: the row's `.content` (the editing host) owns the span through its inner HTML.
+	const contentRef = useMemo(() => nameTextRef(hostRef), [hostRef]);
 	const queryClient = useQueryClient();
 	const
 	{
@@ -223,32 +230,6 @@ export function EditingText({
 		[codeBlock, dateSettings, account],
 	);
 
-	// The HTML as of editing start, held while editing so saves and refetches never rewrite the DOM under the caret.
-	const [editingHtml, setEditingHtml] = useState<string | null>(null);
-	if (isEditing && editingHtml === null)
-	{
-		const override = outlineActions().editingHtmlOverride;
-		setEditingHtml(override?.id === nodeId ? override.html : initialValue);
-	}
-	else if (!isEditing && editingHtml !== null)
-	{
-		setEditingHtml(null);
-	}
-	const storedEditorHtml = editingHtml ?? initialValue;
-	// The override has served this editor; a later editing session must start from the stored name again.
-	useEffect(() =>
-	{
-		if (editingHtml !== null && outlineActions().editingHtmlOverride?.id === nodeId)
-		{
-			useOutlineStore.setState(
-				{
-					editingHtmlOverride: null,
-				},
-			);
-		}
-	}, [editingHtml, nodeId]);
-	// Pills are atomic in edit mode too; every save path serializes them back to stored `<time>` markup.
-	const editorHtml = useMemo(() => renderName(storedEditorHtml), [storedEditorHtml, renderName]);
 	// The saver's baseline is the name as the editor would store it, so auto-links the editor shows (and stores on the
 	// next edit) do not make an untouched row look changed.
 	const latestRenderName = useLatest(renderName);
@@ -279,29 +260,29 @@ export function EditingText({
 	// Focus and position cursor when entering edit mode
 	useEffect(() =>
 	{
-		if (isEditing && contentRef.current)
+		const host = hostRef.current;
+		if (isEditing && host)
 		{
 			prefetchPickerMonths(queryClient);
 			const centers = focusCenters(nodeId);
-			contentRef.current.focus(
+			host.focus(
 				{
 					preventScroll:
 						!focusScrolls(nodeId) ||
 						centers ||
-						focusKeepsScroll(contentRef.current.getBoundingClientRect(), window.innerHeight),
+						focusKeepsScroll(host.getBoundingClientRect(), window.innerHeight),
 				},
 			);
 			if (centers)
 			{
-				scrollToCenter(contentRef.current);
+				scrollToCenter(host);
 			}
 			nameSaver.reset(serializeEditorHtml(latestRenderName.current(storedEditorHtml)));
-
 			const {editingId, editingCaretOffset, editingCaretEnd, editingCaretReversed} = useOutlineStore.getState();
 			if (editingId === nodeId && editingCaretOffset !== null)
 			{
 				placeSelectionAtTextOffsets(
-					contentRef.current,
+					host,
 					editingCaretOffset,
 					editingCaretEnd ?? editingCaretOffset,
 					editingCaretReversed,
@@ -313,7 +294,7 @@ export function EditingText({
 			if (clickPosition && "caretPositionFromPoint" in document)
 			{
 				const position = document.caretPositionFromPoint(clickPosition.x, clickPosition.y);
-				if (position && contentRef.current.contains(position.offsetNode))
+				if (position && host.contains(position.offsetNode))
 				{
 					const range = document.createRange();
 					range.setStart(position.offsetNode, position.offset);
@@ -325,14 +306,30 @@ export function EditingText({
 				}
 			}
 
+			// A mouse press focused the row: the browser places its caret (or starts its drag selection) after this. The flag lasts the editing session, so StrictMode's second effect run leaves the caret too.
+			if (keepCaretRef.current)
+			{
+				return;
+			}
+
 			// Fallback: select all content (for keyboard navigation or when click position unavailable)
 			const range = document.createRange();
-			range.selectNodeContents(contentRef.current);
+			range.selectNodeContents(nameTextElement(host));
 			const selection = globalThis.getSelection();
 			selection?.removeAllRanges();
 			selection?.addRange(range);
 		}
-	}, [isEditing, storedEditorHtml, clickPosition, nodeId, nameSaver, queryClient, latestRenderName]);
+	}, [
+		isEditing,
+		storedEditorHtml,
+		clickPosition,
+		nodeId,
+		nameSaver,
+		queryClient,
+		latestRenderName,
+		hostRef,
+		keepCaretRef,
+	]);
 
 	/** Save the edited text if it changed, keeping the caret (⌘S); returns false with no editor. */
 	const saveInPlace = useCallback((): boolean =>
@@ -346,7 +343,7 @@ export function EditingText({
 			stripMirrorChip(stripMentionChip(stripSlashChip(serializeEditorHtml(contentRef.current.innerHTML)))),
 		);
 		return true;
-	}, [nameSaver]);
+	}, [contentRef, nameSaver]);
 
 	useEffect(() =>
 	{
@@ -417,14 +414,14 @@ export function EditingText({
 						addSpaceBefore,
 					},
 				);
-				content.focus();
+				hostRef.current?.focus();
 				content.innerHTML = renderName(plan.html);
 				placeCaretAtTextOffset(content, plan.caretOffset);
 				nameSaver.saveNow(plan.html);
 			}
 			releaseEditing();
 		},
-		[renderName, nameSaver, releaseEditing],
+		[contentRef, hostRef, renderName, nameSaver, releaseEditing],
 	);
 
 	const cancelDate = useCallback(
@@ -433,12 +430,12 @@ export function EditingText({
 			const content = contentRef.current;
 			if (content)
 			{
-				content.focus();
+				hostRef.current?.focus();
 				placeCaretAtTextOffset(content, offset);
 			}
 			releaseEditing();
 		},
-		[releaseEditing],
+		[contentRef, hostRef, releaseEditing],
 	);
 
 	// `!!` opens the date picker; holding editing keeps the input's focus from committing this edit.
@@ -457,7 +454,7 @@ export function EditingText({
 	const datePickerRequestId = useOutlineStore((state) => state.datePickerRequest?.id);
 	useEffect(() =>
 	{
-		if (isEditing && datePickerRequestId === nodeId && document.activeElement === contentRef.current)
+		if (isEditing && datePickerRequestId === nodeId && document.activeElement === hostRef.current)
 		{
 			const anchor = useOutlineStore.getState().datePickerAnchor;
 			const request = useOutlineStore.getState().takeDatePickerRequest(nodeId);
@@ -466,7 +463,7 @@ export function EditingText({
 				openAtCaret(anchor, request);
 			}
 		}
-	}, [isEditing, datePickerRequestId, nodeId, openAtCaret]);
+	}, [hostRef, isEditing, datePickerRequestId, nodeId, openAtCaret]);
 
 	// Typing a natural-language date ("tomorrow") offers a flyout; Tab or a click converts it to a pill.
 	const dateAutocomplete = useDateAutocomplete(
@@ -530,7 +527,7 @@ export function EditingText({
 					return;
 				}
 				const plan = planPillReplacement(serializeEditorHtml(content.innerHTML), pillIndex, attrs);
-				content.focus();
+				hostRef.current?.focus();
 				content.innerHTML = renderName(plan.html);
 				placeCaretAtTextOffset(content, plan.caretOffset);
 				nameSaver.saveNow(plan.html);
@@ -541,7 +538,7 @@ export function EditingText({
 				const content = contentRef.current;
 				if (content !== null)
 				{
-					content.focus();
+					hostRef.current?.focus();
 					placeCaretAtTextOffset(content, pillCaret.current);
 					releaseEditing();
 				}
@@ -565,7 +562,7 @@ export function EditingText({
 		},
 	);
 	const handleEditingClick = useCallback(
-		(event: React.MouseEvent<HTMLSpanElement>) =>
+		(event: React.MouseEvent<HTMLDivElement>) =>
 		{
 			if (tagPointer.onClick(event))
 			{
@@ -588,7 +585,7 @@ export function EditingText({
 	// Typing a #tag offers the zoom subtree's matching tags; Tab, Enter or a click accepts one.
 	const readNamePlain = useCallback(
 		() => (contentRef.current ? plainText(serializeEditorHtml(contentRef.current.innerHTML), PILL_UNIT) : ""),
-		[],
+		[contentRef],
 	);
 	const acceptTag = useCallback<TagAcceptHandler>(
 		(edit) =>
@@ -602,7 +599,7 @@ export function EditingText({
 				nameSaver.saveNow(html);
 			}
 		},
-		[renderName, nameSaver],
+		[contentRef, renderName, nameSaver],
 	);
 	const tagAutocomplete = useTagAutocomplete(
 		{
@@ -621,7 +618,7 @@ export function EditingText({
 	} = tagAutocomplete;
 
 	// ⌘B/⌘I/⌘U/⇧⌘X/⇧⌘C toggle the selection's format, or make it pending for the next typed character.
-	const readNameHtml = useCallback(() => serializeEditorHtml(contentRef.current?.innerHTML ?? ""), []);
+	const readNameHtml = useCallback(() => serializeEditorHtml(contentRef.current?.innerHTML ?? ""), [contentRef]);
 	const {applyInlineToggle, applyLatestColor, applyColorToggle} = useInlineFormat(
 		{
 			editorRef: contentRef,
@@ -643,7 +640,7 @@ export function EditingText({
 		hide: hideToolbar,
 	} = useSelectionToolbar(
 		{
-			editorRef: contentRef,
+			editorRef: hostRef,
 			active: isEditing,
 			read: readNameHtml,
 			modalOpen: isModalOpen,
@@ -724,7 +721,16 @@ export function EditingText({
 				}
 			});
 		},
-		[renderName, createNodeMutation, deleteNodeMutation, nameSaver, nodeId, queryClient, updateNodeMutation],
+		[
+			contentRef,
+			renderName,
+			createNodeMutation,
+			deleteNodeMutation,
+			nameSaver,
+			nodeId,
+			queryClient,
+			updateNodeMutation,
+		],
 	);
 
 	const handleToolbarAction = useCallback(
@@ -769,7 +775,7 @@ export function EditingText({
 				stripMirrorChip(stripMentionChip(stripSlashChip(serializeEditorHtml(contentRef.current.innerHTML)))),
 			);
 		}
-	}, [nameSaver]);
+	}, [contentRef, nameSaver]);
 	const saveName = useCallback(() =>
 	{
 		saveInPlace();
@@ -792,7 +798,7 @@ export function EditingText({
 			retagEditor(content, renderName(serializeEditorHtml(content.innerHTML)));
 		}
 		saveInPlace();
-	}, [renderName, saveInPlace]);
+	}, [contentRef, renderName, saveInPlace]);
 	const mentionMenu = useMentionMenu(
 		{
 			editorRef: contentRef,
@@ -853,7 +859,7 @@ export function EditingText({
 				saveInPlace();
 			});
 		},
-		[renderName, saveInPlace],
+		[contentRef, renderName, saveInPlace],
 	);
 	const linkPopup = useInlineLinkPopup(
 		{
@@ -987,7 +993,7 @@ export function EditingText({
 	);
 
 	const handleInput = useCallback(
-		(event: React.SyntheticEvent<HTMLSpanElement>) =>
+		(event: React.SyntheticEvent<HTMLDivElement>) =>
 		{
 			const content = contentRef.current;
 			if (
@@ -1095,6 +1101,7 @@ export function EditingText({
 			}
 		},
 		[
+			contentRef,
 			applyBlockPrefix,
 			changeName,
 			codeBlock,
@@ -1160,7 +1167,7 @@ export function EditingText({
 			}
 			return plan.kind !== "native";
 		},
-		[nodeId, queryClient, resumeEditing, saveChanges],
+		[contentRef, nodeId, queryClient, resumeEditing, saveChanges],
 	);
 
 	/**
@@ -1196,7 +1203,7 @@ export function EditingText({
 			resumeEditing(target.nodeId, target.caretOffset);
 			return true;
 		},
-		[nodeId, queryClient, resumeEditing, saveChanges],
+		[contentRef, nodeId, queryClient, resumeEditing, saveChanges],
 	);
 
 	/**
@@ -1263,7 +1270,7 @@ export function EditingText({
 			focusNote(zoomedNodeId, plan.caret);
 			return true;
 		},
-		[focusNote, nodeId, queryClient, saveChanges],
+		[contentRef, focusNote, nodeId, queryClient, saveChanges],
 	);
 
 	/**
@@ -1417,6 +1424,7 @@ export function EditingText({
 			}
 		});
 	}, [
+		contentRef,
 		nodeId,
 		parentId,
 		priority,
@@ -1472,7 +1480,7 @@ export function EditingText({
 		resumeEditing(targetId, Number.MAX_SAFE_INTEGER);
 		deleteNodeMutation.mutate(nodeId);
 		return true;
-	}, [nodeId, parentId, queryClient, resumeEditing, deleteNodeMutation, nameSaver]);
+	}, [contentRef, nodeId, parentId, queryClient, resumeEditing, deleteNodeMutation, nameSaver]);
 
 	/**
 	 * Backspace at offset 0 / Delete at the text end with a collapsed caret: merge this
@@ -1578,7 +1586,17 @@ export function EditingText({
 			});
 			return true;
 		},
-		[nodeId, parentId, queryClient, resumeEditing, updateNodeMutation, deleteNodeMutation, nameSaver, renderName],
+		[
+			contentRef,
+			nodeId,
+			parentId,
+			queryClient,
+			resumeEditing,
+			updateNodeMutation,
+			deleteNodeMutation,
+			nameSaver,
+			renderName,
+		],
 	);
 
 	/**
@@ -1606,7 +1624,7 @@ export function EditingText({
 			nameSaver.change(next);
 			return true;
 		},
-		[renderName, nameSaver],
+		[contentRef, renderName, nameSaver],
 	);
 
 	/**
@@ -1616,7 +1634,7 @@ export function EditingText({
 	 */
 	useLayoutEffect(() =>
 	{
-		const content = contentRef.current;
+		const content = hostRef.current;
 		if (!isEditing || !content || document.activeElement === content)
 		{
 			return;
@@ -1634,7 +1652,7 @@ export function EditingText({
 	});
 
 	const handleBlur = useCallback(
-		(event: React.FocusEvent<HTMLSpanElement>) =>
+		(event: React.FocusEvent<HTMLDivElement>) =>
 		{
 			handleLinkBlur(event);
 			detachSlashMenu();
@@ -1708,7 +1726,7 @@ export function EditingText({
 			}
 			return true;
 		},
-		[nodeId, queryClient, saveChanges, setItemSelection, stopEditing],
+		[contentRef, nodeId, queryClient, saveChanges, setItemSelection, stopEditing],
 	);
 
 	/**
@@ -1716,7 +1734,7 @@ export function EditingText({
 	 * Backspace at the start of an empty cell deletes it. Returns true when the key was handled or swallowed.
 	 */
 	const handleTableCellKey = useCallback(
-		(event: React.KeyboardEvent<HTMLSpanElement>, action: ReturnType<typeof classifyEditorKey>): boolean =>
+		(event: React.KeyboardEvent<HTMLDivElement>, action: ReturnType<typeof classifyEditorKey>): boolean =>
 		{
 			const content = contentRef.current;
 			const location = content === null ? null : locateCell(queryClient, nodeId);
@@ -1804,6 +1822,7 @@ export function EditingText({
 			return true;
 		},
 		[
+			contentRef,
 			queryClient,
 			nodeId,
 			createNodeMutation.mutate,
@@ -1816,7 +1835,7 @@ export function EditingText({
 	);
 
 	const handleKeyDown = useCallback(
-		(event: React.KeyboardEvent<HTMLSpanElement>) =>
+		(event: React.KeyboardEvent<HTMLDivElement>) =>
 		{
 			// A capture-phase listener (the app message's action shortcut) already claimed this key.
 			if (event.nativeEvent.defaultPrevented)
@@ -1927,6 +1946,7 @@ export function EditingText({
 			}
 		},
 		[
+			contentRef,
 			handleTableCellKey,
 			deleteAdjacentPill,
 			deleteIfEmpty,
@@ -1950,45 +1970,76 @@ export function EditingText({
 		],
 	);
 
+	// The row's `.content` routes its editing events here while this row is edited.
+	useLayoutEffect(() =>
+	{
+		handlersRef.current =
+		{
+			onBlur: handleBlur,
+			onClick: handleEditingClick,
+			onInput: handleInput,
+			onKeyDown: handleKeyDown,
+			onPaste: handlePaste,
+			onMouseDown: (event) =>
+			{
+				tagPointer.onMouseDown(event);
+				detachTagAutocomplete();
+			},
+			onMouseLeave: tagPointer.onMouseLeave,
+			onMouseOver: tagPointer.onMouseOver,
+		};
+	}, [
+		handlersRef,
+		handleBlur,
+		handleEditingClick,
+		handleInput,
+		handleKeyDown,
+		handlePaste,
+		tagPointer,
+		detachTagAutocomplete,
+	]);
+	useLayoutEffect(
+		() => () =>
+		{
+			handlersRef.current = null;
+		},
+		[handlersRef],
+	);
+
+	// The CSS `:empty` rule on the span shows it only while the editor is empty.
+	const placeholder = placeholderFor(
+		{
+			focused: true,
+			empty: true,
+			layoutMode: readNode(queryClient, nodeId)?.data.layoutMode,
+			slashDiscovered,
+			dashboardCard:
+				parentId !== null && isDashboard(readNode(queryClient, parentId)?.data.layoutMode, dashboardsOn()),
+		},
+	);
+	useLayoutEffect(() =>
+	{
+		const host = hostRef.current;
+		if (placeholder !== undefined)
+		{
+			host?.style.setProperty(PLACEHOLDER_PROPERTY, JSON.stringify(placeholder));
+		}
+		return () =>
+		{
+			if (host === null || placeholder === undefined)
+			{
+				return;
+			}
+			host.style.removeProperty(PLACEHOLDER_PROPERTY);
+			if (host.getAttribute("style") === "")
+			{
+				host.removeAttribute("style");
+			}
+		};
+	}, [hostRef, placeholder]);
+
 	return (
 		<>
-			{/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- contentEditable makes this an implicit textbox, which the rule does not model */}
-			<span
-				className="innerContentContainer editing"
-				data-node-id={nodeId}
-				// The CSS `:empty` rule shows it only while the editor is empty.
-				data-placeholder={placeholderFor(
-					{
-						focused: true,
-						empty: true,
-						layoutMode: readNode(queryClient, nodeId)?.data.layoutMode,
-						slashDiscovered,
-						dashboardCard:
-							parentId !== null &&
-							isDashboard(readNode(queryClient, parentId)?.data.layoutMode, dashboardsOn()),
-					},
-				)}
-				contentEditable
-				dangerouslySetInnerHTML={
-				{
-					__html: editorHtml,
-				}}
-				onBlur={handleBlur}
-				onClick={handleEditingClick}
-				onInput={handleInput}
-				onKeyDown={handleKeyDown}
-				onPaste={handlePaste}
-				onMouseDown={(event) =>
-				{
-					tagPointer.onMouseDown(event);
-					detachTagAutocomplete();
-				}}
-				onMouseLeave={tagPointer.onMouseLeave}
-				// oxlint-disable-next-line jsx-a11y/mouse-events-have-key-events -- the tag-color trigger is a pointer-only affordance
-				onMouseOver={tagPointer.onMouseOver}
-				ref={contentRef}
-				suppressContentEditableWarning
-			/>
 			{datePicker.popup}
 			{pillPicker.popup}
 			{dateAutocomplete.flyout}
@@ -2013,8 +2064,11 @@ export function EditingText({
 	);
 }
 
-/** A row's `div.notranslate.content`, the name's box. */
-export const CONTENT_CLASS = "notranslate content whitespace-pre-wrap";
+/** A row's `div.notranslate.content`, the name's box and its editing host. */
+const CONTENT_CLASS = "notranslate content whitespace-pre-wrap";
+
+/** The custom property on the edited `.content` that the empty span's `::before` shows as its placeholder. */
+const PLACEHOLDER_PROPERTY = "--name-placeholder";
 
 export interface ContentProps extends EditableTextProps
 {
@@ -2022,25 +2076,144 @@ export interface ContentProps extends EditableTextProps
 	onContentMouseDown?: ((event: React.MouseEvent<HTMLDivElement>) => void) | undefined;
 }
 
-/**
- * A row's name while it is not being edited: its rendered HTML, a click that starts editing where it lands, tag
- * clicks and hovers, and date pill clicks. It holds none of the editor's hooks, effects or store subscriptions, so
- * swapping in a view's rows stays cheap; the row becomes an `EditingText` when editing starts.
- */
-export const RestingText = memo(function RestingText({
-	nodeId,
-	initialValue,
-	layoutMode,
-	onContentMouseDown,
-}: Pick<EditableTextProps, "nodeId" | "initialValue" | "layoutMode"> & Pick<ContentProps, "onContentMouseDown">)
+/** The editing events the row's `.content` hands to its `EditingText` while the row is edited. */
+interface EditorHandlers
 {
-	const spanRef = useRef<HTMLSpanElement>(null);
+	onBlur: (event: React.FocusEvent<HTMLDivElement>) => void;
+	onClick: (event: React.MouseEvent<HTMLDivElement>) => void;
+	onInput: (event: React.SyntheticEvent<HTMLDivElement>) => void;
+	onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+	onPaste: (event: React.ClipboardEvent<HTMLDivElement>) => void;
+	onMouseDown: (event: React.MouseEvent<HTMLDivElement>) => void;
+	onMouseLeave: () => void;
+	onMouseOver: (event: React.MouseEvent<HTMLDivElement>) => void;
+}
+
+interface EditingTextProps extends EditableTextProps
+{
+	/** The name the editor starts from: the stored name, or the override it was asked to start from. */
+	storedEditorHtml: string;
+	/** The row's `.content`, the contenteditable host. */
+	hostRef: RefObject<HTMLDivElement | null>;
+	/** Where the editor puts its handlers for the host's events. */
+	handlersRef: RefObject<EditorHandlers | null>;
+	/** Set for an editing session that a mouse press's focus started: the editor then leaves the caret to the browser. */
+	keepCaretRef: RefObject<boolean>;
+}
+
+/** A ref whose `current` is the name's text span inside `hostRef`'s `.content`, gathered and looked up on each read. */
+function nameTextRef(hostRef: RefObject<HTMLDivElement | null>): RefObject<HTMLElement | null>
+{
+	return {
+		get current()
+		{
+			const host = hostRef.current;
+			return host === null ? null : nameTextElement(host);
+		},
+	};
+}
+
+/**
+ * Upstream makes the whole full-width `.content` editable, so a triple-click past the end of a name selects the line;
+ * here only the inner span is, and a press on `.content` beside it would leave a caret. Select the name instead.
+ */
+function selectNameOnTripleClickBeside(event: React.MouseEvent<HTMLDivElement>): void
+{
+	const span = event.currentTarget.querySelector(".innerContentContainer");
+	if (event.detail < 3 || event.target !== event.currentTarget || span === null)
+	{
+		return;
+	}
+	event.preventDefault();
+	const range = document.createRange();
+	range.selectNodeContents(span);
+	const selection = getSelection();
+	selection?.removeAllRanges();
+	selection?.addRange(range);
+}
+
+/** The selection's text range inside `host`, or null when the selection is not inside it. */
+function selectionInside(host: HTMLElement): ReturnType<typeof selectionTextRange> | null
+{
+	const selection = globalThis.getSelection();
+	return selection !== null &&
+		selection.rangeCount > 0 &&
+		host.contains(selection.anchorNode) &&
+		host.contains(selection.focusNode)
+		? selectionTextRange(host)
+		: null;
+}
+
+/**
+ * A row's `.content`, upstream's full-width contenteditable host, at rest and while editing, around the name's `span.innerContentContainer` (its inner HTML, never a React element, so React never re-renders text under the caret).
+ * - At rest it holds none of the editor's hooks, effects or store subscriptions, so swapping in a view's rows stays cheap; a native focus (a click, Tab) edits the row with the caret where the browser put it, as upstream's `.content` `onFocus` does
+ * - At rest, a plain click on a tag toggles it in the search and a click on a date pill edits that pill
+ * - While editing, `EditingText` mounts beside it and takes its events; the host element stays the same, so a press that started the editing keeps its native selection
+ */
+export const NameContent = memo(function NameContent({onContentMouseDown, ...props}: ContentProps)
+{
+	const {nodeId, initialValue, layoutMode, isEditing} = props;
+	const hostRef = useRef<HTMLDivElement>(null);
+	const handlersRef = useRef<EditorHandlers | null>(null);
+	// A left press the page did not cancel focuses the host next (the browser's default action), before it places the caret.
+	const pressRef = useRef(false);
+	const keepCaretRef = useRef(false);
+	// The press that started an editing session no longer speaks for the next one.
+	useLayoutEffect(() =>
+	{
+		if (!isEditing)
+		{
+			keepCaretRef.current = false;
+		}
+	}, [isEditing]);
 	const queryClient = useQueryClient();
 	const {startEditing, resumeEditing} = outlineActions();
 	const searchQuery = usePaneSearchQuery();
 	const updateNodeMutation = useUpdateNode();
 	const dateSettings = useDateSettings();
 	const account = useAccount();
+	const codeBlock = normalizeLayoutMode(layoutMode) === "code-block";
+
+	// The HTML as of editing start, held while editing so saves and refetches never rewrite the DOM under the caret.
+	const [editingHtml, setEditingHtml] = useState<string | null>(null);
+	if (isEditing && editingHtml === null)
+	{
+		const override = outlineActions().editingHtmlOverride;
+		setEditingHtml(override?.id === nodeId ? override.html : initialValue);
+	}
+	else if (!isEditing && editingHtml !== null)
+	{
+		setEditingHtml(null);
+	}
+	const storedEditorHtml = editingHtml ?? initialValue;
+	// The override has served this editor; a later editing session must start from the stored name again.
+	useEffect(() =>
+	{
+		if (editingHtml !== null && outlineActions().editingHtmlOverride?.id === nodeId)
+		{
+			useOutlineStore.setState(
+				{
+					editingHtmlOverride: null,
+				},
+			);
+		}
+	}, [editingHtml, nodeId]);
+
+	// Pills are atomic in edit mode too; every save path serializes them back to stored `<time>` markup. At rest the same HTML carries search highlights, so a row with no search match keeps its DOM when editing starts.
+	const html = useMemo(() =>
+	{
+		if (isEditing)
+		{
+			return codeBlock
+				? renderCodeBlockHtml(storedEditorHtml)
+				: renderEditorHtml(storedEditorHtml, dateSettings, account);
+		}
+		return highlightSearchMatches(
+			codeBlock ? renderCodeBlockHtml(initialValue) : renderEditorHtml(initialValue, dateSettings, account),
+			searchQuery,
+		);
+	}, [isEditing, codeBlock, storedEditorHtml, initialValue, dateSettings, account, searchQuery]);
+
 	// A plain click on a pill edits or removes just that pill, saving the stored name.
 	const pillPicker = usePillDatePicker(
 		{
@@ -2105,107 +2278,136 @@ export const RestingText = memo(function RestingText({
 	);
 
 	/**
-	 * Handle text clicks:
+	 * Native focus on a resting row's `.content` edits the row. A mouse press's focus comes before the browser places its caret, so the editor leaves the caret (or the drag's selection) to the browser; any other focus (Tab, script) keeps a caret already inside the host, else the editor selects the name.
+	 */
+	const handleFocus = (event: React.FocusEvent<HTMLDivElement>) =>
+	{
+		const pressed = pressRef.current;
+		pressRef.current = false;
+		if (isEditing || event.target !== event.currentTarget)
+		{
+			return;
+		}
+		keepCaretRef.current = pressed;
+		if (pressed)
+		{
+			startEditing(nodeId);
+			return;
+		}
+		const range = selectionInside(event.currentTarget);
+		if (range === null)
+		{
+			startEditing(nodeId);
+			return;
+		}
+		resumeEditing(
+			nodeId,
+			range.start,
+			{
+				end: range.end,
+				reversed: range.reversed,
+			},
+		);
+	};
+
+	/**
+	 * Handle a click that reaches a resting row (a press on a tag keeps the row from focusing):
 	 * - Meta-click (mac) or Meta/Alt-click on a .contentTag span: explodes the tag, removing it
 	 *   and its following spaces in one undo step, then edits with the caret where it was
 	 * - Plain click on a .contentTag span: blurs the editor, marks the tag tapped, and toggles
 	 *   the tag in the search query (appends it, or removes it when already there)
-	 * - Otherwise: start editing at click position
+	 * - Plain click on a date pill: opens the picker on it
 	 */
-	const handleTextClick = useCallback(
-		(event: React.MouseEvent<HTMLDivElement>) =>
+	const handleRestingClick = (event: React.MouseEvent<HTMLDivElement>) =>
+	{
+		if (tagPointer.onClick(event))
 		{
-			// `.content` owns the handler like upstream, but only its text span edits: a click beside it, or one bubbling
-			// through React from a portalled popup, stays with the row's own click handling.
-			const span = spanRef.current;
-			if (span === null || !(event.target instanceof Node) || !span.contains(event.target))
-			{
-				return;
-			}
-			if (tagPointer.onClick(event))
-			{
-				return;
-			}
-
-			// Plain click on a date pill opens the picker on it; ⌥click is reserved for date search.
-			const clicked = clickedPill(event, span);
-			if (clicked !== null)
-			{
-				event.preventDefault();
-				event.stopPropagation();
-				openPillPicker(clicked.pill, clicked.index);
-				return;
-			}
-
-			// Regular click: start editing at click position
+			return;
+		}
+		// ⌥click is reserved for date search.
+		const clicked = clickedPill(event, event.currentTarget);
+		if (clicked !== null)
+		{
+			event.preventDefault();
 			event.stopPropagation();
-			startEditing(
-				nodeId,
-				{
-					x: event.clientX,
-					y: event.clientY,
-				},
-			);
-		},
-		[nodeId, startEditing, openPillPicker, tagPointer],
-	);
-
-	const handleMouseDown = useCallback(
-		(event: React.MouseEvent<HTMLDivElement>) =>
-		{
-			onContentMouseDown?.(event);
-			tagPointer.onMouseDown(event);
-		},
-		[onContentMouseDown, tagPointer],
-	);
-
-	// Hovering the text drives the tag-color teaser; moving onto `.content` beside the text counts as leaving it.
-	const handleMouseOver = useCallback(
-		(event: React.MouseEvent<HTMLDivElement>) =>
-		{
-			if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target))
-			{
-				return;
-			}
-			if (spanRef.current?.contains(event.target) === true)
-			{
-				tagPointer.onMouseOver(event);
-			}
-			else
-			{
-				tagPointer.onMouseLeave();
-			}
-		},
-		[tagPointer],
-	);
+			openPillPicker(clicked.pill, clicked.index);
+		}
+	};
 
 	return (
-		// Pointer entry point, on `.content` like upstream: a click places the caret for editing, and clicks on rendered .contentTag spans are delegated here.
-		// oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- upstream markup: a plain div with no role
-		<div
-			className={CONTENT_CLASS}
-			onClick={handleTextClick}
-			onMouseDown={handleMouseDown}
-			onMouseLeave={tagPointer.onMouseLeave}
-			// oxlint-disable-next-line jsx-a11y/mouse-events-have-key-events -- the tag-color trigger is a pointer-only affordance; .content is not focusable at rest
-			onMouseOver={handleMouseOver}
-		>
-			<span
-				ref={spanRef}
-				className="innerContentContainer"
-				data-node-id={nodeId}
+		<>
+			{/* oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- contentEditable makes this an implicit textbox, which the rule does not model */}
+			<div
+				ref={hostRef}
+				className={CONTENT_CLASS}
+				contentEditable
+				suppressContentEditableWarning
 				dangerouslySetInnerHTML={
 				{
-					__html: highlightSearchMatches(
-						normalizeLayoutMode(layoutMode) === "code-block"
-							? renderCodeBlockHtml(initialValue)
-							: renderEditorHtml(renderLinks(initialValue), dateSettings, account),
-						searchQuery,
-					),
+					__html: wrapNameHtml(html),
+				}}
+				onBlur={(event) =>
+				{
+					handlersRef.current?.onBlur(event);
+				}}
+				onClick={(event) =>
+				{
+					if (handlersRef.current === null)
+					{
+						handleRestingClick(event);
+					}
+					else
+					{
+						handlersRef.current.onClick(event);
+					}
+				}}
+				onFocus={handleFocus}
+				onInput={(event) =>
+				{
+					handlersRef.current?.onInput(event);
+				}}
+				onKeyDown={(event) =>
+				{
+					handlersRef.current?.onKeyDown(event);
+				}}
+				onMouseDown={(event) =>
+				{
+					if (handlersRef.current !== null)
+					{
+						selectNameOnTripleClickBeside(event);
+					}
+					onContentMouseDown?.(event);
+					(handlersRef.current?.onMouseDown ?? tagPointer.onMouseDown)(event);
+					pressRef.current = event.button === 0 && !event.defaultPrevented;
+				}}
+				onMouseLeave={() =>
+				{
+					(handlersRef.current?.onMouseLeave ?? tagPointer.onMouseLeave)();
+				}}
+				// oxlint-disable-next-line jsx-a11y/mouse-events-have-key-events -- the tag-color trigger is a pointer-only affordance
+				onMouseOver={(event) =>
+				{
+					(handlersRef.current?.onMouseOver ?? tagPointer.onMouseOver)(event);
+				}}
+				onPaste={(event) =>
+				{
+					handlersRef.current?.onPaste(event);
 				}}
 			/>
-			{tagPointer.popups}
-			{pillPicker.popup}
-		</div>
+			{isEditing ? (
+				<EditingText
+					{...props}
+					handlersRef={handlersRef}
+					hostRef={hostRef}
+					keepCaretRef={keepCaretRef}
+					storedEditorHtml={storedEditorHtml}
+				/>
+			) : (
+				<>
+					{tagPointer.popups}
+					{pillPicker.popup}
+				</>
+			)}
+		</>
 	);
 });

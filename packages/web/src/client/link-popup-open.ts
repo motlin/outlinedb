@@ -3,6 +3,7 @@ import {serializeEditorHtml} from "./editor-html.js";
 import {linkPopupTrigger} from "./link-popup-model.js";
 import {editorHtmlToNote} from "./note-text.js";
 import type {LinkPopupState} from "./stores/outline.js";
+import {readNameHtml} from "./name-host.js";
 
 /** The anchor around `node`, when it lies inside `editor`. */
 function enclosingAnchor(editor: HTMLElement, node: Node | null): HTMLAnchorElement | null
@@ -54,7 +55,7 @@ export function readLinkPopupTarget(nodeId: string): LinkPopupState | null
 	{
 		return null;
 	}
-	const html = field === "name" ? serializeEditorHtml(editor.innerHTML) : editorHtmlToNote(editor.innerHTML);
+	const html = field === "name" ? serializeEditorHtml(readNameHtml(editor)) : editorHtmlToNote(editor.innerHTML);
 	const box = range.getBoundingClientRect();
 	const position = [box.left + globalThis.scrollX, box.bottom + globalThis.scrollY] as const;
 	if (anchor !== null)

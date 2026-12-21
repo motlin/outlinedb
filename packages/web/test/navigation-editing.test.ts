@@ -24,15 +24,25 @@ afterEach(() =>
 	document.body.replaceChildren();
 });
 
-/** Mounts the row `nodeId` as the new view shows it. */
-function mountRow(nodeId: string, text = "row", className = "innerContentContainer"): HTMLElement
+/** Mounts the row `nodeId` as the new view shows it, `.name--focused` while `editing`, and returns its name's text span. */
+function mountRow(nodeId: string, text = "row", editing = false): HTMLElement
 {
-	const row = document.createElement("div");
-	row.className = className;
-	row.setAttribute("data-node-id", nodeId);
-	row.textContent = text;
-	document.body.append(row);
-	return row;
+	const project = document.createElement("div");
+	project.className = "project";
+	project.setAttribute("projectid", nodeId);
+	const name = document.createElement("div");
+	name.className = editing ? "name name--focused" : "name";
+	const content = document.createElement("div");
+	content.className = "content";
+	content.contentEditable = "true";
+	const span = document.createElement("span");
+	span.className = "innerContentContainer";
+	span.textContent = text;
+	content.append(span);
+	name.append(content);
+	project.append(name);
+	document.body.append(project);
+	return span;
 }
 
 async function paint(): Promise<void>
@@ -133,7 +143,7 @@ describe("capturing the view on leave", () =>
 
 	it("saves a reversed name range and the scroll under the location left", () =>
 	{
-		const row = mountRow(BOB, "hello world", "innerContentContainer editing");
+		const row = mountRow(BOB, "hello world", true);
 		const text = row.firstChild as Text;
 		useOutlineStore.setState(
 			{
@@ -179,7 +189,7 @@ describe("capturing the view on leave", () =>
 
 	it("saves a note caret as the note field", () =>
 	{
-		const note = mountRow(BOB, "a note", "notes");
+		const note = mountRow(BOB, "a note");
 		note.className = "notes";
 		const content = document.createElement("div");
 		content.className = "content active";
@@ -322,7 +332,7 @@ describe("restoring the view after a swap", () =>
 			"back",
 			() => {},
 		);
-		const row = mountRow(ROW_20, "hello world", "innerContentContainer editing");
+		const row = mountRow(ROW_20, "hello world", true);
 		restoreViewAfterSwap(ALICE, [ALICE, ROW_20]);
 		await paint();
 		const selection = getSelection();

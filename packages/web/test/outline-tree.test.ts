@@ -199,27 +199,19 @@ vi.mock("../src/client/components/editable-text-content.js", async () =>
 {
 	const {createElement: h} = await import("react");
 	return {
-		editableText: ({initialValue, isEditing, nodeId}: {initialValue: string; isEditing: boolean; nodeId: string}) =>
+		editableText: ({initialValue}: {initialValue: string}) =>
 			h(
 				"div",
 				{
 					className: "notranslate content whitespace-pre-wrap",
+					contentEditable: true,
+					suppressContentEditableWarning: true,
 				},
 				h(
 					"span",
-					isEditing
-						?
-							{
-								className: "innerContentContainer editing",
-								"data-node-id": nodeId,
-								contentEditable: true,
-								suppressContentEditableWarning: true,
-							}
-						:
-							{
-								className: "innerContentContainer",
-								"data-node-id": nodeId,
-							},
+					{
+						className: "innerContentContainer",
+					},
 					initialValue,
 				),
 			),
@@ -380,7 +372,7 @@ describe("OutlineTree zoom root row", () =>
 		);
 		const html = render("alice");
 		const expected =
-			'<div projectid="alice" class="font-custom project selected root"><div tabindex="-1" class="name name--main"><div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer" data-node-id="alice">Alice</span></div><div class="wf-menu nameButtons" style="margin-left:0"></div></div><div class="drop-line"><div class="line"></div></div><div class="children ';
+			'<div projectid="alice" class="font-custom project selected root"><div tabindex="-1" class="name name--main"><div class="notranslate content whitespace-pre-wrap" contentEditable="true"><span class="innerContentContainer">Alice</span></div><div class="wf-menu nameButtons" style="margin-left:0"></div></div><div class="drop-line"><div class="line"></div></div><div class="children ';
 		const start = html.indexOf('<div projectid="alice" class="font-custom project selected root">');
 		expect(html.slice(start, start + expected.length)).toBe(expected);
 	});
@@ -429,7 +421,7 @@ describe("OutlineTree zoom root row", () =>
 		{
 			const html = render("alice");
 			const expected =
-				'<div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer editing" data-node-id="alice" contentEditable="true">Alice</span></div>';
+				'<div tabindex="-1" class="name name--focused name--main"><div class="notranslate content whitespace-pre-wrap" contentEditable="true"><span class="innerContentContainer">Alice</span></div>';
 			expect(html.includes(expected)).toBe(true);
 		}
 		finally
@@ -453,7 +445,7 @@ describe("OutlineTree zoom root row", () =>
 		{
 			expect(
 				render("alice").includes(
-					'<div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer editing" data-node-id="alice" contentEditable="true"></span></div>',
+					'<div class="notranslate content whitespace-pre-wrap" contentEditable="true"><span class="innerContentContainer"></span></div>',
 				),
 			).toBe(true);
 		}
@@ -514,7 +506,7 @@ describe("OutlineTree zoom root row", () =>
 		);
 		const html = render("alice");
 		const expected =
-			'<div tabindex="-1" class="name name--main empty"><div class="contentEditablePlaceholderWrapper"><div class="contentEditablePlaceholder">Untitled</div></div><div class="notranslate content whitespace-pre-wrap"></div><div class="wf-menu nameButtons" style="margin-left:0"></div></div>';
+			'<div tabindex="-1" class="name name--main empty"><div class="contentEditablePlaceholderWrapper"><div class="contentEditablePlaceholder">Untitled</div></div><div class="notranslate content whitespace-pre-wrap" contentEditable="true"><span class="innerContentContainer"></span></div><div class="wf-menu nameButtons" style="margin-left:0"></div></div>';
 		const start = html.indexOf('<div tabindex="-1" class="name name--main empty">');
 		expect(html.slice(start, start + expected.length)).toBe(expected);
 	});
@@ -568,7 +560,7 @@ describe("OutlineTree zoom root row", () =>
 		);
 		const html = render("alice");
 		const expected =
-			'<div projectid="alice" class="font-custom project noted selected root"><div tabindex="-1" class="name name--main"><div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer" data-node-id="alice">Delta</span></div><div class="wf-menu nameButtons" style="margin-left:0"></div></div><div class="notes notes--main" data-note-of="alice">Delta parent note</div><div class="drop-line"><div class="line"></div></div><div class="children ';
+			'<div projectid="alice" class="font-custom project noted selected root"><div tabindex="-1" class="name name--main"><div class="notranslate content whitespace-pre-wrap" contentEditable="true"><span class="innerContentContainer">Delta</span></div><div class="wf-menu nameButtons" style="margin-left:0"></div></div><div class="notes notes--main" data-note-of="alice">Delta parent note</div><div class="drop-line"><div class="line"></div></div><div class="children ';
 		const start = html.indexOf('<div projectid="alice" class="font-custom project noted selected root">');
 		expect(html.slice(start, start + expected.length)).toBe(expected);
 	});
@@ -759,7 +751,7 @@ const ADD_BUTTON_MARKUP =
 
 describe("OutlineTree active pane editing", () =>
 {
-	const editor = 'class="innerContentContainer editing" data-node-id="alice"';
+	const editor = 'class="name name--focused name--main"';
 
 	function renderInPane(paneId: string | null): string
 	{

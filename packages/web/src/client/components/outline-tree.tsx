@@ -409,7 +409,7 @@ function ZoomRootRow({nodeId, children}: {nodeId: string | null; children: React
 					<div className="notranslate content whitespace-pre-wrap">
 						<span className="innerContentContainer">{node.backlinksLabel}</span>
 					</div>
-				) : node && (nameHtml !== "" || isEditing) ? (
+				) : node && (nameHtml !== "" || !isMainTreeRoot) ? (
 					editableText(
 						{
 							clickPosition: isEditing ? (editingClickPosition ?? undefined) : undefined,

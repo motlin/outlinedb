@@ -1,4 +1,5 @@
 import {selectionExportRequest} from "../export-entry.js";
+import {readNameHtml, writeNameHtml} from "../name-host.js";
 import {makeTableDeps} from "./use-table-actions.js";
 import {cellDelete, duplicateColumn, moveCell, structureTable} from "../table-actions.js";
 import type {TableDeps} from "../table-actions.js";
@@ -502,7 +503,7 @@ export function useCommandRegistry(): CommandRegistry
 				?
 					{
 						nodeId: editingId,
-						name: serializeEditorHtml(editor.innerHTML),
+						name: serializeEditorHtml(readNameHtml(editor)),
 					}
 				: undefined;
 		const plan = planLayoutHotkey(command, nodes, edited);
@@ -514,7 +515,7 @@ export function useCommandRegistry(): CommandRegistry
 			if (renamed !== undefined)
 			{
 				caret = Math.max(0, caret - (plainLength(edited.name) - plainLength(renamed)));
-				editor.innerHTML = renderEditorHtml(renamed, dateSettings, account);
+				writeNameHtml(editor, renderEditorHtml(renamed, dateSettings, account));
 				placeCaretAtTextOffset(editor, caret);
 			}
 			holdEditing(caret);

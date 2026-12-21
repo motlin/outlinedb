@@ -677,11 +677,25 @@ describe("styles guard", () =>
 			);
 		});
 
-		it("keeps a non-zero caret box on an empty editing span, which shrinks to zero width as a flex item", () =>
+		it("keeps a non-zero caret box on the edited name's empty span, keyed on upstream's name--focused, and shows the editor's placeholder in it", () =>
 		{
-			expect(cssBlock(styles, ".innerContentContainer.editing")).toStrictEqual(
+			expect(
 				{
-					"min-width": "1px",
+					box: cssBlock(styles, ".name--focused > .content > .innerContentContainer"),
+					placeholder: cssBlock(styles, ".name--focused > .content > .innerContentContainer:empty::before"),
+				},
+			).toStrictEqual(
+				{
+					box:
+					{
+						"min-width": "1px",
+					},
+					placeholder:
+					{
+						content: "var(--name-placeholder, none)",
+						color: "var(--wf-text-tertiary)",
+						"pointer-events": "none",
+					},
 				},
 			);
 		});

@@ -84,15 +84,23 @@ describe("EditableText display markup", () =>
 	it("renders a stored link with upstream's contentLink markup", () =>
 	{
 		expect(render('Go <a href="https://example.com/">#taSite</a>', false)).toBe(
-			'<div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer" data-node-id="alice">Go <a class="contentLink" target="_blank" rel="noreferrer" href="https://example.com/">#taSite</a></span></div>',
+			'<div class="notranslate content whitespace-pre-wrap" contentEditable="true"><span class="innerContentContainer">Go <a class="contentLink" target="_blank" rel="noreferrer" href="https://example.com/">#taSite</a></span></div>',
 		);
 	});
 
-	it("renders stored <time> as an atomic pill while editing", () =>
+	it("renders stored <time> as an atomic pill in upstream's contenteditable .content, the same markup at rest and while editing", () =>
 	{
 		const name = 'due <time startYear="2026" startMonth="10" startDay="1">Thu, Oct 1, 2026</time> tail';
-		expect(render(name, true)).toBe(
-			`<div class="notranslate content whitespace-pre-wrap"><span class="innerContentContainer editing" data-node-id="alice" contentEditable="true">${renderDatePills(name, DEFAULT_DATE_SETTINGS)}</span></div>`,
+		expect(
+			{
+				editing: render(name, true),
+				resting: render(name, false),
+			},
+		).toStrictEqual(
+			{
+				editing: `<div class="notranslate content whitespace-pre-wrap" contentEditable="true"><span class="innerContentContainer">${renderDatePills(name, DEFAULT_DATE_SETTINGS)}</span></div>`,
+				resting: `<div class="notranslate content whitespace-pre-wrap" contentEditable="true"><span class="innerContentContainer">${renderDatePills(name, DEFAULT_DATE_SETTINGS)}</span></div>`,
+			},
 		);
 	});
 });

@@ -968,18 +968,19 @@ describe("slash wiring", () =>
 	{
 		it("wires useSlashMenu into both editors' input and keydown, and strips the chip in their save paths", () =>
 		{
+			// The name editor hands its handlers to the row's `.content` host; the note editor's `.content` is its own.
 			const files = [
-				["editable-text.tsx", "saveInPlace"],
-				["editable-note.tsx", "saveNow"],
+				["editable-text.tsx", "saveInPlace", "onInput: handleInput,"],
+				["editable-note.tsx", "saveNow", "onInput={handleInput}"],
 			] as const;
 			expect(
-				files.map(([file, save]) =>
+				files.map(([file, save, wiring]) =>
 				{
 					const text = source(file);
 					return [
 						file,
 						text.includes('import {useSlashMenu} from "../hooks/use-slash-menu.js";'),
-						text.includes("onInput={handleInput}"),
+						text.includes(wiring),
 						/handleSlashInput\(/u.test(callbackBody(text, "handleInput")),
 						/^\t{3}if \(handleSlashKey\(event\)\)$/mu.test(callbackBody(text, "handleKeyDown")),
 						callbackBody(text, save).includes("stripSlashChip("),

@@ -45,7 +45,7 @@ interface NamePasteOptions
 {
 	nodeId: string;
 	parentId: string | null;
-	contentRef: RefObject<HTMLSpanElement | null>;
+	contentRef: RefObject<HTMLElement | null>;
 	dateSettings: DateSettings;
 	account: MentionAccount;
 	/** Reset the name saver to text already sent to the server. */

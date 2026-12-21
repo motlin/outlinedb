@@ -486,23 +486,17 @@ function NodeName({
 			{/* Upstream's `ui.item.name.afterbegin` friendly day name; mounted only on day rows to keep other rows cheap. */}
 			{node.calendar?.level === "day" ? <DayTitlePrefix node={node} /> : null}
 			{dividerLine}
-			{/* Called, not mounted: it only picks the editing or resting text, so it needs no fiber of its own. */}
-			{name !== "" || isEditing ? (
-				editableText(
-					{
-						clickPosition: isEditing ? (editingClickPosition ?? undefined) : undefined,
-						initialValue: name,
-						isEditing,
-						layoutMode: node.data.layoutMode,
-						nodeId: node.id,
-						onContentMouseDown: handleContentMouseDown,
-						parentId: node.parent_id,
-						priority: node.priority,
-					},
-				)
-			) : (
-				// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- mouse-only item selection (⌘/⌥/⇧-press, drag); keyboard users select with ⇧↑/⇧↓
-				<div className="notranslate content whitespace-pre-wrap" onMouseDown={handleContentMouseDown} />
+			{editableText(
+				{
+					clickPosition: isEditing ? (editingClickPosition ?? undefined) : undefined,
+					initialValue: name,
+					isEditing,
+					layoutMode: node.data.layoutMode,
+					nodeId: node.id,
+					onContentMouseDown: handleContentMouseDown,
+					parentId: node.parent_id,
+					priority: node.priority,
+				},
 			)}
 			{copyCodeButton}
 			<div

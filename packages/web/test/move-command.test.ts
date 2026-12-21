@@ -237,7 +237,7 @@ async function mountEditing(rows: NodeResponse[], editingId: string): Promise<vo
 
 function editorOf(nodeId: string): HTMLElement
 {
-	const element = document.querySelector<HTMLElement>(`.innerContentContainer.editing[data-node-id="${nodeId}"]`);
+	const element = document.querySelector<HTMLElement>(`.project[projectid="${nodeId}"] > .name--focused > .content`);
 	if (element === null)
 	{
 		throw new Error(`${nodeId} is not being edited`);
