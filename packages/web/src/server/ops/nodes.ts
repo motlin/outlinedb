@@ -9,7 +9,7 @@ import
 	ancestorChain,
 	effectiveCompletedAt,
 	inIds,
-	readExpansion,
+	expandedKeyTest,
 	readPaneExpansion,
 	readHomeLayoutMode,
 } from "@outlinedb/shared/cache";
@@ -443,10 +443,10 @@ function viewExpansion(
 	}
 	if (ctx.mode === "standalone")
 	{
-		const keys = readExpansion(ctx.db) ?? new Set<string>();
+		const test = expandedKeyTest(ctx.db);
 		return {
 			expansion: "account",
-			isExpanded: (id) => keys.has(upstreamExpansionKey(id)),
+			isExpanded: (id) => test?.(upstreamExpansionKey(id)) ?? false,
 		};
 	}
 	const adapter = ctx.internalAdapter?.();

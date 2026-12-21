@@ -2,7 +2,14 @@ import type DatabaseConstructor from "better-sqlite3";
 import {drizzle} from "drizzle-orm/better-sqlite3";
 import {afterEach, describe, expect, it} from "vite-plus/test";
 import {readImportTime} from "../src/cache/account-store.js";
-import {applyExpansionDelta, expansionVersion, readExpansion, replaceExpansion} from "../src/cache/expansion-store.js";
+import
+{
+	applyExpansionDelta,
+	expandedKeysAmong,
+	expansionVersion,
+	readExpansion,
+	replaceExpansion,
+} from "../src/cache/expansion-store.js";
 import {runUnitOfWork} from "../src/cache/node-composite.js";
 import {startUnitOfWork} from "../src/cache/system-time.js";
 import * as schema from "../src/db/schema.js";
@@ -106,14 +113,39 @@ describe("expansion store", () =>
 		expect(readExpansion(db)).toStrictEqual(new Set());
 	});
 
-	it("applies a delta touching only its keys, closing removed rows and keeping the others' versions", () =>
+	it("applies a delta touching only its keys, closing removed rows and keeping the others' versions, reading only its keys through the key index", () =>
 	{
-		const db = database();
+		const sqlite = migratedMemoryDatabase();
+		open.push(sqlite);
+		const queries:
+		{
+			sql: string;
+			params: unknown[];
+		}[] = [];
+		const db = drizzle(
+			sqlite,
+			{
+				schema,
+				logger:
+				{
+					logQuery(sql, params)
+					{
+						queries.push(
+							{
+								sql,
+								params,
+							},
+						);
+					},
+				},
+			},
+		);
 		at(db, systemTimeAt("2026-01-01 00:00:00.000"), (unitOfWork) =>
 		{
 			replaceExpansion(unitOfWork, ["a", "b"], 1000);
 		});
 
+		queries.length = 0;
 		const applied = at(db, systemTimeAt("2026-01-02 00:00:00.000"), (unitOfWork) =>
 			applyExpansionDelta(
 				unitOfWork,
@@ -124,16 +156,35 @@ describe("expansion store", () =>
 				},
 			),
 		);
+		const among = expandedKeysAmong(db, ["b", "c", "z"]);
+		// Neither walks the whole expanded set, which holds tens of thousands of keys in a large account.
+		const scans = queries
+			.filter(({sql}) => sql.startsWith("select"))
+			.flatMap(({sql, params}) =>
+				(
+					sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...params) as
+					{
+						detail: string;
+					}[]
+				).map(({detail}) => detail),
+			)
+			.filter(
+				(detail) => detail.includes("expanded_nodes") && !detail.includes("expanded_nodes_system_to_idx ("),
+			);
 
 		expect(
 			{
 				applied,
+				among,
+				scans,
 				stored: readExpansion(db),
 				rows: rows(db),
 			},
 		).toStrictEqual(
 			{
-				applied: new Set(["b", "c"]),
+				applied: true,
+				among: new Set(["b", "c"]),
+				scans: [],
 				stored: new Set(["b", "c"]),
 				rows: [
 					{
@@ -238,12 +289,14 @@ describe("expansion store", () =>
 		expect(
 			{
 				applied,
+				among: expandedKeysAmong(db, ["a"]),
 				stored: readExpansion(db),
 				rows: rows(db),
 			},
 		).toStrictEqual(
 			{
-				applied: undefined,
+				applied: false,
+				among: undefined,
 				stored: undefined,
 				rows: [],
 			},

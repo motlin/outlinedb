@@ -61,7 +61,7 @@ export function applyMirrorExpansion(ctx: ServerContext, delta: Record<string, b
 	const outbox = mirrorAccountOutbox(ctx);
 	runUnitOfWork(ctx.db, (unitOfWork) =>
 	{
-		if (applyExpansionDelta(unitOfWork, delta) === undefined)
+		if (!applyExpansionDelta(unitOfWork, delta))
 		{
 			throw new ExpansionNotSeeded();
 		}

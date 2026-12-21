@@ -22,7 +22,7 @@ import
 import type {AccountOutboxEntry, PendingAccountOutboxRow} from "../cache/account-outbox.js";
 import {AccountNotProvisionedError, readAccountSnapshot} from "../cache/account-store.js";
 import type {AccountSnapshot} from "../cache/account-store.js";
-import {readExpansion} from "../cache/expansion-store.js";
+import {expandedKeysAmong} from "../cache/expansion-store.js";
 import {runUnitOfWork} from "../cache/node-composite.js";
 import type {TemporalTransaction} from "../cache/temporal-merge.js";
 import {ExpansionNotSeeded, OutboxNotAcknowledged} from "./errors.js";
@@ -71,7 +71,7 @@ function localValue(
 		}
 		case "expansion":
 		{
-			return String(readExpansion(tx)?.has(key) ?? false);
+			return String(expandedKeysAmong(tx, [key])?.has(key) ?? false);
 		}
 		case "feature":
 		{
@@ -258,7 +258,10 @@ export async function drainAccountOutbox(
 	const expansion = stepOf("expansion");
 	if (expansion.rows.length > 0)
 	{
-		const keys = readExpansion(database);
+		const keys = expandedKeysAmong(
+			database,
+			expansion.rows.map(({key}) => key),
+		);
 		await send(database, expansion, async () =>
 		{
 			if (keys === undefined)

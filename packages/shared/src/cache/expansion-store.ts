@@ -47,6 +47,73 @@ export function readExpansion(tx: TemporalTransaction): Set<string> | undefined
 }
 
 /**
+ * Which of `keys` are stored as expanded, or undefined before any import seeded the store. Reads only those keys, each
+ * through the `(short_key, system_to)` index, never the whole expanded set.
+ */
+export function expandedKeysAmong(tx: TemporalTransaction, keys: Iterable<string>): Set<string> | undefined
+{
+	if (readImportTime(tx, EXPANDED_NODES_IMPORT_NAME) === undefined)
+	{
+		return undefined;
+	}
+	const wanted = [...new Set(keys)];
+	const found = new Set<string>();
+	for (let start = 0; start < wanted.length; start += KEY_CHUNK)
+	{
+		for (const {shortKey} of tx
+			.select(
+				{
+					shortKey: expandedNodes.shortKey,
+				},
+			)
+			.from(expandedNodes)
+			.where(
+				and(
+					inArray(expandedNodes.shortKey, wanted.slice(start, start + KEY_CHUNK)),
+					eq(expandedNodes.systemTo, FAR_FUTURE_DATE),
+				),
+			)
+			.all())
+		{
+			found.add(shortKey);
+		}
+	}
+	return found;
+}
+
+/**
+ * Whether one key is stored as expanded, or undefined before any import seeded the store: a test for a view, which
+ * asks only about the rows it reaches, each one index probe.
+ */
+export function expandedKeyTest(tx: TemporalTransaction): ((key: string) => boolean) | undefined
+{
+	if (readImportTime(tx, EXPANDED_NODES_IMPORT_NAME) === undefined)
+	{
+		return undefined;
+	}
+	const known = new Map<string, boolean>();
+	return (key) =>
+	{
+		let expanded = known.get(key);
+		if (expanded === undefined)
+		{
+			expanded =
+				tx
+					.select(
+						{
+							shortKey: expandedNodes.shortKey,
+						},
+					)
+					.from(expandedNodes)
+					.where(and(eq(expandedNodes.shortKey, key), eq(expandedNodes.systemTo, FAR_FUTURE_DATE)))
+					.get() !== undefined;
+			known.set(key, expanded);
+		}
+		return expanded;
+	};
+}
+
+/**
  * A version of `keys` that changes exactly when their content does, whatever the change times: a change feed's
  * cursor, since two changes may share a timestamp or land out of order.
  */
@@ -134,16 +201,16 @@ export function replaceExpansion(unitOfWork: UnitOfWork, keys: Iterable<string>,
 
 /**
  * Apply an expansion delta (`true` adds a key, `false` removes it) to the stored keys, touching only the delta's
- * keys, and return the result; an unseeded store stays unseeded (undefined), since a partial set would read as the
- * whole account's.
+ * keys and reading only theirs; false when the store is unseeded, which it stays, since a partial set would read as
+ * the whole account's.
  */
-export function applyExpansionDelta(unitOfWork: UnitOfWork, delta: Record<string, boolean>): Set<string> | undefined
+export function applyExpansionDelta(unitOfWork: UnitOfWork, delta: Record<string, boolean>): boolean
 {
 	const {tx, systemTime} = unitOfWork;
-	const stored = readExpansion(tx);
+	const stored = expandedKeysAmong(tx, Object.keys(delta));
 	if (stored === undefined)
 	{
-		return undefined;
+		return false;
 	}
 	const added = Object.entries(delta).flatMap(([key, expanded]) => (expanded && !stored.has(key) ? [key] : []));
 	const removed = Object.entries(delta).flatMap(([key, expanded]) => (!expanded && stored.has(key) ? [key] : []));
@@ -169,16 +236,7 @@ export function applyExpansionDelta(unitOfWork: UnitOfWork, delta: Record<string
 			)
 			.run();
 	}
-	const keys = new Set(stored);
-	for (const key of removed)
-	{
-		keys.delete(key);
-	}
-	for (const key of added)
-	{
-		keys.add(key);
-	}
-	return keys;
+	return true;
 }
 
 /**

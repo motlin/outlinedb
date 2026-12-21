@@ -21,7 +21,7 @@ import {applyRelationshipOps, isReplayable} from "../cache/relationship-log.js";
 import {applyFileOps} from "../cache/file-log.js";
 import {withPendingAccountState} from "../cache/account-outbox.js";
 import {withRootMetaChanges, withSetting} from "../cache/local-account.js";
-import {expansionVersion, readExpansion, resolveExpandedIds} from "../cache/expansion-store.js";
+import {expandedKeyTest, expansionVersion, readExpansion, resolveExpandedIds} from "../cache/expansion-store.js";
 import {advanceTreeTxId, readTreeTxId} from "../cache/tree-transaction.js";
 import {nodeContent} from "../db/schema.js";
 import {FAR_FUTURE_DATE} from "../temporal/constants.js";
@@ -1621,8 +1621,12 @@ export class WorkflowyInternalAdapter
 	 */
 	expansionTest(): (id: string) => boolean
 	{
-		const {keys} = this.storedExpansion();
-		return (id) => keys.has(expansionKey(id));
+		const test = expandedKeyTest(this.db);
+		if (test === undefined)
+		{
+			throw loud(new ExpansionNotSeeded());
+		}
+		return (id) => test(expansionKey(id));
 	}
 
 	/** The account's left-bar expansion keys (`leftbar__<section>__<context>__<id8>`), as stored, unresolved. */

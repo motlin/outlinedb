@@ -142,6 +142,8 @@ export
 	applyLocalExpansionDelta,
 	applyPaneExpansion,
 	EXPANDED_NODES_IMPORT_NAME,
+	expandedKeyTest,
+	expandedKeysAmong,
 	expansionVersion,
 	readExpansion,
 	readPaneExpansion,
