@@ -242,7 +242,7 @@ describe("EditableText Enter", () =>
 		);
 	});
 
-	it("selects the whole name on a triple-click past its end, like upstream's full-width editable .content, and leaves one and two clicks there to the browser", () =>
+	it("leaves every press past the end of the name to the browser, whose full-width contenteditable .content selects the whole name on a triple-click, as upstream's does", () =>
 	{
 		const queryClient = new QueryClient();
 		const container = document.createElement("div");
@@ -306,8 +306,8 @@ describe("EditableText Enter", () =>
 				selected: "",
 			},
 			{
-				prevented: true,
-				selected: "Polos",
+				prevented: false,
+				selected: "",
 			},
 		]);
 	});
