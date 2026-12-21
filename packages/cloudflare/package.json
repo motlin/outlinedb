@@ -19,7 +19,7 @@
 		"@outlinedb/web": "workspace:*",
 		"better-auth": "1.7.30",
 		"drizzle-orm": "^0.45.3",
-		"hono": "^4.13.23"
+		"hono": "^5.0.2"
 	},
 	"devDependencies":
 	{
