@@ -55,7 +55,7 @@
 		"markdownlint-cli2": "^0.24.2",
 		"oclif": "^6",
 		"shx": "^0.4.0",
-		"tsx": "^4.23.15",
+		"tsx": "^4.23.16",
 		"typescript": "^7.0.2",
 		"vite": "catalog:",
 		"vite-plus": "catalog:",
