@@ -1108,7 +1108,9 @@ describe("OutlineTree empty account", () =>
 			return null;
 		}
 		const banner = html.slice(start, html.indexOf("</section>", start));
-		return [...banner.matchAll(/<p>(.*?)<\/p>/gu)].map(([, text]) => text.replaceAll(/<[^>]+>/gu, ""));
+		return [...banner.matchAll(/<(?:p|li)>(.*?)<\/(?:p|li)>/gu)].map(([, text]) =>
+			text.replaceAll(/<[^>]+>/gu, ""),
+		);
 	}
 
 	/** The main pane's page shell over the unzoomed outline. */
@@ -1235,7 +1237,18 @@ describe("OutlineTree empty account", () =>
 			phase: "needs_seed",
 			applied: 0,
 			error: "A catch-up needs internal auth (WORKFLOWY_USERNAME and WORKFLOWY_PASSWORD)",
-			unconfirmedWrites: 2,
+			unconfirmedWrites: [
+				{
+					nodeId: "00000000-0000-0000-0000-0000000000a1",
+					name: "Buy milk",
+					aspect: "completion",
+				},
+				{
+					nodeId: "00000000-0000-0000-0000-0000000000b2",
+					name: null,
+					aspect: "delete",
+				},
+			],
 			mirrorPaused:
 			{
 				connection: "expired",
@@ -1253,6 +1266,8 @@ describe("OutlineTree empty account", () =>
 		];
 		const unconfirmed = [
 			"2 changes not confirmed by workflowy.com. Its reply to the push left them out.",
+			"Buy milk (completion)",
+			"A deleted item (delete)",
 			"Send them again, or dismiss to leave workflowy.com as it is.",
 		];
 		const empty = renderPage();

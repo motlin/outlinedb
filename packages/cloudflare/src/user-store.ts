@@ -5,6 +5,7 @@ import
 	dismissLeftOutRows,
 	ensureNodeTags,
 	flaggedOutboxCount,
+	listPendingOutbox,
 	outboxStatus,
 	provisionLocalAccount,
 	readAccountRows,
@@ -1005,13 +1006,23 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 	async accountSync(): Promise<AccountSync>
 	{
 		const lastResult = this.connectionMirror ? (await this.sync.status()).lastResult : null;
-		const unconfirmed = flaggedOutboxCount(this.db);
+		const unconfirmed: UnconfirmedWrite[] =
+			flaggedOutboxCount(this.db) === 0
+				? []
+				: listPendingOutbox(this.db)
+						.filter(({leftOutOp}) => leftOutOp !== null)
+						.map(({nodeId, name, aspect}) => (
+						{
+							nodeId,
+							name,
+							aspect,
+						}));
 		const connection = this.workflowyConnection.view();
 		const expired = this.connectionMirror && connection.connected && connection.status === "expired";
 		const outbox = expired ? outboxStatus(this.db) : undefined;
 		const extras =
 		{
-			...(unconfirmed > 0
+			...(unconfirmed.length > 0
 				?
 					{
 						unconfirmedWrites: unconfirmed,
@@ -1246,10 +1257,18 @@ export type AccountSync = (
 	 * Local writes pushed to workflowy.com whose reply left their ops out: no longer sent, kept open until a catch-up
 	 * shows them. Absent when there are none.
 	 */
-	unconfirmedWrites?: number;
+	unconfirmedWrites?: UnconfirmedWrite[];
 	/** Present while a mirror's outbox delivery and catch-up are paused because its connection is not usable. */
 	mirrorPaused?: MirrorPaused;
 };
+
+/** One write a push reply left out: the node (its current name, null once deleted) and the part of it the write changed. */
+export interface UnconfirmedWrite
+{
+	nodeId: string;
+	name: string | null;
+	aspect: string;
+}
 
 /** A mirror whose writes stopped reaching workflowy.com until the user signs in again under Settings > Workflowy. */
 export interface MirrorPaused

@@ -345,6 +345,8 @@ export function flagOutboxRows(unitOfWork: UnitOfWork, entries: readonly LeftOut
 export interface LeftOutRow extends OutboxEntry
 {
 	leftOutOp: string;
+	/** Why it was left out, as {@link flagOutboxRows} wrote it. */
+	message: string;
 }
 
 /** Every flagged row, through the partial index of flagged rows: none read when nothing is flagged. */
@@ -356,6 +358,7 @@ export function readLeftOutRows(tx: TemporalTransaction): LeftOutRow[]
 				nodeId: outbox.nodeId,
 				aspect: outbox.aspect,
 				leftOutOp: sql<string>`${outbox.leftOutOp}`,
+				message: sql<string>`coalesce(${outbox.lastError}, '')`,
 			},
 		)
 		.from(outbox)
@@ -365,18 +368,39 @@ export function readLeftOutRows(tx: TemporalTransaction): LeftOutRow[]
 	return rows as LeftOutRow[];
 }
 
-/** Send every flagged row again: each opens an unflagged version with its `enqueued_at`, so the next drain sends it. Returns how many. */
+/**
+ * Send every flagged row again: each opens an unflagged version with its `enqueued_at`, so the next drain sends it. The
+ * new version keeps the flag's message as `last_error`, which marks it as sent again: a push reply that leaves the same
+ * op out once more closes it instead of flagging it again. Returns how many.
+ */
 export function resendLeftOutRows(unitOfWork: UnitOfWork): number
 {
-	const flagged = readLeftOutRows(unitOfWork.tx);
-	new OutboxRecorder().record(
-		unitOfWork,
-		flagged.map(({nodeId, aspect}) => (
-		{
-			nodeId,
-			aspect,
-		})),
-	);
+	const flagged = unitOfWork.tx
+		.select(
+			{
+				nodeId: outbox.nodeId,
+				aspect: outbox.aspect,
+				enqueuedAt: outbox.enqueuedAt,
+				lastError: outbox.lastError,
+			},
+		)
+		.from(outbox)
+		.where(leftOutLiteral)
+		.all();
+	if (flagged.length > 0)
+	{
+		closeCurrentVersions(unitOfWork.tx, outbox, unitOfWork.systemTime, entriesWhere(flagged));
+		insertVersions(
+			unitOfWork.tx,
+			flagged.map((row) => (
+			{
+				...row,
+				leftOutOp: null,
+				systemFrom: unitOfWork.systemTime,
+				systemTo: FAR_FUTURE_DATE,
+			})),
+		);
+	}
 	return flagged.length;
 }
 

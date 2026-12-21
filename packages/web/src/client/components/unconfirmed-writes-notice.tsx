@@ -1,12 +1,14 @@
 import {memo} from "react";
 import {useAccountSync, useUnconfirmedWritesAction} from "../hooks/use-account-sync.js";
+import {locationUrl} from "../location.js";
 
 /**
- * The main page's banner while workflowy.com's reply to a push left some of its writes out: how many, and a choice to send them again or dismiss them, leaving workflowy.com as it is. A sync that shows them on workflowy.com also clears it.
+ * The main page's banner while workflowy.com's reply to a push left some of its writes out: how many, which items and what part of each, and a choice to send them again or dismiss them, leaving workflowy.com as it is. A sync that shows them on workflowy.com also clears it.
  */
 export const UnconfirmedWritesNotice = memo(function UnconfirmedWritesNotice()
 {
-	const count = useAccountSync()?.unconfirmedWrites ?? 0;
+	const writes = useAccountSync()?.unconfirmedWrites ?? [];
+	const count = writes.length;
 	const action = useUnconfirmedWritesAction();
 	if (count === 0)
 	{
@@ -27,6 +29,26 @@ export const UnconfirmedWritesNotice = memo(function UnconfirmedWritesNotice()
 						</strong>{" "}
 						Its reply to the push left {them} out.
 					</p>
+					<ul>
+						{writes.map(({nodeId, name, aspect}) => (
+							<li key={`${nodeId}/${aspect}`}>
+								{name === null ? (
+									"A deleted item"
+								) : (
+									<a
+										href={locationUrl(
+											{
+												id: nodeId,
+											},
+										)}
+									>
+										{name === "" ? "Untitled" : name}
+									</a>
+								)}{" "}
+								({aspect})
+							</li>
+						))}
+					</ul>
 					{action.error === null ? (
 						<p>Send {them} again, or dismiss to leave workflowy.com as it is.</p>
 					) : (

@@ -1148,7 +1148,7 @@ describe("drainOutbox", () =>
 		);
 	});
 
-	it("sends flagged rows again on resend, and closes them on dismiss, each answering how many it changed", async () =>
+	it("sends flagged rows again on resend, closes a resent row the reply leaves out again, and closes flagged rows on dismiss, each answering how many it changed", async () =>
 	{
 		const {database, writer, outboxRows, pushes, pusher, drain} = setup();
 		setClock(at(0));
@@ -1164,9 +1164,20 @@ describe("drainOutbox", () =>
 		setClock(RESENT);
 		const resent = runUnitOfWork(database, (unitOfWork) => resendLeftOutRows(unitOfWork));
 		const resentStatus = outboxStatus(database);
-		const REFLAGGED = systemTimeAt("2026-03-02 00:00:02.000");
+		// Upstream leaves the same op out again: it skips an op whose effect it already holds, so the row closes as delivered instead of flagging again.
+		const REDRAINED = systemTimeAt("2026-03-02 00:00:02.000");
+		const redrained = await drain(blind, REDRAINED);
+		const REWRITE = systemTimeAt("2026-03-02 00:00:03.000");
+		setClock(REWRITE);
+		writer.updateNode(
+			"a",
+			{
+				name: "A2",
+			},
+		);
+		const REFLAGGED = systemTimeAt("2026-03-02 00:00:04.000");
 		await drain(blind, REFLAGGED);
-		const DISMISSED = systemTimeAt("2026-03-02 00:00:03.000");
+		const DISMISSED = systemTimeAt("2026-03-02 00:00:05.000");
 		setClock(DISMISSED);
 		const dismissed = runUnitOfWork(database, (unitOfWork) => dismissLeftOutRows(unitOfWork));
 
@@ -1176,6 +1187,7 @@ describe("drainOutbox", () =>
 			{
 				resent,
 				resentStatus,
+				redrained,
 				dismissed,
 				pushed: pushes.map((ops) => ops.map(({type}) => type)),
 				outbox: outboxRows(),
@@ -1189,10 +1201,16 @@ describe("drainOutbox", () =>
 					pending: 1,
 					flagged: 0,
 					oldestEnqueuedAt: at(0),
-					lastError: null,
+					lastError: leftOut,
+				},
+				redrained:
+				{
+					ops: 1,
+					closed: 1,
+					flagged: 0,
 				},
 				dismissed: 1,
-				pushed: [["edit"], ["edit"]],
+				pushed: [["edit"], ["edit"], ["edit"]],
 				outbox: [
 					row("a", "name", at(0)),
 					row(
@@ -1206,19 +1224,30 @@ describe("drainOutbox", () =>
 							leftOutOp: "edit",
 						},
 					),
+					// The resent version keeps the message, which marks it as sent again.
 					row(
 						"a",
 						"name",
 						at(0),
 						{
 							systemFrom: RESENT,
+							systemTo: REDRAINED,
+							lastError: leftOut,
+						},
+					),
+					row(
+						"a",
+						"name",
+						REWRITE,
+						{
+							systemFrom: REWRITE,
 							systemTo: REFLAGGED,
 						},
 					),
 					row(
 						"a",
 						"name",
-						at(0),
+						REWRITE,
 						{
 							systemFrom: REFLAGGED,
 							systemTo: DISMISSED,

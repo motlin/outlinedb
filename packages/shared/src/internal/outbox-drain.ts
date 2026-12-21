@@ -1358,7 +1358,10 @@ function flagLeftOut(
 	const remote = result.remote.flatMap(({ops}) => ops);
 	const leftOut = unechoed.filter((op) => !namedIds(op).every((id) => shows(remote, op.type, id)));
 	const rows = unchanged(unitOfWork.tx, plan);
-	const flagged = leftOutEntries(rows, leftOut);
+	// A row sent again from the banner carries the message of its earlier flag; left out the same way again, upstream
+	// already holds its effect (it skips such ops), so it closes instead of flagging forever.
+	const lastErrors = new Map(rows.map((row) => [entryKey(row), row.lastError]));
+	const flagged = leftOutEntries(rows, leftOut).filter((entry) => lastErrors.get(entryKey(entry)) !== entry.message);
 	const flaggedKeys = new Set(flagged.map(entryKey));
 	const delivered = rows.filter((row) => !flaggedKeys.has(entryKey(row)));
 	closeOutboxRows(unitOfWork, delivered);

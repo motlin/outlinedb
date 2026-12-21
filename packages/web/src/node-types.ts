@@ -164,10 +164,18 @@ export type AccountSync = (
 	 * Local writes pushed to workflowy.com whose reply left their ops out: no longer sent, kept open until a sync shows
 	 * them. Absent when there are none.
 	 */
-	unconfirmedWrites?: number;
+	unconfirmedWrites?: UnconfirmedWrite[];
 	/** Present while a mirror's delivery to workflowy.com and catch-up are paused because its connection is not usable. */
 	mirrorPaused?: MirrorPaused;
 };
+
+/** One write a push reply left out: the node (its current name, null once deleted) and the part of it the write changed. */
+export interface UnconfirmedWrite
+{
+	nodeId: string;
+	name: string | null;
+	aspect: string;
+}
 
 /** A mirror whose writes stopped reaching workflowy.com until the user signs in again under Settings > Workflowy. */
 export interface MirrorPaused

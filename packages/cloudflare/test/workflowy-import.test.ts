@@ -1154,15 +1154,32 @@ describe("importing an account from workflowy.com over its stored session", () =
 		);
 		await settled();
 		const flagged = await outbox();
-		// The banner's Send again: the drain sends the flagged rows at once, and a reply that leaves them out flags them again.
+		const listed = await send("sync-status", "GET");
+		// The banner's Send again: the drain sends the flagged rows at once, and a reply that leaves the same op out again
+		// means workflowy.com already holds it, so the rows close instead of flagging again.
 		const resent = await send("unconfirmed-writes/resend", "POST");
 		await settled();
+		const afterResend = await outbox();
+		// A new left-out write flags again, and stays flagged for the tests that follow.
+		const kept = await send(
+			"nodes",
+			"POST",
+			{
+				parent_id: "None",
+				name: "Left out and kept flagged",
+			},
+		);
+		await settled();
 		serverRunDropped = false;
+		const id = unechoedItems[0]?.id;
 		expect(
 			{
 				created: unechoed.status,
 				flagged,
+				listed,
 				resent,
+				afterResend,
+				kept: kept.status,
 				upstreamCalls,
 				outbox: await outbox(),
 				unechoedItems: unechoedItems.map(({nm, prnt}) => [nm, prnt]),
@@ -1177,6 +1194,28 @@ describe("importing an account from workflowy.com over its stored session", () =
 					flagged: 2,
 					lastError: null,
 				},
+				// The banner names each left-out write's item and the part of it the write changed.
+				listed:
+				{
+					status: 200,
+					body:
+					{
+						phase: "idle",
+						applied: 0,
+						unconfirmedWrites: [
+							{
+								nodeId: id,
+								name: "Pushed but left out of the server run",
+								aspect: "create",
+							},
+							{
+								nodeId: id,
+								name: "Pushed but left out of the server run",
+								aspect: "placement",
+							},
+						],
+					},
+				},
 				resent:
 				{
 					status: 200,
@@ -1185,7 +1224,14 @@ describe("importing an account from workflowy.com over its stored session", () =
 						resent: 2,
 					},
 				},
-				upstreamCalls: ["/push_and_poll", "/push_and_poll"],
+				afterResend:
+				{
+					pending: 0,
+					flagged: 0,
+					lastError: null,
+				},
+				kept: 201,
+				upstreamCalls: ["/push_and_poll", "/push_and_poll", "/push_and_poll"],
 				outbox:
 				{
 					pending: 0,
@@ -1195,6 +1241,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 				unechoedItems: [
 					["Pushed but left out of the server run", null],
 					["Pushed but left out of the server run", null],
+					["Left out and kept flagged", null],
 				],
 				logins: 1,
 			},
@@ -1563,6 +1610,23 @@ describe("importing an account from workflowy.com over its stored session", () =
 		);
 	}, 60_000);
 
+	/** The earlier test's flagged create, as the banner lists it. */
+	function keptFlagged():
+	{
+		nodeId: string | undefined;
+		name: string;
+		aspect: string;
+	}[]
+	{
+		const nodeId = unechoedItems.find(({nm}) => nm === "Left out and kept flagged")?.id;
+		return ["create", "placement"].map((aspect) => (
+		{
+			nodeId,
+			name: "Left out and kept flagged",
+			aspect,
+		}));
+	}
+
 	it("stops syncing and tells the user to import again once the transaction log no longer holds the stored id", async () =>
 	{
 		const before = await send("sync-status", "GET");
@@ -1608,7 +1672,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 					{
 						phase: "idle",
 						applied: 0,
-						unconfirmedWrites: 2,
+						unconfirmedWrites: keptFlagged(),
 					},
 				},
 				due: 204,
@@ -1621,8 +1685,8 @@ describe("importing an account from workflowy.com over its stored session", () =
 						{
 							phase: "needs_seed",
 							applied: 0,
-							error: "Workflowy answered need_refreshed_project_tree: the cache's transaction id 710 is no longer in the tree's log; run './bin/run.js cache import-api' to reseed it. Import again from Settings > Workflowy to resume syncing.",
-							unconfirmedWrites: 2,
+							error: "Workflowy answered need_refreshed_project_tree: the cache's transaction id 711 is no longer in the tree's log; run './bin/run.js cache import-api' to reseed it. Import again from Settings > Workflowy to resume syncing.",
+							unconfirmedWrites: keptFlagged(),
 						},
 					},
 					syncDue: null,
@@ -1724,7 +1788,7 @@ describe("importing an account from workflowy.com over its stored session", () =
 					{
 						phase: "idle",
 						applied: 0,
-						unconfirmedWrites: 2,
+						unconfirmedWrites: keptFlagged(),
 						mirrorPaused:
 						{
 							connection: "expired",
@@ -1767,11 +1831,11 @@ describe("importing an account from workflowy.com over its stored session", () =
 					// The queued write drains first, then the catch-up polls on from its transaction.
 					pushes: [
 						{
-							from: "712",
+							from: "713",
 							ops: ["bulk_create"],
 						},
 						{
-							from: "713",
+							from: "714",
 							ops: [],
 						},
 					],
