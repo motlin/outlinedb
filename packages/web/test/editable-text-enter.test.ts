@@ -181,4 +181,74 @@ describe("EditableText Enter", () =>
 			},
 		]);
 	});
+
+	it("selects the whole name on a triple-click past its end, like upstream's full-width editable .content, and leaves one and two clicks there to the browser", () =>
+	{
+		const queryClient = new QueryClient();
+		const container = document.createElement("div");
+		document.body.append(container);
+		root = createRoot(container);
+		act(() =>
+		{
+			root?.render(
+				createElement(
+					QueryClientProvider,
+					{
+						client: queryClient,
+					},
+					createElement(
+						editableText,
+						{
+							nodeId: "row",
+							initialValue: "Polos",
+							parentId: null,
+							priority: 0,
+							isEditing: true,
+						},
+					),
+				),
+			);
+		});
+		const content = container.querySelector<HTMLElement>(".content");
+		const pressBeside = (
+			detail: number,
+		):
+		{
+			prevented: boolean;
+			selected: string;
+		} =>
+		{
+			getSelection()?.removeAllRanges();
+			const event = new MouseEvent(
+				"mousedown",
+				{
+					detail,
+					bubbles: true,
+					cancelable: true,
+				},
+			);
+			act(() =>
+			{
+				content?.dispatchEvent(event);
+			});
+			return {
+				prevented: event.defaultPrevented,
+				selected: getSelection()?.toString() ?? "",
+			};
+		};
+		expect([1, 2, 3].map(pressBeside)).toStrictEqual([
+			{
+				prevented: false,
+				selected: "",
+			},
+			{
+				prevented: false,
+				selected: "",
+			},
+			{
+				prevented: true,
+				selected: "Polos",
+			},
+		]);
+	});
 });

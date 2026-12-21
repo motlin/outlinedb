@@ -10,7 +10,14 @@ export function editableText({onContentMouseDown, ...props}: ContentProps)
 {
 	return props.isEditing ? (
 		// oxlint-disable-next-line jsx-a11y/no-static-element-interactions -- mouse-only item selection (⌘/⌥/⇧-press, drag); keyboard users select with ⇧↑/⇧↓
-		<div className={CONTENT_CLASS} onMouseDown={onContentMouseDown}>
+		<div
+			className={CONTENT_CLASS}
+			onMouseDown={(event) =>
+			{
+				selectNameOnTripleClickBeside(event);
+				onContentMouseDown?.(event);
+			}}
+		>
 			<EditingText {...props} />
 		</div>
 	) : (
@@ -21,4 +28,23 @@ export function editableText({onContentMouseDown, ...props}: ContentProps)
 			onContentMouseDown={onContentMouseDown}
 		/>
 	);
+}
+
+/**
+ * Upstream makes the whole full-width `.content` editable, so a triple-click past the end of a name selects the line;
+ * here only the inner span is, and a press on `.content` beside it would leave a caret. Select the name instead.
+ */
+function selectNameOnTripleClickBeside(event: React.MouseEvent<HTMLDivElement>): void
+{
+	const span = event.currentTarget.querySelector(".innerContentContainer");
+	if (event.detail < 3 || event.target !== event.currentTarget || span === null)
+	{
+		return;
+	}
+	event.preventDefault();
+	const range = document.createRange();
+	range.selectNodeContents(span);
+	const selection = getSelection();
+	selection?.removeAllRanges();
+	selection?.addRange(range);
 }
