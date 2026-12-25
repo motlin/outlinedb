@@ -12,7 +12,7 @@ import {UnconfirmedWritesNotice} from "./unconfirmed-writes-notice.js";
 import {WorkflowyImportNotice} from "./workflowy-import-notice.js";
 import {useContext, useEffect, useLayoutEffect, useMemo, useRef, useState} from "react";
 import {useQueryClient} from "@tanstack/react-query";
-import {backlinksLabel, isBacklinksSectionVisible} from "../backlinks.js";
+import {backlinkRows, backlinksLabel, isBacklinksSectionVisible} from "../backlinks.js";
 import {itemsWithShownSource} from "../completed-visibility.js";
 import
 {
@@ -40,7 +40,8 @@ import {restorePoppedScroll} from "../scroll-restoration.js";
 import {restoreShownView} from "../view-restore.js";
 import {MAIN_PANE_ID} from "../pane-ids.js";
 import {rootSearchClasses, shouldRenderAddChildButton} from "../search-classes.js";
-import {useOutlineStore} from "../stores/outline.js";
+import {readChildren} from "../node-cache.js";
+import {activePaneView, useOutlineStore} from "../stores/outline.js";
 import {SearchFilterContext, useOutlineSearchFilter} from "../search-filter-context.js";
 import {useShallow} from "zustand/react/shallow";
 import {addChildRequest, lastChildShapeLayout, planAddChild, planAddSibling, rowHasChildren} from "../tree-ops.js";
@@ -458,12 +459,13 @@ function ZoomRootRow({nodeId, children}: {nodeId: string | null; children: React
 
 /**
  * The references row's label. The caret can enter it (arrows walk the rows like any other), but upstream's name setter
- * is a no-op: typing, Enter and Backspace change nothing here.
+ * is a no-op: typing and Backspace change nothing here. Enter on the open section adds a row at its top and edits it.
  */
 function ReferencesLabel({rootId, label}: {rootId: string; label: string})
 {
 	const queryClient = useQueryClient();
 	const inActivePane = useInActivePane();
+	const createNode = useCreateNode();
 	const editing = useOutlineStore((state) => inActivePane && state.editingId === rootId);
 	const ref = useRef<HTMLSpanElement>(null);
 	useEffect(() =>
@@ -484,6 +486,24 @@ function ReferencesLabel({rootId, label}: {rootId: string; label: string})
 	{
 		return <span className="innerContentContainer">{label}</span>;
 	}
+	const addFirstRow = (): void =>
+	{
+		const {resumeEditing} = useOutlineStore.getState();
+		if (!activePaneView().expandedIds.has(rootId) || readChildren(queryClient, rootId) === undefined)
+		{
+			return;
+		}
+		const id = crypto.randomUUID();
+		createNode.mutate(
+			{
+				id,
+				parent_id: rootId,
+				index: 0,
+				name: "",
+			},
+		);
+		resumeEditing(id, 0);
+	};
 	const cross = (key: string): boolean =>
 	{
 		const ids = currentNavigableIds(queryClient);
@@ -538,6 +558,7 @@ function ReferencesLabel({rootId, label}: {rootId: string; label: string})
 				if (event.key === "Enter")
 				{
 					event.preventDefault();
+					addFirstRow();
 				}
 				else if (
 					["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key) &&
@@ -590,7 +611,8 @@ function BacklinksSection({rootId, items, depth}: {rootId: string; items: Backli
 	};
 	const toggleExpand = useOutlineStore((state) => state.toggleExpand);
 	const showCompleted = useOutlineStore((state) => state.showCompleted);
-	const visibleItems = itemsWithShownSource(items, showCompleted);
+	const {data: children} = useChildren(rootId, isExpanded);
+	const rows = backlinkRows(items, children, showCompleted);
 	return (
 		<div
 			className={projectClassName(
@@ -683,15 +705,10 @@ function BacklinksSection({rootId, items, depth}: {rootId: string; items: Backli
 			<div className="drop-line">
 				<div className="line" />
 			</div>
-			{isExpanded && visibleItems.length > 0 ? (
+			{isExpanded && rows.length > 0 ? (
 				<div className={NESTED_CHILDREN_CLASS}>
-					{visibleItems.map((item) => (
-						<OutlineRow
-							key={item.node.id}
-							backlinkCrumbs={item.crumbs}
-							depth={depth + 1}
-							node={item.node}
-						/>
+					{rows.map(({node, crumbs}) => (
+						<OutlineRow key={node.id} backlinkCrumbs={crumbs} depth={depth + 1} node={node} />
 					))}
 					<AddSiblingButton />
 				</div>
@@ -985,18 +1002,19 @@ export function OutlineChildren({
 }
 
 /**
- * The zoomed references root's `.children`: the target's backlink items, each preceded by its source's crumbs (which
+ * The zoomed references root's `.children`: its rows, each backlink item preceded by its source's crumbs (which
  * collapse from the left like Found Dates'), then the add-child wrapper.
  */
-function ReferencesRootChildren({targetId, addChild}: {targetId: string; addChild?: ReactNode})
+function ReferencesRootChildren({rootId, targetId, addChild}: {rootId: string; targetId: string; addChild?: ReactNode})
 {
 	const {data: backlinks} = useBacklinks(targetId);
+	const {data: children} = useChildren(rootId);
 	const showCompleted = useOutlineStore((state) => state.showCompleted);
-	const items = itemsWithShownSource(backlinks?.items ?? [], showCompleted);
+	const rows = backlinkRows(backlinks?.items ?? [], children, showCompleted);
 	return (
 		<div className={ROOT_CHILDREN_CLASS}>
-			{items.map((item) => (
-				<OutlineRow key={item.node.id} backlinkCrumbs={item.crumbs} depth={1} node={item.node} />
+			{rows.map(({node, crumbs}) => (
+				<OutlineRow key={node.id} backlinkCrumbs={crumbs} depth={1} node={node} />
 			))}
 			{addChild}
 		</div>
@@ -1014,7 +1032,7 @@ export function RootOutlineChildren({parentId, addChild}: {parentId: string | nu
 	const {data: response} = useFoundDates(dayId);
 	if (zoomed?.isReferencesRoot === true && zoomed.parent_id !== null)
 	{
-		return <ReferencesRootChildren targetId={zoomed.parent_id} addChild={addChild} />;
+		return <ReferencesRootChildren rootId={zoomed.id} targetId={zoomed.parent_id} addChild={addChild} />;
 	}
 	// A zoomed board is its columns; upstream never draws the add-child button on one.
 	if (parentId !== null && isBoard(zoomed?.data.layoutMode))

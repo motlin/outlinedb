@@ -70,10 +70,15 @@ export function applyNodeChanges(queryClient: QueryClient, changes: NodeChangesR
 	invalidateWhere(queryClient, cached<NodeResponse[]>("ancestors"), (chain) =>
 		chain.some((node) => changed.has(node.id)),
 	);
-	invalidateWhere(queryClient, cached<BacklinksResponse | null>("backlinks"), (response) =>
-		(response?.items ?? []).some(
-			(item) => changed.has(item.sourceId) || item.crumbs.some((crumb) => changed.has(crumb.id)),
-		),
+	const listParents = new Set(changes.children.map(({parentId}) => parentId));
+	invalidateWhere(
+		queryClient,
+		cached<BacklinksResponse | null>("backlinks"),
+		(response) =>
+			(response?.rootId != null && listParents.has(response.rootId)) ||
+			(response?.items ?? []).some(
+				(item) => changed.has(item.sourceId) || item.crumbs.some((crumb) => changed.has(crumb.id)),
+			),
 	);
 	invalidateWhere(queryClient, cached<FoundDatesResponse>("found-dates"), (response) =>
 		response.items.some((item) => changed.has(item.node.id) || item.crumbs.some((crumb) => changed.has(crumb.id))),

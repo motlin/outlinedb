@@ -1,7 +1,6 @@
 import type {QueryClient} from "@tanstack/react-query";
 import {setNavigableRowsReader} from "../backlink-edit.js";
-import {isBacklinksSectionVisible} from "../backlinks.js";
-import {itemsWithShownSource} from "../completed-visibility.js";
+import {backlinkRows, isBacklinksSectionVisible} from "../backlinks.js";
 import {nodeKeys} from "../node-cache.js";
 import type {BacklinksResponse, NodeResponse} from "../../node-types.js";
 import {activePaneView} from "../stores/outline.js";
@@ -50,10 +49,8 @@ export function collectVisibleNodeIds(
 		visibleIds.push(backlinks.rootId);
 		if (expandedIds.has(backlinks.rootId))
 		{
-			for (const item of itemsWithShownSource(backlinks.items, showCompleted))
-			{
-				visibleIds.push(item.node.id);
-			}
+			const children = queryClient.getQueryData<NodeResponse[]>(nodeKeys.children(backlinks.rootId));
+			visibleIds.push(...backlinkRows(backlinks.items, children, showCompleted).map(({node}) => node.id));
 		}
 	};
 

@@ -286,6 +286,10 @@ describe("OutlineChildren Backlinks section", () =>
 			),
 		]);
 		backlinksByNode.set("target", TWO_BACKLINKS);
+		childrenByParent.set(
+			"refs",
+			TWO_BACKLINKS.items.map((item) => item.node),
+		);
 	});
 
 	afterEach(() =>
@@ -436,6 +440,39 @@ describe("OutlineChildren Backlinks section", () =>
 		);
 	});
 
+	it("shows an ordinary child of the references root in its place, without crumbs, and leaves it out of the label", () =>
+	{
+		outlineState.expandedIds = new Set(["refs"]);
+		const [first, second] = TWO_BACKLINKS.items.map((item) => item.node);
+		const plain = makeNode(
+			{
+				id: "plain",
+				parent_id: "refs",
+				name: "Plain",
+			},
+		);
+		childrenByParent.set("refs", [first, plain, second]);
+		const html = render("target");
+		const crumbsAt = [...html.matchAll(/class="breadcrumbs /gu)].map(({index}) => index);
+		const plainAt = html.indexOf('<div projectid="plain"');
+		const nextAt = html.indexOf('<div projectid="bl-2"');
+		expect(
+			{
+				order: [...html.matchAll(/projectid="([^"]+)"/gu)].map(([, id]) => id),
+				label: html.includes('<span class="innerContentContainer">2 Backlinks</span>'),
+				crumbs: crumbsAt.some((at) => at > plainAt && at < nextAt),
+				text: html.slice(plainAt, nextAt).includes('<span class="innerContentContainer">Plain</span>'),
+			},
+		).toStrictEqual(
+			{
+				order: ["child-a", "bl-1", "plain", "bl-2"],
+				label: true,
+				crumbs: false,
+				text: true,
+			},
+		);
+	});
+
 	it("shows a Home crumb for a top-level source", () =>
 	{
 		outlineState.expandedIds = new Set(["refs"]);
@@ -487,6 +524,10 @@ describe("Backlinks section parity", () =>
 			),
 		]);
 		backlinksByNode.set("target", TWO_BACKLINKS);
+		childrenByParent.set(
+			"refs",
+			TWO_BACKLINKS.items.map((item) => item.node),
+		);
 	});
 
 	afterEach(() =>

@@ -686,20 +686,25 @@ export function applySavedText(queryClient: QueryClient, saved: NodeResponse): v
 }
 
 /**
- * Refetch only what the server says a save changed beyond the node's own copies: the Backlinks of each node a link
- * was added to or removed from, and every Found Dates list when the node's dates moved. Plain typing refetches nothing.
+ * Refetch only what the server says a save changed beyond the node's own copies: the Backlinks (and their rows) of each
+ * node a link was added to or removed from, and every Found Dates list when the node's dates moved. Plain typing refetches nothing.
  */
 export async function invalidateSaveEffects(queryClient: QueryClient, effects: SaveEffects): Promise<void>
 {
 	await Promise.all([
-		...effects.backlinkTargets.map(async (id) =>
-			queryClient.invalidateQueries(
-				{
-					queryKey: nodeKeys.backlinks(id),
-					exact: true,
-				},
-			),
-		),
+		...effects.backlinkTargets.flatMap((id) =>
+		{
+			const rootId = queryClient.getQueryData<BacklinksResponse>(nodeKeys.backlinks(id))?.rootId ?? null;
+			return [nodeKeys.backlinks(id), ...(rootId === null ? [] : [nodeKeys.children(rootId)])].map(
+				async (queryKey) =>
+					queryClient.invalidateQueries(
+						{
+							queryKey,
+							exact: true,
+						},
+					),
+			);
+		}),
 		...(effects.dates
 			? [
 					queryClient.invalidateQueries(

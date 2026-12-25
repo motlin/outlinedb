@@ -61,17 +61,32 @@ function fixture()
 		],
 	};
 	client.setQueryData(nodeKeys.backlinks("T"), backlinks);
+	const lost = node(
+		"lost",
+		"R",
+		{
+			isMirror: true,
+			originalNodeId: "gone",
+		},
+	);
+	client.setQueryData(nodeKeys.children("R"), [
+		backlinks.items[0]?.node,
+		node("plain", "R"),
+		lost,
+		backlinks.items[1]?.node,
+	]);
 	return client;
 }
 
 describe("collectVisibleNodeIds with a Backlinks section", () =>
 {
-	it("lists the references row and its backlink items after the zoom root's children when the section is open", () =>
+	it("lists the references row and its children, except a mirror without a source, after the zoom root's children when the section is open", () =>
 	{
 		expect(collectVisibleNodeIds(fixture(), "T", new Set(["R"]), true, new Set(), null)).toStrictEqual([
 			"C",
 			"R",
 			"B1",
+			"plain",
 			"B2",
 		]);
 	});

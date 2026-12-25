@@ -1,6 +1,6 @@
 import {itemsWithShownSource} from "./completed-visibility.js";
 import {isFeatureOn} from "./features.js";
-import type {BacklinksResponse} from "../node-types.js";
+import type {BacklinkCrumb, BacklinkItem, BacklinksResponse, NodeResponse} from "../node-types.js";
 
 export {backlinksLabel} from "../backlinks-label.js";
 
@@ -15,4 +15,34 @@ export function isBacklinksSectionVisible(backlinks: BacklinksResponse | undefin
 		return false;
 	}
 	return itemsWithShownSource(backlinks.items, showCompleted).length > 0;
+}
+
+export interface BacklinkRow
+{
+	node: NodeResponse;
+	/** The source's ancestors; undefined for an ordinary child, which has no source. */
+	crumbs: BacklinkCrumb[] | undefined;
+}
+
+/**
+ * The rows of a references root: its loaded children in order, each backlink item with its source's crumbs. A mirror that is not among `items` has lost its source, or its item is still loading, so it stays out.
+ */
+export function backlinkRows(
+	items: readonly BacklinkItem[],
+	children: readonly NodeResponse[] | undefined,
+	showCompleted: boolean,
+): BacklinkRow[]
+{
+	const crumbsById = new Map(items.map((item) => [item.node.id, item.crumbs]));
+	const rows = (children ?? []).flatMap((node) =>
+		crumbsById.has(node.id) || node.isMirror !== true
+			? [
+					{
+						node,
+						crumbs: crumbsById.get(node.id),
+					},
+				]
+			: [],
+	);
+	return itemsWithShownSource(rows, showCompleted);
 }
