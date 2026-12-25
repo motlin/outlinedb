@@ -8,6 +8,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {MemoryRouter} from "react-router-dom";
 import {OutlineView} from "../src/client/app.js";
 import {activeCommandRegistry} from "../src/client/hooks/use-global-keymap.js";
+import {emptySelection, selectIds} from "../src/client/item-selection.js";
 import {nodeKeys} from "../src/client/node-cache.js";
 import {useOutlineStore} from "../src/client/stores/outline.js";
 import {undoHistory} from "../src/client/undo-history.js";
@@ -42,7 +43,8 @@ describe("undo caret after command", () =>
 		};
 	}
 
-	const ROWS = [row("A", 0), row("B", 1), row("C", 2)];
+	const THREE_ROWS = [row("A", 0), row("B", 1), row("C", 2)];
+	let ROWS = THREE_ROWS;
 	let root: Root | undefined;
 
 	async function settle(): Promise<void>
@@ -103,8 +105,8 @@ describe("undo caret after command", () =>
 		);
 	}
 
-	/** Mounts the outline over A, B and C with B's editor open and its caret at offset 3. */
-	async function mountEditingB(): Promise<void>
+	/** Mounts the outline over the rows with B's editor open and its caret at offset 3. */
+	async function mountEditingB(): Promise<QueryClient>
 	{
 		const queryClient = new QueryClient(
 			{
@@ -145,6 +147,7 @@ describe("undo caret after command", () =>
 			useOutlineStore.getState().resumeEditing("B", 3);
 		});
 		await settle();
+		return queryClient;
 	}
 
 	function edited():
@@ -192,6 +195,7 @@ describe("undo caret after command", () =>
 	beforeEach(() =>
 	{
 		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+		ROWS = THREE_ROWS;
 		undoHistory.clear();
 		vi.stubGlobal(
 			"fetch",
@@ -415,6 +419,80 @@ describe("undo caret after command", () =>
 				{
 					editingId: "B",
 					offset: 3,
+				},
+			);
+		});
+
+		it.each([
+			["the first three", ["A", "B", "C"]],
+			["the last three", ["C", "D", "E"]],
+			["two apart", ["A", "C"]],
+		])("restores the sibling order after deleting %s of five rows", async (_label, ids) =>
+		{
+			ROWS = [...THREE_ROWS, row("D", 3), row("E", 4)];
+			const queryClient = await mountEditingB();
+			const tree =
+			{
+				zoomRootId: "home",
+				parentOf: (id: string) => (id === "home" ? null : "home"),
+				visibleOrder: ["home", "A", "B", "C", "D", "E"],
+				nextPotentiallyVisibleSiblingOf: () => null,
+				previousPotentiallyVisibleSiblingOf: () => null,
+			};
+			act(() =>
+			{
+				useOutlineStore.getState().stopEditing();
+				useOutlineStore.getState().setItemSelection(selectIds(emptySelection(), tree, ids));
+			});
+			await settle();
+			const restored: [string, unknown][] = [];
+			vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+			{
+				const id = /nodes\/([^/]+)\/restore$/u.exec(input)?.[1];
+				if (id !== undefined && typeof init?.body === "string")
+				{
+					restored.push([id, JSON.parse(init.body)]);
+				}
+				return Promise.resolve(answer(input));
+			});
+
+			act(() =>
+			{
+				activeCommandRegistry().delete.execute(
+					{
+						items: ids,
+						zoomedId: null,
+					},
+				);
+			});
+			act(() =>
+			{
+				activeCommandRegistry().undo.execute(
+					{
+						items: [],
+						zoomedId: null,
+					},
+				);
+			});
+			const preview = queryClient.getQueryData<NodeResponse[]>(nodeKeys.children(null))?.map(({id}) => id);
+			await settle();
+			await settle();
+
+			expect(
+				{
+					preview,
+					restored,
+				},
+			).toStrictEqual(
+				{
+					preview: ["A", "B", "C", "D", "E"],
+					restored: ids.map((id) => [
+						id,
+						{
+							parent_id: null,
+							index: "ABCDE".indexOf(id),
+						},
+					]),
 				},
 			);
 		});

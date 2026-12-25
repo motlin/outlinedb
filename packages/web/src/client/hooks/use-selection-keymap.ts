@@ -233,7 +233,8 @@ export function deleteSelectedItems(
 		{
 			resumeAt(plan.target);
 		}
-		for (const id of ordered)
+		// Each undo entry holds the row's index from before any row is gone, and undo replays the batch backwards, so deleting last to first restores first to last.
+		for (const id of ordered.toReversed())
 		{
 			deleteNode(id);
 		}
