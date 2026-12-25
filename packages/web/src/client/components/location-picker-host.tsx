@@ -379,6 +379,7 @@ function LocationPickerSession({picker}: {picker: LocationPickerState})
 				);
 			}}
 			rows={rows}
+			pending={pending}
 			crumbsOf={crumbsOf}
 			active={state.active}
 			onSelect={(_row, index) =>

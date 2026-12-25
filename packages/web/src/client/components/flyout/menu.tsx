@@ -57,6 +57,10 @@ export interface MenuBodyProps
 	initialSelect?: number;
 	/** Upstream's wrapped Menu: arrows and Tab walk inputs, rows and buttons, entering `[data-keyboard-focus-scope]`s. */
 	focusNavigation?: boolean;
+	/**
+	 * The items are still loading: Enter or Tab on the default item waits for them, then selects the default one of the loaded items. Any other key forgets it, and an item reached with the arrows is selected at once.
+	 */
+	deferSelect?: boolean;
 	children?: ReactNode;
 }
 
@@ -144,6 +148,7 @@ export function MenuBody({
 	keyboardMode = false,
 	initialSelect = -1,
 	focusNavigation = false,
+	deferSelect = false,
 	children,
 }: MenuBodyProps)
 {
@@ -204,6 +209,16 @@ export function MenuBody({
 		},
 		[navigable, exit],
 	);
+
+	const deferredRef = useRef(false);
+	useEffect(() =>
+	{
+		if (!deferSelect && deferredRef.current)
+		{
+			deferredRef.current = false;
+			selectIndex(initialSelect);
+		}
+	}, [deferSelect, selectIndex, initialSelect]);
 
 	const stopWhenSelected = !state.hidden && state.index !== -1 && stopKeydownEventPropagation;
 
@@ -270,13 +285,14 @@ export function MenuBody({
 			{
 				event.stopImmediatePropagation();
 			}
+			deferredRef.current = deferSelect && result.action === "select" && state.index === initialSelect;
 			setLastKeyMoved(result.action === "move" && !event.ctrlKey);
 			if (result.action === "move")
 			{
 				setMouseMovedSinceKey(false);
 				setState(result.state);
 			}
-			else if (result.action === "select")
+			else if (result.action === "select" && !deferredRef.current)
 			{
 				selectIndex(state.index);
 			}
@@ -299,6 +315,8 @@ export function MenuBody({
 		stopWhenSelected,
 		selectIndex,
 		focusNavigation,
+		deferSelect,
+		initialSelect,
 	]);
 
 	const items = Children.toArray(children);

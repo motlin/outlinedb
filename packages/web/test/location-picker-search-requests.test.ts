@@ -593,6 +593,70 @@ describe("Location picker labels, pending state and reveal", () =>
 		expect(document.querySelector(".help-text")?.textContent).toBe("No matching locations found");
 	});
 
+	it.each([
+		[
+			"picks the first result once the reply lands",
+			[],
+			"Hit",
+			[
+				undefined,
+				{
+					id: "hit-Hit",
+				},
+			],
+		],
+		["is forgotten when typing goes on", ["x"], "Hit", [undefined, undefined]],
+	])("Enter while the search is pending creates nothing and %s", async (_label, keysAfter, answer, closedWith) =>
+	{
+		await mountWith(new QueryClient());
+		let closed: unknown;
+		const watch = async (picked: Promise<unknown>) =>
+		{
+			closed = await picked;
+		};
+		act(() =>
+		{
+			void watch(
+				useOutlineStore.getState().openLocationPicker(
+					{
+						forItemId: "item",
+						headerText: "Move To...",
+					},
+					{
+						x: 0,
+						y: 0,
+					},
+				),
+			);
+		});
+		await flush();
+		const input = document.querySelector<HTMLInputElement>('input[placeholder="Find location..."]')!;
+		type(input, "qz");
+		for (const key of ["Enter", ...keysAfter])
+		{
+			act(() =>
+			{
+				input.dispatchEvent(
+					new KeyboardEvent(
+						"keydown",
+						{
+							key,
+							bubbles: true,
+							cancelable: true,
+						},
+					),
+				);
+			});
+		}
+		await flush();
+		const whilePending = closed;
+
+		searches[0]?.answer(answer);
+		await flush();
+
+		expect([whilePending, closed]).toStrictEqual(closedWith);
+	});
+
 	it("does not expose New rows in step 2", async () =>
 	{
 		await mountWith(

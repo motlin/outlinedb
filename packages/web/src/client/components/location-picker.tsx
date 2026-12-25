@@ -41,6 +41,8 @@ export interface LocationPickerProps
 	query: string;
 	onQueryChange: (query: string) => void;
 	rows: readonly PickerRow[];
+	/** The query's reply has not landed: Enter waits for it, so it never creates an item while a match is on its way. */
+	pending?: boolean;
 	/** Ancestors of a location, top-down, without Home and without the location itself. */
 	crumbsOf: (id: string) => readonly LocationCrumb[];
 	/** The reducer's active row, an index into the enabled rows; the menu starts its selection there. */
@@ -405,6 +407,7 @@ export function LocationPicker(props: LocationPickerProps)
 		query,
 		onQueryChange,
 		rows,
+		pending = false,
 		active = 0,
 		exit,
 	} = props;
@@ -511,6 +514,7 @@ export function LocationPicker(props: LocationPickerProps)
 							unwrapped
 							keyboardMode
 							initialSelect={active}
+							deferSelect={pending}
 							cyclicNavigation
 							stopKeydownEventPropagation
 							maxHeight={MENU_MAX_HEIGHT}
