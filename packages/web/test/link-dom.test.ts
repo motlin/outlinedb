@@ -142,11 +142,9 @@ describe("link popup model", () =>
 
 		it("hides Unlink when the text is itself exactly one URL", () =>
 		{
-			expect([canUnlink("https://x.com"), canUnlink("alpha"), canUnlink("see https://x.com")]).toStrictEqual([
-				false,
-				true,
-				true,
-			]);
+			expect(
+				["https://x.com", "alpha", "see https://x.com", "a@b.com"].map((text) => canUnlink(text)),
+			).toStrictEqual([false, true, true, true]);
 		});
 	});
 

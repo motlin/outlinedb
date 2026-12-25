@@ -31,6 +31,24 @@ describe("link paste", () =>
 
 	describe("planLinkPaste (upstream pJ1)", () =>
 	{
+		it.each(["a@b.com", "212-555-0123"])(
+			"pastes %s over a selection as text, not as a web link",
+			(clipboardText) =>
+			{
+				expect(
+					planLinkPaste(
+						{
+							clipboardText,
+							selectionText: "two",
+							collapsed: false,
+							inCode: false,
+							resolveTargetName: none,
+						},
+					),
+				).toBeNull();
+			},
+		);
+
 		it("formats a selection with the pasted link and inserts when the selection is itself a URL", () =>
 		{
 			expect([

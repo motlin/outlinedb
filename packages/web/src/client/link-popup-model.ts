@@ -2,7 +2,7 @@
  * The pure core of upstream's ⌘K Text/Link popup (`xn4` model, `In4` trigger): href normalizing, the Apply and Unlink
  * rules, when ⌘K opens the popup, and the edits Apply and Unlink make to a row's html.
  */
-import {findAutoLinks} from "./auto-link.js";
+import {isSingleUrl} from "./auto-link.js";
 import {rangeAtTextOffsets, unitsBefore} from "./caret-dom.js";
 import {storeAnchors} from "./link-render.js";
 
@@ -32,8 +32,7 @@ export function canApply(text: string, href: string): boolean
 /** Unlink is hidden when the text is exactly one URL (it would just relink itself). */
 export function canUnlink(text: string): boolean
 {
-	const links = findAutoLinks(text, []);
-	return !(links.length === 1 && links[0]?.start === 0 && links[0].end === text.length);
+	return !isSingleUrl(text);
 }
 
 export interface LinkPopupTriggerInput

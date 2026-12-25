@@ -211,6 +211,14 @@ export function findUrls(text: string): UrlMatch[]
 	return matches;
 }
 
+/** Whether the whole text is exactly one URL; an email address or a phone number is not one. */
+export function isSingleUrl(text: string): boolean
+{
+	const urls = findUrls(text);
+	const [url] = urls;
+	return urls.length === 1 && url?.start === 0 && url.end === text.length;
+}
+
 /** Upstream `Gn1`: every email address in plain text. */
 export function findEmails(text: string): TextMatch[]
 {

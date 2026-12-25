@@ -3,7 +3,7 @@
  * selection that is itself a URL, or inserts at a collapsed caret (as the target's name for an internal link).
  */
 import type {QueryClient} from "@tanstack/react-query";
-import {findAutoLinks} from "./auto-link.js";
+import {isSingleUrl} from "./auto-link.js";
 import {internalLinkId} from "./content-link-click.js";
 import {readNode} from "./node-cache.js";
 import {escapeHtml} from "./paste/lines.js";
@@ -33,13 +33,6 @@ export interface LinkPasteInput
 	resolveTargetName: (href: string) => string | null;
 }
 
-function isSingleLink(text: string): boolean
-{
-	const links = findAutoLinks(text, []);
-	const [link] = links;
-	return links.length === 1 && link?.start === 0 && link.end === text.length;
-}
-
 function linkHref(text: string): string
 {
 	if (text.startsWith("message:<"))
@@ -58,13 +51,13 @@ export function planLinkPaste({
 }: LinkPasteInput): LinkPastePlan
 {
 	const text = clipboardText.trim();
-	if (inCode || text === "" || !isSingleLink(text))
+	if (inCode || text === "" || !isSingleUrl(text))
 	{
 		return null;
 	}
 	const href = linkHref(text);
 	const selected = selectionText.trim();
-	if (!collapsed && selected !== "" && !isSingleLink(selected))
+	if (!collapsed && selected !== "" && !isSingleUrl(selected))
 	{
 		return {
 			kind: "format",
