@@ -1811,6 +1811,8 @@ function EditingText({
 				return false;
 			}
 			event.preventDefault();
+			// The global keymap would indent or outdent the cell that gets the caret here.
+			event.stopPropagation();
 			if ("focus" in plan)
 			{
 				const target = location.grid.rows[plan.focus.row]?.cells[plan.focus.col];
