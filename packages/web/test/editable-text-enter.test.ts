@@ -311,4 +311,90 @@ describe("EditableText Enter", () =>
 			},
 		]);
 	});
+
+	/** Renders the row "alice" from the store's editing state, with its caret at the end of the name. */
+	function renderEditedAlice(): HTMLElement
+	{
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(nodeKeys.children(null), [node("alice", null), node("bob", null)]);
+		useOutlineStore.setState(
+			{
+				zoomedNodeId: null,
+				expandedIds: new Set(),
+			},
+		);
+		useOutlineStore.getState().resumeEditing("alice", 5);
+		const EditedRow = () =>
+		{
+			const isEditing = useOutlineStore((state) => state.editingId === "alice");
+			return createElement(
+				editableText,
+				{
+					nodeId: "alice",
+					initialValue: "alice",
+					parentId: null,
+					priority: 0,
+					isEditing,
+				},
+			);
+		};
+		const container = document.createElement("div");
+		document.body.append(container);
+		root = createRoot(container);
+		act(() =>
+		{
+			root?.render(
+				createElement(
+					QueryClientProvider,
+					{
+						client: queryClient,
+					},
+					createElement(EditedRow),
+				),
+			);
+		});
+		const content = container.querySelector<HTMLElement>(".content");
+		if (content === null)
+		{
+			throw new Error("The row rendered no .content");
+		}
+		return content;
+	}
+
+	it("takes focus off the row's .content when Shift+Down hands over to the item selection, so later keys reach the selection", () =>
+	{
+		const content = renderEditedAlice();
+		const focusedBefore = document.activeElement === content;
+		const event = new KeyboardEvent(
+			"keydown",
+			{
+				key: "ArrowDown",
+				shiftKey: true,
+				bubbles: true,
+				cancelable: true,
+			},
+		);
+		act(() =>
+		{
+			content.dispatchEvent(event);
+		});
+		const {editingId, itemSelection} = useOutlineStore.getState();
+		expect(
+			{
+				focusedBefore,
+				prevented: event.defaultPrevented,
+				editingId,
+				selected: itemSelection.entries.map((entry) => entry.id),
+				focusReleased: document.activeElement === document.body,
+			},
+		).toStrictEqual(
+			{
+				focusedBefore: true,
+				prevented: true,
+				editingId: null,
+				selected: ["alice"],
+				focusReleased: true,
+			},
+		);
+	});
 });

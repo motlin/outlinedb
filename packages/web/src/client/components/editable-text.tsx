@@ -1718,7 +1718,7 @@ function EditingText({
 			saveChanges();
 			stopEditing();
 			globalThis.getSelection()?.removeAllRanges();
-			content.blur();
+			hostRef.current?.blur();
 			setItemSelection(freshSelection(view, action === "SELECT_ALL" ? view.allIds : [nodeId]));
 			if (action !== "SELECT_ALL")
 			{
@@ -1726,7 +1726,7 @@ function EditingText({
 			}
 			return true;
 		},
-		[contentRef, nodeId, queryClient, saveChanges, setItemSelection, stopEditing],
+		[contentRef, hostRef, nodeId, queryClient, saveChanges, setItemSelection, stopEditing],
 	);
 
 	/**
