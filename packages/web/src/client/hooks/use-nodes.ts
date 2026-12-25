@@ -10,6 +10,7 @@ import
 } from "@tanstack/react-query";
 import {useCallback} from "react";
 import {useMutationRunner} from "./use-mutation-runner.js";
+import type {MutationRunner} from "./use-mutation-runner.js";
 import {HOME_TARGET} from "@outlinedb/shared/types";
 import type {MutateOptions, MutationObserverOptions, QueryClient} from "@tanstack/react-query";
 import type
@@ -792,6 +793,27 @@ function useUndoableMutate<TData, TVariables, TContext>(
 			mutate(variables, options);
 		},
 		[mutate, held, plan, queryClient],
+	);
+}
+
+/**
+ * `useUndoableMutate` for a command that waits on its write. The promise settles even when the menu row holding the
+ * hook has unmounted, where TanStack drops a `mutate` call's own callbacks, so an undo step waiting on it always closes.
+ */
+function useUndoableMutateAsync<TData, TVariables, TContext>(
+	mutateAsync: MutationRunner<TData, TVariables, TContext>["mutateAsync"],
+	held: HeldUndos<TData, TVariables>,
+	plan: (variables: TVariables, queryClient: QueryClient) => UndoPlan<TData>,
+): (variables: TVariables) => Promise<TData>
+{
+	const queryClient = useQueryClient();
+	return useCallback(
+		async (variables) =>
+		{
+			held.hold(variables, plan(variables, queryClient));
+			return mutateAsync(variables);
+		},
+		[mutateAsync, held, plan, queryClient],
 	);
 }
 
@@ -1801,10 +1823,8 @@ export function useMoveNodes()
 {
 	const queryClient = useQueryClient();
 	const mutation = useMutationRunner(moveNodesOptions(queryClient));
-	const mutate = useUndoableMutate(mutation.mutate, moveNodesUndos, planMoveNodes);
 	return {
-		...mutation,
-		mutate,
+		mutateAsync: useUndoableMutateAsync(mutation.mutateAsync, moveNodesUndos, planMoveNodes),
 	};
 }
 
@@ -2484,10 +2504,8 @@ export function useMirrorNodes()
 			},
 		},
 	);
-	const mutate = useUndoableMutate(mutation.mutate, mirrorNodesUndos, planMirrorNodes);
 	return {
-		...mutation,
-		mutate,
+		mutateAsync: useUndoableMutateAsync(mutation.mutateAsync, mirrorNodesUndos, planMirrorNodes),
 	};
 }
 
@@ -2639,7 +2657,18 @@ export function useExpandAll(): (rootId: string | null, open: boolean) => void
 	);
 }
 
-export type MoveNodesMutate = ReturnType<typeof useMoveNodes>["mutate"];
+type MirrorNodesMutate = ReturnType<typeof useMirrorNodes>["mutateAsync"];
+
+/** Runs the mirror write and resolves to how many mirrors it made; a failed write is reported by the mutation. */
+export async function sendMirrors(request: MirrorNodesRequest, mutateAsync: MirrorNodesMutate): Promise<number>
+{
+	return mutateAsync(request).then(
+		(nodes) => nodes.length,
+		() => 0,
+	);
+}
+
+export type MoveNodesMutate = ReturnType<typeof useMoveNodes>["mutateAsync"];
 
 /**
  * Send planned block moves as one request: the server applies them in order, each slot counted against the outline
@@ -2650,7 +2679,7 @@ export async function sendBlockMoves(
 	{
 		expandParent?: boolean;
 	})[],
-	mutate: MoveNodesMutate,
+	mutateAsync: MoveNodesMutate,
 ): Promise<void>
 {
 	const blocks = moves.map(({ids, parentId, index, expandParent}) => (
@@ -2675,21 +2704,15 @@ export async function sendBlockMoves(
 	{
 		return;
 	}
-	await new Promise<void>((resolve) =>
-	{
-		mutate(
-			blocks.length === 1
-				? only
-				:
-					{
-						moves: blocks,
-					},
-			{
-				onSettled: () =>
+	await mutateAsync(
+		blocks.length === 1
+			? only
+			:
 				{
-					resolve();
+					moves: blocks,
 				},
-			},
-		);
+	).catch(() =>
+	{
+		// The mutation's own onError reported it.
 	});
 }

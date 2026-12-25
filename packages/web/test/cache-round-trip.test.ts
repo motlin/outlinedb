@@ -740,7 +740,7 @@ describe("the optimistic cache matches the server's round trip", () =>
 		await expect(
 			withUndo(({moveMany}) =>
 			{
-				moveMany.mutate(
+				void moveMany.mutateAsync(
 					{
 						ids: ["alpha1", "alpha2"],
 						parent_id: "bravo",
@@ -761,7 +761,7 @@ describe("the optimistic cache matches the server's round trip", () =>
 		await expect(
 			withUndo(({moveMany}) =>
 			{
-				moveMany.mutate(
+				void moveMany.mutateAsync(
 					{
 						moves: [
 							{
@@ -823,7 +823,7 @@ describe("a block move (multi-select Tab)", () =>
 				events.push(`${id} renders expanded listing ${ids?.join(",")}`);
 			});
 		};
-		moveMany.mutate(
+		void moveMany.mutateAsync(
 			{
 				ids: ["alpha1", "alpha2"],
 				parent_id: "bravo",
@@ -866,8 +866,7 @@ describe("a block move (multi-select Tab)", () =>
 				events.push(`${id} renders expanded listing ${ids?.join(",")}`);
 			});
 		};
-		// Per-call callbacks need a mounted listener, which a static render never subscribes: only the request is awaited.
-		void sendBlockMoves(
+		await sendBlockMoves(
 			[
 				{
 					ids: ["foxtrot"],
@@ -882,7 +881,7 @@ describe("a block move (multi-select Tab)", () =>
 					expandParent: true,
 				},
 			],
-			moveMany.mutate,
+			moveMany.mutateAsync,
 		);
 		await queryClientIdle(queryClient);
 		expect(
@@ -929,14 +928,14 @@ describe("a block move (multi-select Tab)", () =>
 				duplicates.add(duplicate);
 			}
 		});
-		moveMany.mutate(
+		void moveMany.mutateAsync(
 			{
 				ids: ["alpha1", "alpha2"],
 				parent_id: "bravo",
 				index: 1,
 			},
 		);
-		moveMany.mutate(
+		void moveMany.mutateAsync(
 			{
 				ids: ["alpha1", "alpha2"],
 				parent_id: "bravo1",

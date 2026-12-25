@@ -87,7 +87,7 @@ export function useMoveTo(): (itemIds: readonly string[]) => Promise<void>
 {
 	const queryClient = useQueryClient();
 	const navigate = useStableNavigate();
-	const {mutate: moveNodes} = useMoveNodes();
+	const {mutateAsync: moveNodes} = useMoveNodes();
 
 	return async (itemIds) =>
 	{

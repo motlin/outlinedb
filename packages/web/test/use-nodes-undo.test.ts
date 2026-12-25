@@ -4,7 +4,7 @@ import {renderToStaticMarkup} from "react-dom/server";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {NodeResponse} from "../src/node-types.js";
 import {nodeKeys, patchCachedNode} from "../src/client/node-cache.js";
-import {runInUndoBatch} from "../src/client/undo-batch.js";
+import {recordOp, runInUndoBatch} from "../src/client/undo-batch.js";
 import {previewUndoOps} from "../src/client/undo-cache.js";
 import {undoHistory} from "../src/client/undo-history.js";
 import type {ViewState} from "../src/client/undo-history.js";
@@ -48,8 +48,18 @@ vi.mock("../src/client/stores/outline.js", () => (
 	),
 }));
 
-const {useCreateNode, useDeleteNode, useMoveNode, useToggleComplete, useUpdateNode} =
-	await import("../src/client/hooks/use-nodes.js");
+const
+{
+	sendBlockMoves,
+	sendMirrors,
+	useCreateNode,
+	useDeleteNode,
+	useMirrorNodes,
+	useMoveNode,
+	useMoveNodes,
+	useToggleComplete,
+	useUpdateNode,
+} = await import("../src/client/hooks/use-nodes.js");
 
 function node(
 	partial: Partial<NodeResponse> &
@@ -79,7 +89,9 @@ function useAllHooks()
 	return {
 		create: useCreateNode(),
 		remove: useDeleteNode(),
+		mirror: useMirrorNodes(),
 		move: useMoveNode(),
+		moveMany: useMoveNodes(),
 		toggle: useToggleComplete(),
 		update: useUpdateNode(),
 	};
@@ -362,6 +374,141 @@ describe("mutation hooks record undo ops", () =>
 				},
 			},
 		]);
+	});
+
+	describe("from a menu row that has unmounted", () =>
+	{
+		const moved = node(
+			{
+				id: "a",
+			},
+		);
+		const mirrorRequest =
+		{
+			item_ids: ["a"],
+			parent_id: "p",
+			index: 0,
+		};
+		type Hooks = ReturnType<typeof useAllHooks>;
+
+		it.each([
+			[
+				"a mirror",
+				Response.json(
+					{
+						nodes: [
+							node(
+								{
+									id: "m",
+								},
+							),
+						],
+					},
+				),
+				async ({mirror}: Hooks) => sendMirrors(mirrorRequest, mirror.mutateAsync),
+				1,
+				[
+					{
+						kind: "delete",
+						nodeId: "m",
+						parentId: "p",
+						index: 0,
+					},
+				],
+			],
+			[
+				"a failed mirror",
+				Response.json(
+					{
+						error: "refused",
+					},
+					{
+						status: 400,
+					},
+				),
+				async ({mirror}: Hooks) => sendMirrors(mirrorRequest, mirror.mutateAsync),
+				0,
+				undefined,
+			],
+			[
+				"a block move",
+				Response.json(
+					{
+						nodes: [moved],
+					},
+				),
+				async ({moveMany}: Hooks) =>
+					sendBlockMoves(
+						[
+							{
+								ids: ["a"],
+								parentId: "p",
+								index: 3,
+							},
+						],
+						moveMany.mutateAsync,
+					),
+				undefined,
+				[
+					{
+						kind: "move",
+						nodeId: "a",
+						from:
+						{
+							parentId: "p",
+							index: 3,
+						},
+						to:
+						{
+							parentId: "p",
+							index: 0,
+						},
+					},
+				],
+			],
+		])("closes the undo step of %s, so the next edit gets its own", async (_label, response, write, answer, ops) =>
+		{
+			const queryClient = seeded();
+			const hooks = captureHooks(queryClient);
+			responses.push(response);
+
+			const answered = await runInUndoBatch(
+				() => view,
+				async () => write(hooks),
+			);
+			await queryClientIdle(queryClient);
+			await runInUndoBatch(
+				() => view,
+				() =>
+				{
+					recordOp(
+						{
+							kind: "complete",
+							nodeId: "c",
+						},
+					);
+				},
+			);
+
+			expect(
+				{
+					answered,
+					edit: undoHistory.popUndo()?.ops,
+					write: undoHistory.popUndo()?.ops,
+				},
+			).toStrictEqual(
+				{
+					answered: answer,
+					edit: [
+						{
+							kind: "uncomplete",
+							nodeId: "c",
+						},
+					],
+					write: ops,
+				},
+			);
+		});
 	});
 
 	it("joins Enter's rename and create into ONE undo step", async () =>

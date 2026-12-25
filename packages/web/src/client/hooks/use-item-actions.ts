@@ -37,7 +37,7 @@ export function useCopyLink(): (nodeId: string) => Promise<void>
 export function useSortChildren(): (nodeId: string, direction: SortDirection) => Promise<void>
 {
 	const queryClient = useQueryClient();
-	const {mutate: moveNodes} = useMoveNodes();
+	const {mutateAsync: moveNodes} = useMoveNodes();
 	const showAppMessage = useOutlineStore((state) => state.showAppMessage);
 	return useCallback(
 		async (nodeId, direction) =>

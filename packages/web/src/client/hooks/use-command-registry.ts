@@ -403,7 +403,9 @@ export function useCommandRegistry(): CommandRegistry
 		}));
 		if (moves.length > 0)
 		{
-			void runInUndoBatch(captureOutlineView, async () => sendBlockMoves(expanding, moveNodesMutation.mutate));
+			void runInUndoBatch(captureOutlineView, async () =>
+				sendBlockMoves(expanding, moveNodesMutation.mutateAsync),
+			);
 			// Upstream `WF.Scroll.fit`: both ends of the moved selection stay in view.
 			revealRowsAfterPaint(
 				[ctx.items[0], ctx.items.at(-1)].filter((id) => id !== undefined),

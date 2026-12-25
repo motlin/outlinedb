@@ -12,7 +12,6 @@ import
 	mirrorSourceIds,
 	shouldDeleteMirrorTrigger,
 } from "../mirror-commands.js";
-import type {MirrorRequest} from "../mirror-commands.js";
 import {viewMovedTarget} from "../move-to.js";
 import {goToNode} from "../navigation.js";
 import {MAIN_PANE_ID} from "../pane-ids.js";
@@ -21,33 +20,18 @@ import {sortByPriority} from "../tree-position.js";
 import {activePaneView, useOutlineStore} from "../stores/outline.js";
 import type {CaretReturn} from "../stores/outline.js";
 import {captureOutlineView, runInUndoBatch} from "../undo-batch.js";
-import {detachMirrorNode, fetchNode, swapMirrorOriginNode, useDeleteNode, useMirrorNodes} from "./use-nodes.js";
+import
+{
+	detachMirrorNode,
+	fetchNode,
+	sendMirrors,
+	swapMirrorOriginNode,
+	useDeleteNode,
+	useMirrorNodes,
+} from "./use-nodes.js";
 import {isMirrorRoot} from "../components/row-classes.js";
 import {activeCommandRegistry} from "./use-global-keymap.js";
 import {loadMoveTarget, moveToAnchor} from "./use-move-to.js";
-
-type MirrorMutate = ReturnType<typeof useMirrorNodes>["mutate"];
-
-/** Runs the mirror write and resolves to how many mirrors it made; a failed write is reported by the mutation. */
-async function mirrorCount(mutate: MirrorMutate, request: MirrorRequest): Promise<number>
-{
-	return new Promise<number>((resolve) =>
-	{
-		mutate(
-			request,
-			{
-				onSuccess: (nodes) =>
-				{
-					resolve(nodes.length);
-				},
-				onError: () =>
-				{
-					resolve(0);
-				},
-			},
-		);
-	});
-}
 
 function showMirrorToast(toast: {
 	text: string;
@@ -113,7 +97,7 @@ export function useMirrorTo(): (itemIds: readonly string[]) => Promise<void>
 {
 	const queryClient = useQueryClient();
 	const navigate = useStableNavigate();
-	const {mutate} = useMirrorNodes();
+	const {mutateAsync} = useMirrorNodes();
 	return async (itemIds) =>
 	{
 		const items = itemIds.filter((id) => readNode(queryClient, id) !== undefined);
@@ -139,7 +123,7 @@ export function useMirrorTo(): (itemIds: readonly string[]) => Promise<void>
 					),
 				loadTarget: loadMoveTarget,
 				mirrorNodes: async (request) =>
-					runInUndoBatch(captureOutlineView, async () => mirrorCount(mutate, request)),
+					runInUndoBatch(captureOutlineView, async () => sendMirrors(request, mutateAsync)),
 				showToast: showMirrorToast,
 				view: (targetId) =>
 				{
@@ -171,7 +155,7 @@ export function useMirrorTo(): (itemIds: readonly string[]) => Promise<void>
 export function useMirrorHere(): (itemId: string) => Promise<void>
 {
 	const queryClient = useQueryClient();
-	const {mutate} = useMirrorNodes();
+	const {mutateAsync} = useMirrorNodes();
 	const deleteNode = useDeleteNode();
 	return async (itemId) =>
 	{
@@ -204,7 +188,7 @@ export function useMirrorHere(): (itemId: string) => Promise<void>
 				mirrorNodes: async (request) =>
 					runInUndoBatch(captureOutlineView, async () =>
 					{
-						const made = await mirrorCount(mutate, request);
+						const made = await sendMirrors(request, mutateAsync);
 						const current = readNode(queryClient, itemId) ?? row;
 						if (
 							made > 0 &&

@@ -9,7 +9,7 @@ import {useOutlineStore} from "../stores/outline.js";
 import {captureOutlineView, runInUndoBatch} from "../undo-batch.js";
 import {activeCommandRegistry} from "./use-global-keymap.js";
 import {loadMoveTarget, leaveRow} from "./use-move-to.js";
-import {sendBlockMoves, useMirrorNodes, useMoveNodes} from "./use-nodes.js";
+import {sendBlockMoves, sendMirrors, useMirrorNodes, useMoveNodes} from "./use-nodes.js";
 import {useDateSettings} from "./use-preferences.js";
 import {useStableNavigate} from "./use-stable-navigate.js";
 
@@ -30,8 +30,8 @@ export function useMoveToDate():
 {
 	const queryClient = useQueryClient();
 	const navigate = useStableNavigate();
-	const {mutate: moveNodes} = useMoveNodes();
-	const {mutate: mirrorMutate} = useMirrorNodes();
+	const {mutateAsync: moveNodes} = useMoveNodes();
+	const {mutateAsync: mirrorAsync} = useMirrorNodes();
 	const {weekStartDay} = useDateSettings();
 
 	const mirrorItemsToDate = async (itemIds: readonly string[], date: Date): Promise<void> =>
@@ -67,23 +67,7 @@ export function useMoveToDate():
 						useOutlineStore.getState().addErrorNotification(message, type);
 					},
 					loadTarget: loadMoveTarget,
-					mirrorNodes: async (request) =>
-						new Promise<number>((resolve) =>
-						{
-							mirrorMutate(
-								request,
-								{
-									onSuccess: (nodes) =>
-									{
-										resolve(nodes.length);
-									},
-									onError: () =>
-									{
-										resolve(0);
-									},
-								},
-							);
-						}),
+					mirrorNodes: async (request) => sendMirrors(request, mirrorAsync),
 					showToast: ({text, timeout, actions, type}) =>
 					{
 						useOutlineStore.getState().showAppMessage(

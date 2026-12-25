@@ -382,7 +382,7 @@ function useStripDrop(scroller: HTMLDivElement | null, level: StripLevel): void
 {
 	const queryClient = useQueryClient();
 	const navigate = useStableNavigate();
-	const {mutate: moveNodes} = useMoveNodes();
+	const {mutateAsync: moveNodes} = useMoveNodes();
 	const {dateFormat} = useDateSettings();
 	useEffect(() =>
 	{
