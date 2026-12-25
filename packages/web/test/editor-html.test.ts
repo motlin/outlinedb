@@ -95,3 +95,23 @@ describe("renderCodeBlockHtml", () =>
 		]).toStrictEqual(["a b #t https://x.y Oct 1\n  z", "1 &lt; 2 &amp; 3"]);
 	});
 });
+
+describe("a name that ends in a newline", () =>
+{
+	it("shows its empty last line through a <br> that is never stored", () =>
+	{
+		expect(
+			{
+				ending: renderEditorHtml("q\n", settings),
+				inside: renderEditorHtml("q\nr", settings),
+				stored: serializeEditorHtml("q\n<br>"),
+			},
+		).toStrictEqual(
+			{
+				ending: "q\n<br>",
+				inside: "q\nr",
+				stored: "q\n",
+			},
+		);
+	});
+});

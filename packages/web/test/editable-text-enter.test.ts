@@ -61,6 +61,7 @@ const {createRoot} = await import("react-dom/client");
 const {QueryClient, QueryClientProvider} = await import("@tanstack/react-query");
 const {editableText} = await import("../src/client/components/editable-text-content.js");
 const {isMacPlatform} = await import("../src/client/editable-text-keys.js");
+const {placeCaretAtTextOffset, selectionTextOffsets} = await import("../src/client/caret-dom.js");
 const {nodeKeys} = await import("../src/client/node-cache.js");
 const {EMPTY_PREFERENCES, preferenceKeys} = await import("../src/client/hooks/use-preferences.js");
 const {useOutlineStore} = await import("../src/client/stores/outline.js");
@@ -450,6 +451,138 @@ describe("EditableText Enter", () =>
 			{
 				handled: [true, false],
 				html: '<span class="innerContentContainer">alice<b>z</b></span>',
+			},
+		);
+	});
+
+	it.each([
+		["into a code block keeps text typed since editing began", "z #ab /", "p", "z #ab / XY", "code-block", 10],
+		["out of a code block shows the split-off first line once", "a #t\nb", "code-block", "a #t", "p", 4],
+	])("a type change %s, and the caret stays", (_label, before, fromMode, after, toMode, caret) =>
+	{
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(nodeKeys.children(null), [node("alice", null)]);
+		useOutlineStore.getState().resumeEditing("alice", before.length);
+		const container = document.createElement("div");
+		document.body.append(container);
+		root = createRoot(container);
+		const show = (initialValue: string, layoutMode: string): void =>
+		{
+			act(() =>
+			{
+				root?.render(
+					createElement(
+						QueryClientProvider,
+						{
+							client: queryClient,
+						},
+						createElement(
+							editableText,
+							{
+								nodeId: "alice",
+								initialValue,
+								layoutMode,
+								parentId: null,
+								priority: 0,
+								isEditing: true,
+							},
+						),
+					),
+				);
+			});
+		};
+		show(before, fromMode);
+		const text = container.querySelector<HTMLElement>(".innerContentContainer");
+		if (text === null)
+		{
+			throw new Error("The row rendered no name");
+		}
+		text.textContent = after;
+		placeCaretAtTextOffset(text, caret);
+
+		show(after, toMode);
+
+		const shown = container.querySelector<HTMLElement>(".innerContentContainer");
+		expect(
+			{
+				text: shown?.textContent,
+				caret: shown === null ? null : selectionTextOffsets(shown).start,
+				tags: shown?.querySelectorAll(".contentTag").length,
+			},
+		).toStrictEqual(
+			{
+				text: after,
+				caret,
+				tags: toMode === "p" ? 1 : 0,
+			},
+		);
+	});
+
+	it("shows the new line after Enter at the end of a quote, with the caret on it", () =>
+	{
+		const queryClient = new QueryClient();
+		queryClient.setQueryData(nodeKeys.children(null), [
+			{
+				...node("q", null, "quote-block"),
+				hasChildren: false,
+			},
+		]);
+		useOutlineStore.setState(
+			{
+				zoomedNodeId: null,
+				expandedIds: new Set(),
+			},
+		);
+		useOutlineStore.getState().resumeEditing("q", 1);
+		const container = document.createElement("div");
+		document.body.append(container);
+		root = createRoot(container);
+		act(() =>
+		{
+			root?.render(
+				createElement(
+					QueryClientProvider,
+					{
+						client: queryClient,
+					},
+					createElement(
+						editableText,
+						{
+							nodeId: "q",
+							initialValue: "q",
+							layoutMode: "quote-block",
+							parentId: null,
+							priority: 0,
+							isEditing: true,
+						},
+					),
+				),
+			);
+		});
+		const content = container.querySelector<HTMLElement>(".content");
+		act(() =>
+		{
+			content?.dispatchEvent(
+				new KeyboardEvent(
+					"keydown",
+					{
+						key: "Enter",
+						bubbles: true,
+						cancelable: true,
+					},
+				),
+			);
+		});
+		const text = container.querySelector<HTMLElement>(".innerContentContainer");
+		expect(
+			{
+				html: content?.innerHTML,
+				caret: text === null ? null : selectionTextOffsets(text).start,
+			},
+		).toStrictEqual(
+			{
+				html: '<span class="innerContentContainer">q\n<br></span>',
+				caret: 2,
 			},
 		);
 	});

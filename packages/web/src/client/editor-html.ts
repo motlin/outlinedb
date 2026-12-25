@@ -7,11 +7,19 @@ import type {MentionAccount} from "./mention-pills.js";
 import {addMonolithGuards} from "./monolith-guards.js";
 import {renderTags, stripTagMarkup} from "./tag-render.js";
 
+/** A final newline needs a <br> after it to show as an empty last line, and for text typed at the end to land on it. */
+function showLastLine(html: string): string
+{
+	return html.endsWith("\n") ? `${html}<br>` : html;
+}
+
 /** Stored name HTML as the name editor shows it: atomic date and mention pills and colored `.contentTag` spans. */
 export function renderEditorHtml(html: string, dateSettings: DateSettings, account: MentionAccount = null): string
 {
-	return addMonolithGuards(
-		renderTags(renderMentionPills(renderDatePills(autoLink(decorateStoredLinks(html)), dateSettings), account)),
+	return showLastLine(
+		addMonolithGuards(
+			renderTags(renderMentionPills(renderDatePills(autoLink(decorateStoredLinks(html)), dateSettings), account)),
+		),
 	);
 }
 
@@ -49,9 +57,7 @@ function decodeEntities(text: string): string
 export function renderCodeBlockHtml(html: string): string
 {
 	const text = decodeEntities(html.replaceAll(/<[^>]*>/gu, ""));
-	const escaped = text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-	// A final newline needs a <br> after it to show as an empty last line.
-	return text.endsWith("\n") ? `${escaped}<br>` : escaped;
+	return showLastLine(text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;"));
 }
 
 /** The name editor's innerHTML back to stored HTML: tag spans unwrapped, date pills to canonical `<time>`. */

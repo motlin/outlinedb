@@ -50,7 +50,7 @@ import
 	selectionTextRange,
 	textUnitLength,
 } from "../caret-dom.js";
-import {nameTextElement, wrapNameHtml} from "../name-host.js";
+import {nameTextElement, wrapNameHtml, writeNameHtml} from "../name-host.js";
 import {openLinkAtCaret} from "../content-link-click.js";
 import {toolbarLinkTarget} from "../link-popup-open.js";
 import {classifyEditorKey, classifyFormatKey, isHighlightKey, isMacPlatform} from "../editable-text-keys.js";
@@ -2160,10 +2160,12 @@ export const NameContent = memo(function NameContent({onContentMouseDown, ...pro
 
 	// The HTML as of editing start, held while editing so saves and refetches never rewrite the DOM under the caret.
 	const [editingHtml, setEditingHtml] = useState<string | null>(null);
+	const [editingCodeBlock, setEditingCodeBlock] = useState(codeBlock);
 	if (isEditing && editingHtml === null)
 	{
 		const override = outlineActions().editingHtmlOverride;
 		setEditingHtml(override?.id === nodeId ? override.html : initialValue);
+		setEditingCodeBlock(codeBlock);
 	}
 	else if (!isEditing && editingHtml !== null)
 	{
@@ -2188,7 +2190,7 @@ export const NameContent = memo(function NameContent({onContentMouseDown, ...pro
 	{
 		if (isEditing)
 		{
-			return codeBlock
+			return editingCodeBlock
 				? renderCodeBlockHtml(storedEditorHtml)
 				: renderEditorHtml(storedEditorHtml, dateSettings, account);
 		}
@@ -2196,7 +2198,29 @@ export const NameContent = memo(function NameContent({onContentMouseDown, ...pro
 			codeBlock ? renderCodeBlockHtml(initialValue) : renderEditorHtml(initialValue, dateSettings, account),
 			searchQuery,
 		);
-	}, [isEditing, codeBlock, storedEditorHtml, initialValue, dateSettings, account, searchQuery]);
+	}, [isEditing, codeBlock, editingCodeBlock, storedEditorHtml, initialValue, dateSettings, account, searchQuery]);
+
+	// A row that enters or leaves code-block mid-edit shows its current name the other way, with the caret where it was. React must not do this: it would write the name from when editing began.
+	const shownCodeBlockRef = useRef(codeBlock);
+	useLayoutEffect(() =>
+	{
+		const host = hostRef.current;
+		const changed = shownCodeBlockRef.current !== codeBlock;
+		shownCodeBlockRef.current = codeBlock;
+		if (!changed || !isEditing || host === null)
+		{
+			return;
+		}
+		const {start, end} = selectionTextOffsets(nameTextElement(host));
+		writeNameHtml(
+			host,
+			codeBlock ? renderCodeBlockHtml(initialValue) : renderEditorHtml(initialValue, dateSettings, account),
+		);
+		if (document.activeElement === host)
+		{
+			placeSelectionAtTextOffsets(nameTextElement(host), start, end);
+		}
+	}, [isEditing, codeBlock, initialValue, dateSettings, account]);
 
 	// A plain click on a pill edits or removes just that pill, saving the stored name.
 	const pillPicker = usePillDatePicker(
