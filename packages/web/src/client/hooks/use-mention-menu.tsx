@@ -4,7 +4,7 @@ import {caretTextOffset, placeCaretAtTextOffset} from "../caret-dom.js";
 import {MentionMenu} from "../components/mention-menu.js";
 import {insertSuggestion, mentionGroups} from "../mention-options.js";
 import type {MentionGroup, MentionOption} from "../mention-options.js";
-import {renderMentionPills} from "../mention-pills.js";
+import {mentionTimestamp, renderMentionPills} from "../mention-pills.js";
 import type {MentionAccount} from "../mention-pills.js";
 import {MENTION_CHIP_CLASS, planMentionOpen, planMentionRearm} from "../mention-trigger.js";
 import type {TagAutocompleteResponse} from "../../node-types.js";
@@ -35,13 +35,6 @@ async function fetchTags(term: string, zoomedId: string | null): Promise<string[
 		return [];
 	}
 	return (await readJson<TagAutocompleteResponse>(response)).tags.map(({tag}) => tag);
-}
-
-/** Seconds since the account joined, like upstream's `WF.Updates.timestamp()`. */
-function mentionTimestamp(joinedAt: string | undefined): number
-{
-	const joined = joinedAt === undefined ? Number.NaN : Date.parse(joinedAt);
-	return Number.isNaN(joined) ? 0 : Math.max(0, Math.floor((Date.now() - joined) / 1000));
 }
 
 /**
@@ -199,7 +192,7 @@ export function useMentionMenu({editorRef, onChange, onAccept}: MentionMenuOptio
 					return;
 				}
 				replaceChip(lead);
-				const markup = `<mention id="${option.id}" by="${option.id}" ts="${mentionTimestamp(accountRef.current?.joinedAt)}"> </mention>`;
+				const markup = `<mention id="${option.id}" by="${option.id}" ts="${mentionTimestamp(Date.now())}"> </mention>`;
 				const template = document.createElement("template");
 				template.innerHTML = renderMentionPills(markup, accountRef.current);
 				const pill = template.content.firstChild;

@@ -4,6 +4,7 @@ import {readFileSync} from "node:fs";
 import {avatarInitials, insertSuggestion, matchesTerm, mentionGroups} from "../src/client/mention-options.js";
 import
 {
+	mentionTimestamp,
 	parseMentionAttrs,
 	renderMentionPills,
 	resolveMentionName,
@@ -503,5 +504,15 @@ describe("mention trigger", () =>
 				"x @md",
 			]);
 		});
+	});
+});
+
+describe("mentionTimestamp", () =>
+{
+	it("counts whole seconds from upstream's mention epoch, 2022-05-18", () =>
+	{
+		expect([mentionTimestamp(Date.UTC(2022, 4, 18)), mentionTimestamp(Date.UTC(2022, 4, 19) + 999)]).toStrictEqual([
+			0, 86_400,
+		]);
 	});
 });

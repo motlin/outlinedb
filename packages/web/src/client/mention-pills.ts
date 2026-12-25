@@ -6,12 +6,19 @@ export type MentionAccount =
 	/** A workflowy.com account's numeric id, or a standalone profile's id. */
 	userId: number | string;
 	fullName: string | null;
-	joinedAt?: string;
 	assistantNames?: Record<string, string>;
 } | null;
 
 const BOM = "﻿";
 export const MENTION_PATTERN = /<mention\b([^>]*)>[\s\S]*?<\/mention>/giu;
+
+/** Upstream counts a mention's `ts` in seconds from this fixed date, the same for every account. */
+const MENTION_EPOCH_MS = Date.UTC(2022, 4, 18);
+
+export function mentionTimestamp(nowMs: number): number
+{
+	return Math.floor((nowMs - MENTION_EPOCH_MS) / 1000);
+}
 
 export interface MentionAttrs
 {

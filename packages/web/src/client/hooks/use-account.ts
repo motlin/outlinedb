@@ -24,7 +24,7 @@ async function fetchAssistantNames(fetcher: typeof fetch): Promise<Record<string
 	);
 }
 
-/** The account's id, name, join date and AI assistant names, or null when the account is unavailable. */
+/** The account's id, name and AI assistant names, or null when the account is unavailable. */
 export async function fetchMentionAccount(fetcher: typeof fetch): Promise<MentionAccount>
 {
 	const [response, assistantNames] = await Promise.all([fetcher("/api/v1/account"), fetchAssistantNames(fetcher)]);
@@ -32,11 +32,10 @@ export async function fetchMentionAccount(fetcher: typeof fetch): Promise<Mentio
 	{
 		return null;
 	}
-	const {userId, fullName, joinedAt} = await readJson<AccountResponse>(response);
+	const {userId, fullName} = await readJson<AccountResponse>(response);
 	return {
 		userId,
 		fullName,
-		joinedAt,
 		assistantNames,
 	};
 }

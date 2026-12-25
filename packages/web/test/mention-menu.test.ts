@@ -119,6 +119,7 @@ afterEach(() =>
 	root = undefined;
 	document.body.innerHTML = "";
 	calls.length = 0;
+	vi.restoreAllMocks();
 	vi.unstubAllGlobals();
 });
 
@@ -130,7 +131,6 @@ function mount(field: "name" | "note", initialValue: string): HTMLElement
 		{
 			userId: 7,
 			fullName: "Alice Smith",
-			joinedAt: "2020-01-01T00:00:00Z",
 		},
 	);
 	const container = document.createElement("div");
@@ -457,6 +457,7 @@ describe("mention accept in the name editor", () =>
 
 	it("inserts a mention pill for the People row and saves its markup", async () =>
 	{
+		vi.spyOn(Date, "now").mockReturnValue(Date.UTC(2022, 4, 19));
 		const editor = mount("name", "");
 		await edit(editor, "X @", "insertText", "@");
 		key(editor, "Enter");
@@ -472,14 +473,12 @@ describe("mention accept in the name editor", () =>
 		).args.name;
 		expect(
 			{
-				saved: saved.replace(/ts="\d+"/u, 'ts="N"'),
-				tsIsNumber: /ts="\d+"/u.test(saved),
+				saved,
 				pill: editor.querySelector("mention.monolith-pill")?.textContent.replaceAll("﻿", ""),
 			},
 		).toStrictEqual(
 			{
-				saved: 'X <mention id="7" by="7" ts="N"> </mention> ',
-				tsIsNumber: true,
+				saved: 'X <mention id="7" by="7" ts="86400"> </mention> ',
 				pill: "Alice Smith",
 			},
 		);

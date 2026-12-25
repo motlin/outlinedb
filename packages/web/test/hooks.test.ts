@@ -101,7 +101,6 @@ describe("use account", () =>
 				{
 					userId: 7,
 					fullName: "Alice Smith",
-					joinedAt: "2020-01-02T00:00:00.000Z",
 					assistantNames:
 					{
 						"-5": "Assistant A",
@@ -127,7 +126,6 @@ describe("use account", () =>
 				{
 					userId: 7,
 					fullName: "Alice Smith",
-					joinedAt: "2020-01-02T00:00:00.000Z",
 					assistantNames: {},
 				},
 				null,
