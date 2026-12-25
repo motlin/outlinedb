@@ -383,11 +383,7 @@ describe("toggle on and off", () =>
 		).toStrictEqual([
 			{
 				op: "delete",
-				id: "h0",
-			},
-			{
-				op: "delete",
-				id: "h1",
+				id: "r-1",
 			},
 			{
 				op: "delete",
@@ -395,11 +391,15 @@ describe("toggle on and off", () =>
 			},
 			{
 				op: "delete",
-				id: "r-1",
+				id: "r",
 			},
 			{
 				op: "delete",
-				id: "r",
+				id: "h1",
+			},
+			{
+				op: "delete",
+				id: "h0",
 			},
 		]);
 	});

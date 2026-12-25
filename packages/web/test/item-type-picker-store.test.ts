@@ -370,6 +370,33 @@ describe("selectItemType", () =>
 		);
 	});
 
+	it("cleans up a table's rows when it becomes another type, and structures a new one", () =>
+	{
+		const {deps} = recordingDeps(
+			{},
+			{
+				grid: "table",
+			},
+		);
+		const structured: [string, boolean][] = [];
+		deps.structureTable = (nodeId, on) =>
+		{
+			structured.push([nodeId, on]);
+		};
+		for (const type of ["bullet", "divider", "table", "board"])
+		{
+			selectItemType(itemType(type), ["grid"], deps);
+		}
+		selectItemType(itemType("bullet"), ["alice"], deps);
+		selectItemType(itemType("table"), ["alice"], deps);
+		expect(structured).toStrictEqual([
+			["grid", false],
+			["grid", false],
+			["grid", false],
+			["alice", true],
+		]);
+	});
+
 	it("skips Home for types Home cannot become, and writes the rest", () =>
 	{
 		const {calls, deps} = recordingDeps({});

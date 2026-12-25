@@ -77,7 +77,8 @@ export function selectItemType(type: ItemType, nodeIds: readonly string[], deps:
 	{
 		for (const id of targets)
 		{
-			if (deps.layoutMode(id) !== "divider")
+			const from = deps.layoutMode(id);
+			if (from !== "divider")
 			{
 				// Upstream's divider has no note: turning a row into one clears it in the same write.
 				deps.update(
@@ -91,6 +92,7 @@ export function selectItemType(type: ItemType, nodeIds: readonly string[], deps:
 							]
 						: []),
 				);
+				restructureTable(id, from, "divider", deps);
 			}
 		}
 		return;
@@ -101,26 +103,23 @@ export function selectItemType(type: ItemType, nodeIds: readonly string[], deps:
 	}
 	for (const id of targets)
 	{
+		const from = deps.layoutMode(id);
 		const change = planBlockTypeChange(
 			{
 				id,
-				layoutMode: deps.layoutMode(id),
+				layoutMode: from,
 				plainName: deps.plainName?.(id) ?? "",
 			},
 			type.layoutModeKey,
 		);
 		if (change.update.name === undefined)
 		{
-			const wasTable = deps.layoutMode(id) === "table";
 			deps.update(id, type.layoutModeKey);
 			if (type.layoutModeKey === "board")
 			{
 				createFirstColumn(id, deps);
 			}
-			if (type.layoutModeKey === "table" && !wasTable)
-			{
-				deps.structureTable?.(id, true);
-			}
+			restructureTable(id, from, type.layoutModeKey, deps);
 			continue;
 		}
 		deps.update(
@@ -138,6 +137,16 @@ export function selectItemType(type: ItemType, nodeIds: readonly string[], deps:
 				name: escapeBlockText(line.name),
 			})),
 		);
+		restructureTable(id, from, type.layoutModeKey, deps);
+	}
+}
+
+/** Structure a node that becomes a table, and drop the Headers row and padding of one that stops being a table. */
+function restructureTable(nodeId: string, from: string | null, to: string, deps: ItemTypeSelectDeps): void
+{
+	if ((from === "table") !== (to === "table"))
+	{
+		deps.structureTable?.(nodeId, to === "table");
 	}
 }
 

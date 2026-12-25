@@ -228,34 +228,40 @@ function isEmptyCell(cell: TableTreeNode | undefined): boolean
 /** `item.edit.table_off`: drop trailing empty cells, then rows that are empty, unflagged and still named by default. */
 export function planTableOff(table: TableTreeNode): TableOp[]
 {
+	// Last to first: each undo entry holds an index from before any deletion, and undo replays them backwards.
+	return table.children
+		.map((row, index) => tableRowOffOps(row, index))
+		.toReversed()
+		.flat();
+}
+
+function tableRowOffOps(row: TableTreeNode, index: number): TableOp[]
+{
 	const ops: TableOp[] = [];
-	table.children.forEach((row, index) =>
+	let keep = row.children.length;
+	while (keep > 0 && isEmptyCell(row.children[keep - 1]))
 	{
-		let keep = row.children.length;
-		while (keep > 0 && isEmptyCell(row.children[keep - 1]))
-		{
-			keep -= 1;
-		}
-		for (const cell of row.children.slice(keep))
-		{
-			ops.push(
-				{
-					op: "delete",
-					id: cell.id,
-				},
-			);
-		}
-		const defaultName = index === 0 ? TABLE_HEADERS_NAME : TABLE_ROW_DEFAULT_NAME;
-		if (keep === 0 && (row.note ?? "") === "" && row.table?.headers !== true && (row.name ?? "") === defaultName)
-		{
-			ops.push(
-				{
-					op: "delete",
-					id: row.id,
-				},
-			);
-		}
-	});
+		keep -= 1;
+	}
+	for (const cell of row.children.slice(keep).toReversed())
+	{
+		ops.push(
+			{
+				op: "delete",
+				id: cell.id,
+			},
+		);
+	}
+	const defaultName = index === 0 ? TABLE_HEADERS_NAME : TABLE_ROW_DEFAULT_NAME;
+	if (keep === 0 && (row.note ?? "") === "" && row.table?.headers !== true && (row.name ?? "") === defaultName)
+	{
+		ops.push(
+			{
+				op: "delete",
+				id: row.id,
+			},
+		);
+	}
 	return ops;
 }
 
