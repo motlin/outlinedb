@@ -208,10 +208,10 @@ async function answer(url: string, init: RequestInit | undefined): Promise<Respo
 		);
 		serverNodes.delete(id);
 		recordWrite(id, [parent]);
-		return new Response(
-			null,
+		return Response.json(
 			{
-				status: 204,
+				deletedId: id,
+				promotions: [],
 			},
 		);
 	}

@@ -345,7 +345,7 @@ describe("DELETE /api/v1/nodes/:id backlinks in mirror mode", () =>
 			},
 		).toStrictEqual(
 			{
-				status: 204,
+				status: 200,
 				// Upstream keeps a references root even when it empties.
 				live: ["refs"],
 				pending: ["c1:delete", "item:delete", "n1:delete"],

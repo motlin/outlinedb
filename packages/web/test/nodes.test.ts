@@ -2601,7 +2601,11 @@ describe("nodes standalone op", () =>
 			).resolves.toStrictEqual(
 				{
 					ok: true,
-					value: null,
+					value:
+					{
+						deletedId: "a",
+						promotions: [],
+					},
 				},
 			);
 			await expect(

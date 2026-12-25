@@ -18,6 +18,7 @@ import type
 	AncestorsResponse,
 	BacklinksResponse,
 	CreatedIdsResponse,
+	DeleteEffects,
 	DetachMirrorResponse,
 	NodeChangesResponse,
 	NodeChildrenResponse,
@@ -67,7 +68,7 @@ import {pendingCreates} from "../pending-creates.js";
 import {expansionSaved} from "../pending-expansion-saves.js";
 import {pendingMoves} from "../pending-moves.js";
 import {MAIN_PANE_ID} from "../pane-ids.js";
-import {planDuplicate, toUndoOps} from "../tree-ops.js";
+import {deleteEffectOps, planDuplicate, toUndoOps} from "../tree-ops.js";
 import {serializeWrite} from "../write-order.js";
 import type {BlockMove, UndoableMutation} from "../tree-ops.js";
 import {toRequestStatusError} from "../request-error.js";
@@ -326,7 +327,7 @@ async function updateHome(layoutMode: string): Promise<HomeResponse>
 	return readJson<HomeResponse>(response);
 }
 
-async function deleteNode(nodeId: string): Promise<void>
+async function deleteNode(nodeId: string): Promise<DeleteEffects>
 {
 	await pendingCreates.settled([nodeId]);
 	const response = await fetch(
@@ -339,6 +340,7 @@ async function deleteNode(nodeId: string): Promise<void>
 	{
 		throw await toRequestStatusError("Failed to delete node", response);
 	}
+	return readJson<DeleteEffects>(response);
 }
 
 interface MoveNodeRequest
@@ -1428,15 +1430,21 @@ export function useUpdateNode()
 	};
 }
 
-const deleteUndos = new HeldUndos<void, string>();
+const deleteUndos = new HeldUndos<DeleteEffects, string>();
 
-function planDelete(nodeId: string, queryClient: QueryClient): UndoPlan<unknown>
+function planDelete(nodeId: string, queryClient: QueryClient): UndoPlan<DeleteEffects>
 {
-	return cachedOps(
-		queryClient,
+	const deleted = toUndoOps(
 		{
 			kind: "delete",
 			nodeId,
+		},
+		queryClient,
+	);
+	return Object.assign(
+		(effects: DeleteEffects) => deleteEffectOps(effects, deleted),
+		{
+			provisional: deleted,
 		},
 	);
 }
@@ -2346,7 +2354,7 @@ export async function detachMirrorNode(queryClient: QueryClient, nodeId: string)
 {
 	await pendingCreates.settled([nodeId]);
 	const parentId = readNode(queryClient, nodeId)?.parent_id ?? null;
-	const removed = toUndoOps(
+	const deleted = toUndoOps(
 		{
 			kind: "delete",
 			nodeId,
@@ -2366,8 +2374,8 @@ export async function detachMirrorNode(queryClient: QueryClient, nodeId: string)
 		{
 			throw await toRequestStatusError("Failed to detach mirror", response);
 		}
-		const {node} = await readJson<DetachMirrorResponse>(response);
-		const index = removed[0]?.kind === "delete" ? removed[0].index : undefined;
+		const {node, removed} = await readJson<DetachMirrorResponse>(response);
+		const index = deleted[0]?.kind === "delete" ? deleted[0].index : undefined;
 		slot.settle([
 			...(node === null
 				? []
@@ -2380,7 +2388,7 @@ export async function detachMirrorNode(queryClient: QueryClient, nodeId: string)
 						},
 						queryClient,
 					)),
-			...removed,
+			...deleteEffectOps(removed, deleted),
 		]);
 		await syncNodeChanges(queryClient);
 		return node?.id;

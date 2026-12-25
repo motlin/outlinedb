@@ -149,10 +149,40 @@ export const AncestorsResponseSchema = z.strictObject(
 	},
 );
 
-/** What `POST /nodes/:id/detach-mirror` answers: the detached copy, or null when there was nothing to copy. */
+const SlotSchema = z.strictObject(
+	{
+		parentId: z.string().nullable(),
+		index: z.number(),
+	},
+);
+
+/**
+ * What a delete or detach removed, as an undo needs it. A deleted original whose mirror lives on is not deleted: it is promoted into that mirror's slot, and the mirror goes instead. Both slots are from before the write.
+ */
+export const DeleteEffectsSchema = z.strictObject(
+	{
+		/** The requested node, or null when it was promoted instead. */
+		deletedId: z.string().nullable(),
+		promotions: z.array(
+			z.strictObject(
+				{
+					originalId: z.string(),
+					mirrorId: z.string(),
+					/** The original's slot. */
+					from: SlotSchema,
+					/** The mirror's slot, now the original's. */
+					to: SlotSchema,
+				},
+			),
+		),
+	},
+);
+
+/** What `POST /nodes/:id/detach-mirror` answers: the detached copy (null when there was nothing to copy) and what it replaced. */
 export const DetachMirrorResponseSchema = z.strictObject(
 	{
 		node: NodeResponseSchema.nullable(),
+		removed: DeleteEffectsSchema,
 	},
 );
 

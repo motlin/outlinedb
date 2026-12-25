@@ -13,6 +13,9 @@ import * as schema from "@outlinedb/shared/db";
 import type {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import {FAR_FUTURE_DATE} from "@outlinedb/shared/temporal";
 import type {WorkflowyNode} from "@outlinedb/shared/types";
+import {deleteEffectOps} from "../src/client/tree-ops.js";
+import {invertBatch} from "../src/client/undo-history.js";
+import type {DeleteEffects} from "../src/node-types.js";
 import type {AppEnv, ServerContext} from "../src/server/context.js";
 import {httpAppFor} from "./http-app-for.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
@@ -107,9 +110,9 @@ function setup(expanded: string[] = [], maxCopyItems?: number)
 	const link = sqlite.prepare(
 		"INSERT INTO mirrors (mirror_id, original_id, system_from, system_to) VALUES (?, ?, ?, ?)",
 	);
-	link.run("M", "O", "2000-01-01T00:00:00.000Z", FAR_FUTURE_DATE);
-	link.run("DM", "D", "2000-01-01T00:00:00.000Z", FAR_FUTURE_DATE);
-	link.run("E", "X", "2000-01-01T00:00:00.000Z", FAR_FUTURE_DATE);
+	link.run("M", "O", 0, FAR_FUTURE_DATE);
+	link.run("DM", "D", 0, FAR_FUTURE_DATE);
+	link.run("E", "X", 0, FAR_FUTURE_DATE);
 	// Writes start later than the seed: a unit of work may not overwrite a version from its own millisecond.
 	vi.setSystemTime(1_700_000_000_000);
 	let counter = 0;
@@ -151,15 +154,34 @@ function setup(expanded: string[] = [], maxCopyItems?: number)
 		await next();
 	});
 	app.route("/", httpAppFor(ctx));
-	const post = async (path: string) =>
-		app.fetch(
+	const send = async (method: "POST" | "DELETE", path: string, body?: unknown) =>
+	{
+		// A unit of work may not overwrite a version from its own millisecond.
+		vi.advanceTimersByTime(1000);
+		return app.fetch(
 			new Request(
 				`http://x/api/v1/nodes${path}`,
 				{
-					method: "POST",
+					method,
+					headers:
+					{
+						"content-type": "application/json",
+					},
+					...(body === undefined
+						? {}
+						:
+							{
+								body: JSON.stringify(body),
+							}),
 				},
 			),
 		);
+	};
+	const post = async (path: string) => send("POST", path);
+	const mirror = (mirrorId: string, originalId: string) =>
+	{
+		link.run(mirrorId, originalId, 0, FAR_FUTURE_DATE);
+	};
 	/** The subtree under `id` as nested `[label, children]` (a mirror labelled with its original), a leaf left bare. */
 	const outline = (id: string | null): unknown[] =>
 		cacheService.getChildren(id).map((node) =>
@@ -173,6 +195,8 @@ function setup(expanded: string[] = [], maxCopyItems?: number)
 	return {
 		opened,
 		cacheService,
+		send,
+		mirror,
 		post,
 		outline,
 		pending,
@@ -391,6 +415,100 @@ describe("POST /api/v1/nodes/:id/detach-mirror", () =>
 			{
 				status: 400,
 				pending: [],
+			},
+		);
+	});
+});
+
+const VIEW =
+{
+	zoomedNodeId: null,
+	editing: null,
+	selectedIds: [],
+};
+
+describe("undoing a delete or detach that promoted an original into its mirror's slot", () =>
+{
+	it.each([
+		["the original itself", "DELETE", "/O", "O"],
+		["an ancestor of two originals whose mirrors share a parent", "DELETE", "/W", "W"],
+		["a mirror, which promotes nothing", "DELETE", "/M", "M"],
+		["a detached original", "POST", "/O/detach-mirror", "O"],
+	] as const)("puts every row back: %s", async (_label, method, path, id) =>
+	{
+		const {cacheService, mirror, outline, send} = setup();
+		for (const [nodeId, parentId, priority] of [
+			["W", null, 3],
+			["W1", "W", 0],
+			["W2", "W", 1],
+			["W3", "W", 2],
+			["N2", "A", 0],
+			["Z", "A", 1],
+			["N1", "A", 2],
+		] as const)
+		{
+			cacheService.insertNode(apiNode(nodeId, parentId, priority), parentId);
+		}
+		mirror("N1", "W1");
+		mirror("N2", "W2");
+		const before = outline(null);
+		const node = cacheService.getNode(id);
+		const parentId = node?.parentId ?? null;
+		const index = cacheService.getChildren(parentId).findIndex((child) => child.id === id);
+
+		const reply = (await (await send(method, path)).json()) as DeleteEffects &
+		{
+			node?:
+			{
+				id: string;
+			};
+			removed?: DeleteEffects;
+		};
+		const after = outline(null);
+		const ops = deleteEffectOps(reply.removed ?? reply, [
+			{
+				kind: "delete",
+				nodeId: id,
+				parentId,
+				index,
+			},
+		]);
+		const statuses: number[] = [];
+		for (const op of invertBatch(
+			{
+				ops,
+				before: VIEW,
+				after: VIEW,
+			},
+		).ops)
+		{
+			const slot = op.kind === "move" ? op.to : op.kind === "undelete" ? op : undefined;
+			const res = await send(
+				"POST",
+				`/${"nodeId" in op ? op.nodeId : ""}/${op.kind === "move" ? "move" : "restore"}`,
+				{
+					parent_id: slot?.parentId,
+					index: slot?.index,
+				},
+			);
+			statuses.push(res.status);
+		}
+		if (reply.node !== undefined)
+		{
+			await send("DELETE", `/${reply.node.id}`);
+		}
+
+		expect(
+			{
+				changed: JSON.stringify(after) !== JSON.stringify(before),
+				statuses: new Set(statuses),
+				restored: outline(null),
+			},
+		).toStrictEqual(
+			{
+				changed: true,
+				statuses: new Set([200]),
+				restored: before,
 			},
 		);
 	});

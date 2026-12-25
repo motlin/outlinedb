@@ -15,7 +15,7 @@ import
 {
 	CreateNodeResponseSchema,
 	HomeResponseSchema,
-	NoContentSchema,
+	DeleteEffectsSchema,
 	NodeEnvelopeSchema,
 	UpdateNodeResponseSchema,
 } from "./schemas.js";
@@ -29,6 +29,7 @@ import
 	ParentIdSchema,
 	slotIndex,
 	parseParent,
+	deleteEffects,
 	readNodeDto,
 	resolveNodeId,
 	saveEffects,
@@ -487,7 +488,7 @@ export const nodesDelete = defineOp(
 				id: z.string(),
 			},
 		),
-		output: NoContentSchema,
+		output: DeleteEffectsSchema,
 		async run(ctx, {id: rawId})
 		{
 			const writer = getNodeWriter(ctx);
@@ -523,8 +524,10 @@ export const nodesDelete = defineOp(
 				);
 			}
 
-			writer.local.deleteNode(id, await localDeletePlan(ctx, id));
-			return ok(null);
+			const plan = await localDeletePlan(ctx, id);
+			const effects = deleteEffects(ctx, id, plan);
+			writer.local.deleteNode(id, plan);
+			return ok(effects);
 		},
 	},
 );

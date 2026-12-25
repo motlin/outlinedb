@@ -2,7 +2,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import type {NodeResponse} from "../src/node-types.js";
+import type {DeleteEffects, NodeResponse} from "../src/node-types.js";
 import {nodeKeys, patchCachedNode} from "../src/client/node-cache.js";
 import {recordOp, runInUndoBatch} from "../src/client/undo-batch.js";
 import {previewUndoOps} from "../src/client/undo-cache.js";
@@ -126,6 +126,8 @@ function captureHooks(queryClient: QueryClient): ReturnType<typeof useAllHooks>
 let responses: Response[];
 /** The id the create route answers with; undefined echoes the client id. */
 let createdId: string | undefined;
+/** The originals the delete route answers it kept, in place of the row it was asked to delete. */
+let promotions: DeleteEffects["promotions"];
 
 function seeded(): QueryClient
 {
@@ -179,6 +181,7 @@ beforeEach(() =>
 	undoHistory.clear();
 	responses = [];
 	createdId = undefined;
+	promotions = [];
 	createdForSearch.length = 0;
 	vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
 	{
@@ -196,6 +199,17 @@ beforeEach(() =>
 								id: createdId ?? body.id,
 							},
 						),
+					},
+				),
+			);
+		}
+		if (init?.method === "DELETE")
+		{
+			return Promise.resolve(
+				Response.json(
+					{
+						deletedId: promotions.length === 0 ? url.split("/").at(-1) : null,
+						promotions,
 					},
 				),
 			);
@@ -238,6 +252,51 @@ describe("mutation hooks record undo ops", () =>
 				nodeId: "b",
 				parentId: "p",
 				index: 1,
+			},
+		]);
+	});
+
+	it("records a deleted original that took its mirror's slot as the mirror's delete and its own move", async () =>
+	{
+		const queryClient = seeded();
+		promotions = [
+			{
+				originalId: "b",
+				mirrorId: "m",
+				from:
+				{
+					parentId: "p",
+					index: 1,
+				},
+				to:
+				{
+					parentId: "q",
+					index: 2,
+				},
+			},
+		];
+		captureHooks(queryClient).remove.mutate("b");
+		await queryClientIdle(queryClient);
+		expect(undoHistory.popUndo()?.ops).toStrictEqual([
+			{
+				kind: "move",
+				nodeId: "b",
+				from:
+				{
+					parentId: "q",
+					index: 2,
+				},
+				to:
+				{
+					parentId: "p",
+					index: 1,
+				},
+			},
+			{
+				kind: "undelete",
+				nodeId: "m",
+				parentId: "q",
+				index: 2,
 			},
 		]);
 	});

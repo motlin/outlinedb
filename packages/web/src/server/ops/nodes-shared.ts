@@ -4,6 +4,7 @@ import type
 {
 	BacklinkCrumb,
 	BacklinksResponse,
+	DeleteEffects,
 	CalendarInfo,
 	FoundDatesResponse,
 	NodeChangesResponse,
@@ -396,6 +397,29 @@ export async function localDeletePlan(ctx: ServerContext, id: string): Promise<L
 		};
 	}
 	return planSubtreeDelete(ctx.cacheService, id, async (parentId) => Promise.resolve(childIds(ctx, parentId)));
+}
+
+/** What carrying out `plan` for a delete or detach of `id` removes and moves. Read before the write, for its slots. */
+export function deleteEffects(ctx: ServerContext, id: string, plan: LocalDeletePlan): DeleteEffects
+{
+	const slotOf = (nodeId: string) =>
+	{
+		const parentId = ctx.cacheService.getNode(nodeId)?.parentId ?? null;
+		return {
+			parentId,
+			index: childIds(ctx, parentId).indexOf(nodeId),
+		};
+	};
+	return {
+		deletedId: plan.promotions.some(({originalId}) => originalId === id) ? null : id,
+		promotions: plan.promotions.map(({originalId, mirrorId}) => (
+		{
+			originalId,
+			mirrorId,
+			from: slotOf(originalId),
+			to: slotOf(mirrorId),
+		})),
+	};
 }
 
 /**

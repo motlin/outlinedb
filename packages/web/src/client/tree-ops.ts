@@ -1,5 +1,5 @@
 import type {QueryClient} from "@tanstack/react-query";
-import type {NodeResponse} from "../node-types.js";
+import type {DeleteEffects, NodeResponse} from "../node-types.js";
 import {normalizeLayoutMode, storedLayoutMode} from "./layout-types.js";
 import {readChildren, readNode, spliceBlock} from "./node-cache.js";
 import {concatHtml, plainLength, plainText, splitHtml, trimmedPlainLength} from "./rich-text.js";
@@ -1514,6 +1514,33 @@ export function toUndoOps(mutation: UndoableMutation, queryClient: QueryClient):
 				},
 			];
 	}
+}
+
+/**
+ * The undo ops of a delete or detach from its reply: `deleted` is the requested row's own delete, read from the cache before it went. A row that was promoted into a mirror's slot moved there, and the mirror is what was deleted. Undo runs these backwards: it restores the row, moves each original back in slot order, then restores the mirrors in slot order.
+ */
+export function deleteEffectOps({deletedId, promotions}: DeleteEffects, deleted: readonly UndoOp[]): UndoOp[]
+{
+	return [
+		...promotions
+			.toSorted((left, right) => right.to.index - left.to.index)
+			.map(({mirrorId, to}): UndoOp => (
+			{
+				kind: "delete",
+				nodeId: mirrorId,
+				...to,
+			})),
+		...promotions
+			.toSorted((left, right) => right.from.index - left.from.index)
+			.map(({originalId, from, to}): UndoOp => (
+			{
+				kind: "move",
+				nodeId: originalId,
+				from,
+				to,
+			})),
+		...(deletedId === null ? [] : deleted),
+	];
 }
 
 /**

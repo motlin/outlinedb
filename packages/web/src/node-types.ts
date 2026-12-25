@@ -12,6 +12,7 @@ import type
 	BacklinksResponseSchema,
 	CalendarInfoSchema,
 	CreatedIdsSchema,
+	DeleteEffectsSchema,
 	DetachMirrorResponseSchema,
 	ExpansionChangesResponseSchema,
 	ExportTreeItemSchema,
@@ -71,6 +72,7 @@ export type NodeChildrenResponse = z.output<typeof NodeChildrenResponseSchema>;
 export type NodeVerifyResponse = z.output<typeof NodeVerifyResponseSchema>;
 export type AncestorsResponse = z.output<typeof AncestorsResponseSchema>;
 export type CreatedIdsResponse = z.output<typeof CreatedIdsSchema>;
+export type DeleteEffects = z.output<typeof DeleteEffectsSchema>;
 export type DetachMirrorResponse = z.output<typeof DetachMirrorResponseSchema>;
 export type SwapMirrorOriginResponse = z.output<typeof SwapMirrorOriginResponseSchema>;
 export type SubtreeItemsResponse = z.output<typeof SubtreeItemsResponseSchema>;

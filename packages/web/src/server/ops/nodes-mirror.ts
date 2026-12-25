@@ -6,12 +6,14 @@ import {planSwapOrigin} from "../../swap-origin.js";
 import {MAX_COPY_DEPTH, copySubtree} from "../copy-tree.js";
 import {INTERNAL_API_NOT_CONFIGURED} from "../internal-api.js";
 import type {ServerContext} from "../context.js";
+import type {DeleteEffects} from "../../node-types.js";
 import {defineOp, fail, ok, toJson} from "./define.js";
 import {applyMirrorExpansion} from "./expansion.js";
 import {DetachMirrorResponseSchema, NodeListSchema, SwapMirrorOriginResponseSchema} from "./schemas.js";
 import
 {
 	countChildren,
+	deleteEffects,
 	getAdapter,
 	getNodeWriter,
 	localDeletePlan,
@@ -240,7 +242,9 @@ export const nodesDetachMirror = defineOp(
 					},
 				);
 			}
-			const copyId = writer.local.detachMirror(id, copied.tree, await localDeletePlan(ctx, id));
+			const plan = await localDeletePlan(ctx, id);
+			const removed = deleteEffects(ctx, id, plan);
+			const copyId = writer.local.detachMirror(id, copied.tree, plan);
 			// A mirror opens the copies of expanded rows, locally with account outbox rows; a standalone copy starts collapsed.
 			const adapter = writer.mode === "mirror" ? getAdapter(ctx) : undefined;
 			if (adapter)
@@ -255,18 +259,19 @@ export const nodesDetachMirror = defineOp(
 					},
 				);
 			}
-			return detachedCopy(ctx, copyId);
+			return detachedCopy(ctx, copyId, removed);
 		},
 	},
 );
 
-async function detachedCopy(ctx: ServerContext, copyId: string | undefined)
+async function detachedCopy(ctx: ServerContext, copyId: string | undefined, removed: DeleteEffects)
 {
 	const copy = copyId === undefined ? undefined : await readNodeDto(ctx, copyId);
 	return ok(
 		toJson(
 			{
 				node: copy ?? null,
+				removed,
 			},
 		),
 		{

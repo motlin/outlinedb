@@ -208,6 +208,11 @@ function stubServer(server: FakeServer, latency: number): void
 			const id = url.split("/").at(-1) ?? "";
 			server.children = server.children.filter((row) => row.id !== id);
 			server.requests.push(`delete ${id}`);
+			reply =
+			{
+				deletedId: id,
+				promotions: [],
+			};
 		}
 		else if (method === "POST")
 		{
