@@ -3,7 +3,7 @@ import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {BacklinksResponse, FoundDatesResponse, NodeResponse, UpdateNodeResponse} from "../src/node-types.js";
-import {nodeKeys} from "../src/client/node-cache.js";
+import {applySavedText, nodeKeys} from "../src/client/node-cache.js";
 import {undoHistory} from "../src/client/undo-history.js";
 import {queryClientIdle} from "./helpers/query-client-idle.js";
 
@@ -394,6 +394,54 @@ describe("saving a node's text", () =>
 			"POST /api/v1/nodes/alice",
 			`GET ${JSON.stringify(nodeKeys.foundDates("eve"))}`,
 		]);
+	});
+
+	it("leaves a stale Backlinks, Found Dates or ancestors query stale, and rewrites only those that hold the saved node", () =>
+	{
+		const queryClient = new QueryClient();
+		const unrelated: BacklinksResponse =
+		{
+			rootId: "gina-refs",
+			items: [],
+		};
+		const noDates: FoundDatesResponse =
+		{
+			items: [],
+		};
+		const entries = [
+			[nodeKeys.backlinks("bob"), bobBacklinks],
+			[nodeKeys.backlinks("gina"), unrelated],
+			[nodeKeys.foundDates("eve"), eveFoundDates],
+			[nodeKeys.foundDates("hank"), noDates],
+			[nodeKeys.ancestors("carol"), [alice, carol]],
+			[nodeKeys.ancestors("bob"), [bob]],
+		] as const;
+		for (const [queryKey, data] of entries)
+		{
+			queryClient.setQueryData(queryKey, data);
+		}
+		void queryClient.invalidateQueries(
+			{
+				queryKey: nodeKeys.all,
+				refetchType: "none",
+			},
+		);
+
+		applySavedText(queryClient, saved);
+
+		expect(
+			entries.map(([queryKey, data]) => (
+			{
+				stale: queryClient.getQueryState(queryKey)?.isInvalidated,
+				rewritten: queryClient.getQueryData(queryKey) !== data,
+			})),
+		).toStrictEqual(
+			[true, false, true, false, true, false].map((rewritten) => (
+			{
+				stale: true,
+				rewritten,
+			})),
+		);
 	});
 
 	it("sends 1 request for typing in a mirror and patches its original's rows", async () =>

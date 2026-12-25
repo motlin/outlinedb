@@ -591,6 +591,41 @@ function renameCrumbs(crumbs: BacklinkCrumb[], ids: ReadonlySet<string>, name: s
 }
 
 /**
+ * Rewrite with `apply` each cached query under `queryKey` whose data `holds` the changed node. A write marks a query fresh, so the others are left alone and a query that was waiting for a refetch stays stale.
+ */
+function patchHolding<T>(
+	queryClient: QueryClient,
+	queryKey: readonly unknown[],
+	holds: (data: T) => boolean,
+	apply: (data: T) => T,
+): void
+{
+	for (const [key, data] of queryClient.getQueriesData<T | null>(
+		{
+			queryKey,
+		},
+	))
+	{
+		if (data === undefined || data === null || !holds(data))
+		{
+			continue;
+		}
+		const stale = queryClient.getQueryState(key)?.isInvalidated === true;
+		queryClient.setQueryData<T>(key, apply(data));
+		if (stale)
+		{
+			void queryClient.invalidateQueries(
+				{
+					queryKey: key,
+					exact: true,
+					refetchType: "none",
+				},
+			);
+		}
+	}
+}
+
+/**
  * Write a saved node's text, as the server answered it, into every cached copy: its detail entry, its row in each
  * children list, its link in each ancestor chain, its original's rows and mirrors when it is a mirror, and its rows
  * and crumbs in each Backlinks and Found Dates list. Nothing that only shows the node needs a refetch after a save.
@@ -612,49 +647,41 @@ export function applySavedText(queryClient: QueryClient, saved: NodeResponse): v
 		patchCachedNode(queryClient, source, text);
 		patchMirrors(queryClient, source, (node) => (node.id === saved.id ? node : text(node)));
 	}
-	queryClient.setQueriesData<NodeResponse[]>(
-		{
-			queryKey: [...nodeKeys.all, "ancestors"],
-		},
-		(chain) =>
-			chain?.some((node) => node.id === saved.id)
-				? chain.map((node) => (node.id === saved.id ? withSavedText(node, saved) : node))
-				: chain,
+	patchHolding<NodeResponse[]>(
+		queryClient,
+		[...nodeKeys.all, "ancestors"],
+		(chain) => chain.some((node) => node.id === saved.id),
+		(chain) => chain.map((node) => (node.id === saved.id ? withSavedText(node, saved) : node)),
 	);
 	const ids = new Set([saved.id, source]);
-	queryClient.setQueriesData<BacklinksResponse | null>(
+	const inCrumbs = (crumbs: readonly BacklinkCrumb[]) => crumbs.some((crumb) => ids.has(crumb.id));
+	patchHolding<BacklinksResponse>(
+		queryClient,
+		[...nodeKeys.all, "backlinks"],
+		({items}) => items.some((item) => ids.has(item.sourceId) || inCrumbs(item.crumbs)),
+		(response) => (
 		{
-			queryKey: [...nodeKeys.all, "backlinks"],
-		},
-		(response) =>
-			response?.items === undefined
-				? response
-				:
-					{
-						...response,
-						items: response.items.map((item) => (
-						{
-							...item,
-							node: ids.has(item.sourceId) ? text(item.node) : item.node,
-							crumbs: renameCrumbs(item.crumbs, ids, saved.name),
-						})),
-					},
+			...response,
+			items: response.items.map((item) => (
+			{
+				...item,
+				node: ids.has(item.sourceId) ? text(item.node) : item.node,
+				crumbs: renameCrumbs(item.crumbs, ids, saved.name),
+			})),
+		}),
 	);
-	queryClient.setQueriesData<FoundDatesResponse>(
+	patchHolding<FoundDatesResponse>(
+		queryClient,
+		FOUND_DATES_KEY,
+		({items}) => items.some((item) => ids.has(item.node.id) || inCrumbs(item.crumbs)),
+		({items}) => (
 		{
-			queryKey: FOUND_DATES_KEY,
-		},
-		(response) =>
-			response === undefined
-				? response
-				:
-					{
-						items: response.items.map((item) => (
-						{
-							node: ids.has(item.node.id) ? text(item.node) : item.node,
-							crumbs: renameCrumbs(item.crumbs, ids, saved.name),
-						})),
-					},
+			items: items.map((item) => (
+			{
+				node: ids.has(item.node.id) ? text(item.node) : item.node,
+				crumbs: renameCrumbs(item.crumbs, ids, saved.name),
+			})),
+		}),
 	);
 }
 
