@@ -13,7 +13,7 @@
 	"dependencies":
 	{
 		"@cloudflare/workers-oauth-provider": "^1.5.0",
-		"@modelcontextprotocol/sdk": "^1.32.2",
+		"@modelcontextprotocol/sdk": "^1.32.3",
 		"@outlinedb/mcp": "workspace:*",
 		"@outlinedb/shared": "workspace:*",
 		"@outlinedb/web": "workspace:*",
