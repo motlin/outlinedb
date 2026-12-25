@@ -1,4 +1,5 @@
 import {nodeContent, nodeMetadata} from "../db/schema.js";
+import {effectiveCompletedAt} from "../cache/effective-completion.js";
 import {notAMirror} from "../cache/mirror-text.js";
 import {FAR_FUTURE_DATE} from "../temporal/constants.js";
 import type {SQL} from "drizzle-orm";
@@ -91,11 +92,11 @@ export function buildSearchConditions(parsed: ParsedQuery): SearchConditions
 	// Completion filter - requires metadata join
 	if (parsed.isComplete === true)
 	{
-		metadataConditions.push(isNotNull(nodeMetadata.completedAt));
+		metadataConditions.push(isNotNull(effectiveCompletedAt(nodeContent.id, nodeMetadata.completedAt)));
 	}
 	else if (parsed.isComplete === false)
 	{
-		metadataConditions.push(isNull(nodeMetadata.completedAt));
+		metadataConditions.push(isNull(effectiveCompletedAt(nodeContent.id, nodeMetadata.completedAt)));
 	}
 
 	// Date filter - last-changed:Nd means modifiedAt within last N days - requires metadata join

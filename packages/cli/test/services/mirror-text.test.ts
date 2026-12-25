@@ -1,9 +1,9 @@
 import {expect, describe, beforeEach, beforeAll, vi, it, afterEach, afterAll} from "vite-plus/test";
 import {CacheService, NodeTreeReader, PathBuilder} from "@outlinedb/shared/cache";
-import {nodeContent} from "@outlinedb/shared/db";
+import {nodeContent, nodeMetadata} from "@outlinedb/shared/db";
 import {buildSearchConditions, parseSearchQuery} from "@outlinedb/shared/search";
 import {FAR_FUTURE_DATE, systemTimeAt} from "@outlinedb/shared/temporal";
-import {and} from "drizzle-orm";
+import {and, eq, inArray} from "drizzle-orm";
 import {cleanupTestDatabase, createInMemoryTestDatabase, nodeFixtures, seedTestData} from "../db/migration-helper.js";
 import type {TestDatabase} from "../db/migration-helper.js";
 import {createTestNode} from "../helpers/node-fixtures.js";
@@ -308,6 +308,70 @@ describe("mirror text comes from the original", () =>
 						id: "orig",
 					},
 				],
+			},
+		);
+	});
+
+	it("matches is:complete by the original's completion, never the mirror's own", () =>
+	{
+		const setCompleted = (nodeId: string, completedAt: Date | null) =>
+		{
+			testDatabase.db
+				.update(nodeMetadata)
+				.set(
+					{
+						completedAt,
+					},
+				)
+				.where(eq(nodeMetadata.nodeId, nodeId))
+				.run();
+		};
+		const matchingIds = (query: string) =>
+			testDatabase.db
+				.select(
+					{
+						id: nodeContent.id,
+					},
+				)
+				.from(nodeContent)
+				.innerJoin(nodeMetadata, eq(nodeMetadata.nodeId, nodeContent.id))
+				.where(
+					and(
+						inArray(nodeContent.id, ["orig", "mir"]),
+						...buildSearchConditions(parseSearchQuery(query)).metadataConditions,
+					),
+				)
+				.orderBy(nodeContent.id)
+				.all()
+				.map(({id}) => id);
+		const search = () => (
+		{
+			complete: matchingIds("is:complete"),
+			open: matchingIds("is:incomplete"),
+		});
+
+		setCompleted("orig", NOW);
+		const originalCompleted = search();
+		setCompleted("orig", null);
+		setCompleted("mir", NOW);
+
+		expect(
+			{
+				originalCompleted,
+				onlyMirrorCompleted: search(),
+			},
+		).toStrictEqual(
+			{
+				originalCompleted:
+				{
+					complete: ["mir", "orig"],
+					open: [],
+				},
+				onlyMirrorCompleted:
+				{
+					complete: [],
+					open: ["mir", "orig"],
+				},
 			},
 		);
 	});
