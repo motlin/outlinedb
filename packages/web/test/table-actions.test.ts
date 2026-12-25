@@ -320,9 +320,10 @@ describe("table actions", () =>
 		]);
 	});
 
-	it("moves a body row up, a header column right, and ignores a move past the end", async () =>
+	it("moves a body row up or down, a header column right, and ignores a move past the end", async () =>
 	{
 		await moveCell(deps(), located("p0"), "up");
+		await moveCell(deps(), located("a0"), "down");
 		await moveCell(deps(), located("h0"), "down");
 		const stayed = await moveCell(deps(), located("a0"), "up");
 		expect(
@@ -334,9 +335,10 @@ describe("table actions", () =>
 			{
 				calls: [
 					["move", "p", "t", 1],
-					["move", "h0", "h", 1],
-					["move", "a0", "a", 1],
-					["move", "p0", "p", 1],
+					["move", "a", "t", 3],
+					["move", "h0", "h", 2],
+					["move", "a0", "a", 2],
+					["move", "p0", "p", 2],
 				],
 				stayed: false,
 			},

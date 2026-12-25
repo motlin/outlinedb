@@ -417,6 +417,8 @@ export async function moveCell(deps: TableDeps, location: CellLocation, directio
 	{
 		return false;
 	}
+	// A move's slot counts the row or cell itself, which still holds its old place.
+	const slot = plan.to > plan.from ? plan.to + 1 : plan.to;
 	await deps.batch(() =>
 	{
 		if (plan.kind === "row")
@@ -424,7 +426,7 @@ export async function moveCell(deps: TableDeps, location: CellLocation, directio
 			const entry = grid.rows[plan.from];
 			if (entry !== undefined)
 			{
-				deps.move(entry.row.id, grid.table.id, plan.to);
+				deps.move(entry.row.id, grid.table.id, slot);
 			}
 			return;
 		}
@@ -433,7 +435,7 @@ export async function moveCell(deps: TableDeps, location: CellLocation, directio
 			const cell = entry.cells[plan.from];
 			if (cell !== undefined)
 			{
-				deps.move(cell.id, entry.row.id, plan.to);
+				deps.move(cell.id, entry.row.id, slot);
 			}
 		}
 	});
