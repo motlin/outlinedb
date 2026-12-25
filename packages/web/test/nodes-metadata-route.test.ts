@@ -6,6 +6,7 @@ import type {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import type {WorkflowyNode} from "@outlinedb/shared/types";
 import type {AppEnv, ServerContext} from "../src/server/context.js";
 import {mirrorAccountContext} from "./helpers/mirror-account.js";
+import {BacklinksResponseSchema} from "../src/server/ops/schemas.js";
 import {httpAppFor} from "./http-app-for.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
 import {recordRelationships} from "../../shared/test/helpers/record-relationships.js";
@@ -806,6 +807,52 @@ describe("PATCH /api/v1/nodes/:id metadata in mirror mode", () =>
 					dates: false,
 				},
 				calls: NO_UPSTREAM_CALLS,
+			},
+		);
+	});
+
+	it("answers a save that removes the edited backlink row itself with the row's source", async () =>
+	{
+		const target = "11111111-2222-3333-4444-0123456789ab";
+		const {request, cacheService} = setup(true);
+		cacheService.insertNode(apiNode(target), null);
+		vi.setSystemTime(WRITE_MS);
+		await request(
+			"PATCH",
+			"/nodes/n1",
+			{
+				name: `<a href="https://workflowy.com/#/${target.slice(-12)}">t</a>`,
+			},
+		);
+		const {body} = await request("GET", `/nodes/${target}/backlinks`);
+		const [item] = BacklinksResponseSchema.parse(body).items;
+		vi.setSystemTime(WRITE_MS + 1000);
+
+		const res = await request(
+			"PATCH",
+			`/nodes/${item.node.id}`,
+			{
+				name: "L",
+			},
+		);
+
+		expect(res).toStrictEqual(
+			{
+				status: 200,
+				body:
+				{
+					node:
+					{
+						...dto("n1", null, null),
+						name: "L",
+						modifiedAt: WRITE_MS / 1000 + 1,
+					},
+					effects:
+					{
+						backlinkTargets: [target],
+						dates: false,
+					},
+				},
 			},
 		);
 	});

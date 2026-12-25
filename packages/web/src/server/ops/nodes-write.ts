@@ -445,7 +445,9 @@ export const nodesUpdate = defineOp(
 				(name !== undefined || note !== undefined) && backlinksNeedSync(ctx, sourceId, beforeText, afterText)
 					? writer.local.syncBacklinks([sourceId])
 					: undefined;
-			const node = await readNodeDto(ctx, id);
+			// Dropping a backlink row's own link removes that row: its source holds the saved text.
+			const rowRemoved = synced?.deleted.some((item) => item.id === id) === true;
+			const node = await readNodeDto(ctx, rowRemoved ? sourceId : id);
 			if (node === undefined)
 			{
 				return fail(
