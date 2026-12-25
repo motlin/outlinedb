@@ -618,6 +618,7 @@ export function EditableNote({
 	);
 	const {applyInlineToggle, applyLatestColor, applyColorToggle} = useInlineFormat(
 		{
+			hostRef: contentRef,
 			editorRef: contentRef,
 			active: true,
 			read: readNote,

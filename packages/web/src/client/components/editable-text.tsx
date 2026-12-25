@@ -282,7 +282,7 @@ function EditingText({
 			if (editingId === nodeId && editingCaretOffset !== null)
 			{
 				placeSelectionAtTextOffsets(
-					host,
+					nameTextElement(host),
 					editingCaretOffset,
 					editingCaretEnd ?? editingCaretOffset,
 					editingCaretReversed,
@@ -621,6 +621,7 @@ function EditingText({
 	const readNameHtml = useCallback(() => serializeEditorHtml(contentRef.current?.innerHTML ?? ""), [contentRef]);
 	const {applyInlineToggle, applyLatestColor, applyColorToggle} = useInlineFormat(
 		{
+			hostRef,
 			editorRef: contentRef,
 			active: isEditing,
 			read: readNameHtml,
@@ -1647,7 +1648,7 @@ function EditingText({
 		}
 		content.focus();
 		const start = editingCaretOffset ?? Number.MAX_SAFE_INTEGER;
-		placeSelectionAtTextOffsets(content, start, editingCaretEnd ?? start, editingCaretReversed);
+		placeSelectionAtTextOffsets(nameTextElement(content), start, editingCaretEnd ?? start, editingCaretReversed);
 		releaseEditing();
 	});
 

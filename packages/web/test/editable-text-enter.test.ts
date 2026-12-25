@@ -60,6 +60,7 @@ const {act, createElement} = await import("react");
 const {createRoot} = await import("react-dom/client");
 const {QueryClient, QueryClientProvider} = await import("@tanstack/react-query");
 const {editableText} = await import("../src/client/components/editable-text-content.js");
+const {isMacPlatform} = await import("../src/client/editable-text-keys.js");
 const {nodeKeys} = await import("../src/client/node-cache.js");
 const {EMPTY_PREFERENCES, preferenceKeys} = await import("../src/client/hooks/use-preferences.js");
 const {useOutlineStore} = await import("../src/client/stores/outline.js");
@@ -394,6 +395,61 @@ describe("EditableText Enter", () =>
 				editingId: null,
 				selected: ["alice"],
 				focusReleased: true,
+			},
+		);
+	});
+
+	it("gives the next typed character the bold that the bold shortcut made pending at the caret, and drops the pending format on blur", () =>
+	{
+		const content = renderEditedAlice();
+		const pressBold = () =>
+		{
+			content.dispatchEvent(
+				new KeyboardEvent(
+					"keydown",
+					{
+						key: "b",
+						code: "KeyB",
+						metaKey: isMacPlatform(),
+						ctrlKey: !isMacPlatform(),
+						bubbles: true,
+						cancelable: true,
+					},
+				),
+			);
+		};
+		const type = (data: string): boolean =>
+		{
+			const event = new InputEvent(
+				"beforeinput",
+				{
+					inputType: "insertText",
+					data,
+					bubbles: true,
+					cancelable: true,
+				},
+			);
+			content.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		const handled: boolean[] = [];
+		act(() =>
+		{
+			pressBold();
+			handled.push(type("z"));
+			pressBold();
+			content.dispatchEvent(new FocusEvent("blur"));
+			handled.push(type("y"));
+		});
+		expect(
+			{
+				handled,
+				html: content.innerHTML,
+			},
+		).toStrictEqual(
+			{
+				handled: [true, false],
+				html: '<span class="innerContentContainer">alice<b>z</b></span>',
 			},
 		);
 	});

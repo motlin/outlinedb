@@ -43,6 +43,9 @@ export function insertWithPendingFormat(
 
 interface InlineFormatOptions
 {
+	/** The contenteditable element, which receives the editor's input and focus events. */
+	hostRef: RefObject<HTMLElement | null>;
+	/** The element whose text is formatted: the host itself, or the name's span inside it. */
 	editorRef: RefObject<HTMLElement | null>;
 	/** The editor is mounted and editable. */
 	active: boolean;
@@ -59,7 +62,7 @@ interface InlineFormatOptions
  * whole range and stays selected; a collapsed caret makes the format pending (`WF.AppPendingInlineFormat`)
  * so the next typed character carries it. Pending formats clear on blur and when the caret moves.
  */
-export function useInlineFormat({editorRef, active, read, render, onChange}: InlineFormatOptions)
+export function useInlineFormat({hostRef, editorRef, active, read, render, onChange}: InlineFormatOptions)
 {
 	const io = useRef(
 		{
@@ -199,8 +202,8 @@ export function useInlineFormat({editorRef, active, read, render, onChange}: Inl
 
 	useEffect(() =>
 	{
-		const element = editorRef.current;
-		if (!active || element === null)
+		const host = hostRef.current;
+		if (!active || host === null)
 		{
 			// oxlint-disable-next-line unicorn/no-useless-undefined -- consistent-return needs a value beside the cleanup return
 			return undefined;
@@ -215,8 +218,9 @@ export function useInlineFormat({editorRef, active, read, render, onChange}: Inl
 		};
 		const onBeforeInput = (event: InputEvent) =>
 		{
+			const element = editorRef.current;
 			const {attrs, at, color} = pending.current;
-			if (attrs.size === 0 && color === undefined)
+			if (element === null || (attrs.size === 0 && color === undefined))
 			{
 				return;
 			}
@@ -232,14 +236,14 @@ export function useInlineFormat({editorRef, active, read, render, onChange}: Inl
 			placeCaretAtTextOffset(element, at + event.data.length);
 			io.current.onChange(html);
 		};
-		element.addEventListener("beforeinput", onBeforeInput);
-		element.addEventListener("blur", clear);
+		host.addEventListener("beforeinput", onBeforeInput);
+		host.addEventListener("blur", clear);
 		return () =>
 		{
-			element.removeEventListener("beforeinput", onBeforeInput);
-			element.removeEventListener("blur", clear);
+			host.removeEventListener("beforeinput", onBeforeInput);
+			host.removeEventListener("blur", clear);
 		};
-	}, [active, editorRef]);
+	}, [active, editorRef, hostRef]);
 
 	return {
 		applyInlineToggle,
