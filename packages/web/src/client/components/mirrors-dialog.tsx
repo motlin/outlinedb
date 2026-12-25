@@ -5,10 +5,11 @@ import {useNodeNavigation} from "../navigation.js";
 import {readJson} from "../read-json.js";
 import {useOutlineStore} from "../stores/outline.js";
 import {useDeleteNode} from "../hooks/use-nodes.js";
+import {captureOutlineView} from "../undo-batch.js";
 import {LeftCollapsingCrumbs} from "./breadcrumbs.js";
 import {DialogCloseButton, DialogShell} from "./dialog-shell.js";
 import {FaIcon} from "./fa-icons.js";
-import {deletionOrder, lodashTruncate} from "./mirrors-dialog-model.js";
+import {deleteAllLocations, lodashTruncate} from "./mirrors-dialog-model.js";
 import type {MirrorLocation, MirrorsResponse} from "../../node-types.js";
 
 export type {MirrorLocation, MirrorsResponse} from "../../node-types.js";
@@ -114,25 +115,11 @@ export function MirrorsDialogHost()
 		return null;
 	}
 	const {data} = loaded;
-	const deleteAll = async () =>
+	const deleteAll = () =>
 	{
-		for (const id of deletionOrder(data))
-		{
-			// oxlint-disable-next-line no-await-in-loop -- the mirrors go before the original
-			await new Promise<void>((resolve) =>
-			{
-				deleteNode.mutate(
-					id,
-					{
-						onSettled: () =>
-						{
-							resolve();
-						},
-					},
-				);
-			});
-		}
 		close();
+		// The delete's own error notification reports a failure.
+		deleteAllLocations(data, deleteNode.mutateAsync, captureOutlineView).catch(() => {});
 	};
 	return (
 		<DialogShell onClose={close}>
@@ -154,10 +141,7 @@ export function MirrorsDialogHost()
 						}}
 					/>
 				)}
-				onDeleteAll={() =>
-				{
-					void deleteAll();
-				}}
+				onDeleteAll={deleteAll}
 			/>
 			<DialogCloseButton onClose={close} />
 		</DialogShell>

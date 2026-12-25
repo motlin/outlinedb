@@ -210,7 +210,15 @@ async function answer(url: string, init: RequestInit | undefined): Promise<Respo
 		recordWrite(id, [parent]);
 		return Response.json(
 			{
-				deletedId: id,
+				deleted:
+				{
+					id,
+					from:
+					{
+						parentId: parent,
+						index: 0,
+					},
+				},
 				promotions: [],
 			},
 		);

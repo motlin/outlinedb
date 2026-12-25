@@ -210,7 +210,15 @@ function stubServer(server: FakeServer, latency: number): void
 			server.requests.push(`delete ${id}`);
 			reply =
 			{
-				deletedId: id,
+				deleted:
+				{
+					id,
+					from:
+					{
+						parentId: "p",
+						index: 0,
+					},
+				},
 				promotions: [],
 			};
 		}

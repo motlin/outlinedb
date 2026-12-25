@@ -2603,7 +2603,15 @@ describe("nodes standalone op", () =>
 					ok: true,
 					value:
 					{
-						deletedId: "a",
+						deleted:
+						{
+							id: "a",
+							from:
+							{
+								parentId: "p",
+								index: 0,
+							},
+						},
 						promotions: [],
 					},
 				},

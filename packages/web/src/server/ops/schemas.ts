@@ -161,8 +161,15 @@ const SlotSchema = z.strictObject(
  */
 export const DeleteEffectsSchema = z.strictObject(
 	{
-		/** The requested node, or null when it was promoted instead. */
-		deletedId: z.string().nullable(),
+		/** The requested node with the slot it had, or null when it was promoted instead. */
+		deleted: z
+			.strictObject(
+				{
+					id: z.string(),
+					from: SlotSchema,
+				},
+			)
+			.nullable(),
 		promotions: z.array(
 			z.strictObject(
 				{

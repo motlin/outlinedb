@@ -3,6 +3,7 @@ import {createElement} from "react";
 import {renderToStaticMarkup} from "react-dom/server";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {DeleteEffects, NodeResponse} from "../src/node-types.js";
+import {deleteAllLocations} from "../src/client/components/mirrors-dialog-model.js";
 import {nodeKeys, patchCachedNode} from "../src/client/node-cache.js";
 import {recordOp, runInUndoBatch} from "../src/client/undo-batch.js";
 import {previewUndoOps} from "../src/client/undo-cache.js";
@@ -208,7 +209,18 @@ beforeEach(() =>
 			return Promise.resolve(
 				Response.json(
 					{
-						deletedId: promotions.length === 0 ? url.split("/").at(-1) : null,
+						deleted:
+							promotions.length === 0
+								?
+									{
+										id: url.split("/").at(-1),
+										from:
+										{
+											parentId: "elsewhere",
+											index: 4,
+										},
+									}
+								: null,
 						promotions,
 					},
 				),
@@ -253,6 +265,44 @@ describe("mutation hooks record undo ops", () =>
 				parentId: "p",
 				index: 1,
 			},
+		]);
+	});
+
+	it("deletes every location in one undo step, taking the slot of a row the cache does not hold from the reply", async () =>
+	{
+		const queryClient = seeded();
+		const location = (id: string, isOriginal: boolean) => (
+		{
+			id,
+			isOriginal,
+			path: [],
+		});
+		await deleteAllLocations(
+			{
+				originalId: "b",
+				nodeName: "beta",
+				mirrors: [location("b", true), location("m", false)],
+			},
+			captureHooks(queryClient).remove.mutateAsync,
+			() => view,
+		);
+		await queryClientIdle(queryClient);
+		expect([undoHistory.popUndo()?.ops, undoHistory.canUndo]).toStrictEqual([
+			[
+				{
+					kind: "undelete",
+					nodeId: "b",
+					parentId: "p",
+					index: 1,
+				},
+				{
+					kind: "undelete",
+					nodeId: "m",
+					parentId: "elsewhere",
+					index: 4,
+				},
+			],
+			false,
 		]);
 	});
 

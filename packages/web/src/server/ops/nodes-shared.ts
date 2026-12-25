@@ -411,7 +411,13 @@ export function deleteEffects(ctx: ServerContext, id: string, plan: LocalDeleteP
 		};
 	};
 	return {
-		deletedId: plan.promotions.some(({originalId}) => originalId === id) ? null : id,
+		deleted: plan.promotions.some(({originalId}) => originalId === id)
+			? null
+			:
+				{
+					id,
+					from: slotOf(id),
+				},
 		promotions: plan.promotions.map(({originalId, mirrorId}) => (
 		{
 			originalId,

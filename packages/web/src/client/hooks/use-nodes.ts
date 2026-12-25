@@ -1515,9 +1515,11 @@ export function useDeleteNode()
 		},
 	);
 	const mutate = useUndoableMutate(mutation.mutate, deleteUndos, planDelete);
+	const mutateAsync = useUndoableMutateAsync(mutation.mutateAsync, deleteUndos, planDelete);
 	return {
 		...mutation,
 		mutate,
+		mutateAsync,
 	};
 }
 

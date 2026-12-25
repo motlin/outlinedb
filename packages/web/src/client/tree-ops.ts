@@ -1517,9 +1517,9 @@ export function toUndoOps(mutation: UndoableMutation, queryClient: QueryClient):
 }
 
 /**
- * The undo ops of a delete or detach from its reply: `deleted` is the requested row's own delete, read from the cache before it went. A row that was promoted into a mirror's slot moved there, and the mirror is what was deleted. Undo runs these backwards: it restores the row, moves each original back in slot order, then restores the mirrors in slot order.
+ * The undo ops of a delete or detach from its reply: `cached` is the requested row's own delete, read from the cache before it went, and empty for a row the cache did not hold (a mirror in a list never opened), whose slot the reply has. A row that was promoted into a mirror's slot moved there, and the mirror is what was deleted. Undo runs these backwards: it restores the row, moves each original back in slot order, then restores the mirrors in slot order.
  */
-export function deleteEffectOps({deletedId, promotions}: DeleteEffects, deleted: readonly UndoOp[]): UndoOp[]
+export function deleteEffectOps({deleted, promotions}: DeleteEffects, cached: readonly UndoOp[]): UndoOp[]
 {
 	return [
 		...promotions
@@ -1539,7 +1539,17 @@ export function deleteEffectOps({deletedId, promotions}: DeleteEffects, deleted:
 				from,
 				to,
 			})),
-		...(deletedId === null ? [] : deleted),
+		...(deleted === null
+			? []
+			: cached.length > 0
+				? cached
+				: [
+						{
+							kind: "delete" as const,
+							nodeId: deleted.id,
+							...deleted.from,
+						},
+					]),
 	];
 }
 
