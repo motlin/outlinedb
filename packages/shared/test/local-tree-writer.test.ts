@@ -1521,4 +1521,33 @@ describe("LocalTreeWriter", () =>
 			),
 		).toThrow("Node a is not deleted");
 	});
+
+	it("puts each new backlink first in the target's references root", () =>
+	{
+		const {database, writer, siblings} = setup();
+		database
+			.update(nodeContent)
+			.set(
+				{
+					name: '<a href="https://workflowy.com/#/00000000000f">t</a>',
+				},
+			)
+			.where(inArray(nodeContent.id, ["a", "b", "c1"]))
+			.run();
+		const target = "00000000-0000-4000-8000-00000000000f";
+		writer.createAt(
+			{
+				id: target,
+				name: "t",
+				parentId: "q",
+				index: 0,
+			},
+		);
+
+		const created = ["a", "b", "c1"].flatMap((source) => writer.syncBacklinks([source]).created);
+
+		const sourceOf = new Map(created.map(({id, sourceId}) => [id, sourceId]));
+		const [root] = siblings(target);
+		expect(siblings(root?.id ?? "").map(({id}) => sourceOf.get(id))).toStrictEqual(["c1", "b", "a"]);
+	});
 });

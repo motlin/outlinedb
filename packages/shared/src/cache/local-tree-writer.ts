@@ -1681,6 +1681,8 @@ export class LocalTreeWriter
 					}
 					rootOf.set(targetId, rootId);
 					const itemId = this.generateId();
+					// Loaded before the insert, which would otherwise put the item in the order a second time.
+					const items = pending.order(rootId);
 					this.insertNode(
 						pending,
 						unitOfWork,
@@ -1691,7 +1693,7 @@ export class LocalTreeWriter
 							orderKey: null,
 						},
 					);
-					pending.order(rootId).unshift(itemId);
+					items.unshift(itemId);
 					pending.markPlaced(itemId);
 					pending.touch(itemId, "mirror");
 					tx.insert(mirrors)
