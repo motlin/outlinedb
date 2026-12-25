@@ -510,6 +510,63 @@ export function planTableBackspaceAtStart(input: {
 	);
 }
 
+export interface CellsDeletePlan
+{
+	/** In the order to run them: last to first, so that undoing them restores every slot exactly. */
+	ops: (["clear", cellId: string, rowId: string, index: number] | ["row", rowId: string])[];
+	needsConfirm: boolean;
+	focus: CellFocus;
+}
+
+/**
+ * Deleting a selection of cells: each cell is cleared in place, so the columns keep their places, and a body row left
+ * with only empty cells goes. The header row always stays. The caret goes above the last cleared cell.
+ */
+export function planCellsDelete(rows: readonly DeleteRow[], selectedIds: ReadonlySet<string>): CellsDeletePlan
+{
+	const touched = rows.flatMap((row, rowIndex) =>
+	{
+		const cols = row.cells.flatMap((cell, col) => (selectedIds.has(cell.id) ? [col] : []));
+		return cols.length === 0
+			? []
+			: [
+					{
+						row,
+						rowIndex,
+						cols,
+						goes: rowIndex > 0 && row.cells.every((cell) => cell.empty || selectedIds.has(cell.id)),
+					},
+				];
+	});
+	const gone = new Set(touched.filter(({goes}) => goes).map(({rowIndex}) => rowIndex));
+	const last = touched.at(-1);
+	let focusRow = Math.max(0, (last?.rowIndex ?? 0) - 1);
+	while (gone.has(focusRow))
+	{
+		focusRow -= 1;
+	}
+	return {
+		ops: touched
+			.toReversed()
+			.flatMap(({row, cols, goes}): CellsDeletePlan["ops"] =>
+				goes
+					? [["row", row.id]]
+					: cols
+							.toReversed()
+							.flatMap((col): CellsDeletePlan["ops"] =>
+								row.cells[col] === undefined ? [] : [["clear", row.cells[col].id, row.id, col]],
+							),
+			),
+		needsConfirm: touched.some(({row}) => row.cells.some((cell) => selectedIds.has(cell.id) && cell.hasChildren)),
+		focus:
+		{
+			row: focusRow,
+			col: (last?.goes === true ? last.cols[0] : last?.cols.at(-1)) ?? 0,
+			caret: "start",
+		},
+	};
+}
+
 /** ⇧⌘D: copy the cell at `col` of every row to `col + 1`. */
 export function planDuplicateColumn(
 	rows: readonly

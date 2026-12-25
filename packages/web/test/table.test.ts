@@ -11,6 +11,7 @@ import
 	planAddRow,
 	planTableBackspaceAtStart,
 	planCellDelete,
+	planCellsDelete,
 	planCellEnter,
 	planCellKey,
 	planCellMove,
@@ -772,6 +773,70 @@ describe("structural cell edits", () =>
 				},
 			},
 		);
+	});
+
+	it("deleting a block of cells recreates each one empty, last to first, with the caret above the last", () =>
+	{
+		const grid = ["h", "a", "b"].map((id) => (
+		{
+			id,
+			cells: [0, 1, 2].map((col) => (
+			{
+				id: `${id}${col}`,
+				empty: false,
+				hasChildren: false,
+			})),
+		}));
+		expect(
+			[
+				["a0", "a1", "b0", "b1"],
+				["a0", "a1", "a2", "b0", "b1", "b2"],
+				["h0", "h1", "h2"],
+			].map((ids) => planCellsDelete(grid, new Set(ids))),
+		).toStrictEqual([
+			{
+				ops: [
+					["clear", "b1", "b", 1],
+					["clear", "b0", "b", 0],
+					["clear", "a1", "a", 1],
+					["clear", "a0", "a", 0],
+				],
+				needsConfirm: false,
+				focus:
+				{
+					row: 1,
+					col: 1,
+					caret: "start",
+				},
+			},
+			{
+				ops: [
+					["row", "b"],
+					["row", "a"],
+				],
+				needsConfirm: false,
+				focus:
+				{
+					row: 0,
+					col: 0,
+					caret: "start",
+				},
+			},
+			{
+				ops: [
+					["clear", "h2", "h", 2],
+					["clear", "h1", "h", 1],
+					["clear", "h0", "h", 0],
+				],
+				needsConfirm: false,
+				focus:
+				{
+					row: 0,
+					col: 2,
+					caret: "start",
+				},
+			},
+		]);
 	});
 
 	it("deleting a body cell whose neighbours are all empty deletes the row", () =>

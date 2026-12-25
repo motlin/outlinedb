@@ -16,8 +16,18 @@ vi.mock("../src/client/stores/outline.js", () => (
 
 const {nodeKeys} = await import("../src/client/node-cache.js");
 const {locateCell} = await import("../src/client/table-cache.js");
-const {addColumn, addRow, cellBackspace, cellDelete, cellEnter, duplicateColumn, moveCell, structureTable} =
-	await import("../src/client/table-actions.js");
+const
+{
+	addColumn,
+	addRow,
+	cellBackspace,
+	cellDelete,
+	cellEnter,
+	duplicateColumn,
+	moveCell,
+	selectedCellsDelete,
+	structureTable,
+} = await import("../src/client/table-actions.js");
 import type {TableDeps} from "../src/client/table-actions.js";
 
 function node(id: string, parentId: string | null, priority: number, over: Partial<NodeResponse> = {}): NodeResponse
@@ -254,6 +264,62 @@ describe("table actions", () =>
 				},
 			],
 			["focus", "h1", "start"],
+		]);
+	});
+
+	it("deleting selected cells asks about nested items, then clears each cell in place", async () =>
+	{
+		const cleared = await selectedCellsDelete(deps(), ["h1", "a1"]);
+		const mixed = await selectedCellsDelete(deps(), ["a", "a1"]);
+		confirmAnswer = false;
+		const declined = await selectedCellsDelete(deps(), ["a0", "a1"]);
+		const question = [
+			"confirm",
+			"Some cells contain nested items. If you delete these cells, their nested items will be deleted too.",
+		];
+		expect(
+			{
+				handled: [cleared, mixed, declined],
+				calls,
+			},
+		).toStrictEqual(
+			{
+				handled: [true, false, true],
+				calls: [
+					question,
+					["remove", "a1"],
+					[
+						"create",
+						{
+							id: "new1",
+							parent_id: "a",
+							name: "",
+							index: 1,
+						},
+					],
+					["remove", "h1"],
+					[
+						"create",
+						{
+							id: "new2",
+							parent_id: "h",
+							name: "",
+							index: 1,
+						},
+					],
+					["focus", "new2", "start"],
+					question,
+				],
+			},
+		);
+	});
+
+	it("deleting every cell of a row deletes the row", async () =>
+	{
+		await selectedCellsDelete(deps(), ["p0", "p1"]);
+		expect(calls).toStrictEqual([
+			["remove", "p"],
+			["focus", "a0", "start"],
 		]);
 	});
 

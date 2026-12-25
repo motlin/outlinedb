@@ -97,6 +97,16 @@ function asTreeNode(node: NodeResponse, children: TableTreeNode[]): TableTreeNod
 	};
 }
 
+/** The table whose cells `ids` all are, or null when they are not all cells of one renderable table. */
+export function cellSelectionGrid(queryClient: QueryClient, ids: readonly string[]): TableGrid | null
+{
+	const grids = ids.map((id) => locateCell(queryClient, id)?.grid ?? null);
+	const [first] = grids;
+	return first === undefined || first === null || grids.some((grid) => grid?.table.id !== first.table.id)
+		? null
+		: first;
+}
+
 /** The table as `planTableOn` / `planTableOff` read it: rows, cells, and a stand-in child for a cell with children. */
 export function treeForPlan(grid: TableGrid): TableTreeNode
 {

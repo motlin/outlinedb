@@ -1865,7 +1865,7 @@ export function useCommandRegistry(): CommandRegistry
 				}
 				if (hasItemSelection())
 				{
-					deleteSelectedItems(queryClient, ctx.items, deleteNodeMutation.mutate, navigate);
+					deleteSelectedItems(queryClient, ctx.items, tableDeps(), navigate);
 					return;
 				}
 				const [nodeId] = ctx.items;

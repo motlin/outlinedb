@@ -1,7 +1,7 @@
 // Executes the table planners from table.ts against the outline: creates, deletes and moves go through the node
 // mutations, and the caret follows the plan's focus. Pure over `TableDeps`, so tests drive it with fakes.
 import type {QueryClient} from "@tanstack/react-query";
-import {readGrid, treeForPlan} from "./table-cache.js";
+import {cellSelectionGrid, readGrid, treeForPlan} from "./table-cache.js";
 import type {CellLocation, TableGrid} from "./table-cache.js";
 import
 {
@@ -9,6 +9,7 @@ import
 	planAddColumn,
 	planAddRow,
 	planCellDelete,
+	planCellsDelete,
 	planCellEnter,
 	planCellMove,
 	planDuplicateColumn,
@@ -283,6 +284,68 @@ export async function cellDelete(
 		},
 	);
 	await runCellDelete(deps, grid, plan);
+}
+
+/**
+ * Deletes selected cells as `planCellsDelete` says, asking first about nested items unless `confirm` is false (a cut
+ * never asks). Returns false, having done nothing, when the selection is not all cells of one table.
+ */
+export async function selectedCellsDelete(
+	deps: TableDeps,
+	ids: readonly string[],
+	{
+		confirm = true,
+	}:
+	{
+		confirm?: boolean;
+	} = {},
+): Promise<boolean>
+{
+	const grid = cellSelectionGrid(deps.queryClient, ids);
+	if (grid === null)
+	{
+		return false;
+	}
+	const nested = new Set(
+		grid.rows.flatMap(({cells}) => cells.filter((cell) => cell.hasChildren === true).map(({id}) => id)),
+	);
+	const plan = planCellsDelete(
+		deleteRows(grid, (id) => nested.has(id)),
+		new Set(ids),
+	);
+	if (confirm && plan.needsConfirm && !(await deps.confirm(NESTED_DELETE_MESSAGE)))
+	{
+		return true;
+	}
+	await deps.batch(() =>
+	{
+		const replacements = new Map<string, string>();
+		for (const op of plan.ops)
+		{
+			deps.remove(op[1]);
+			if (op[0] === "row")
+			{
+				continue;
+			}
+			const [, cellId, rowId, index] = op;
+			const id = newId(deps);
+			replacements.set(cellId, id);
+			deps.create(
+				{
+					id,
+					parent_id: rowId,
+					name: "",
+					index,
+				},
+			);
+		}
+		const focusId = cellIdAt(grid, plan.focus.row, plan.focus.col);
+		if (focusId !== undefined)
+		{
+			deps.focus(replacements.get(focusId) ?? focusId, plan.focus.caret);
+		}
+	});
+	return true;
 }
 
 /** Backspace at the start of a cell: delete it only when it is wholly empty; a non-empty cell does nothing. */

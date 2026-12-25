@@ -8,6 +8,7 @@ import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {MemoryRouter} from "react-router-dom";
 import {OutlineView} from "../src/client/app.js";
 import {selectionTextOffsets} from "../src/client/caret-dom.js";
+import {emptySelection, selectIds} from "../src/client/item-selection.js";
 import {nodeKeys} from "../src/client/node-cache.js";
 import {useOutlineStore} from "../src/client/stores/outline.js";
 
@@ -180,6 +181,74 @@ describe("Tab in a table cell", () =>
 				editingId,
 				text: editingId,
 				offset,
+			},
+		);
+	});
+});
+
+describe("Backspace on selected table cells", () =>
+{
+	it("clears each cell in place, so the columns do not shift", async () =>
+	{
+		const tree =
+		{
+			zoomRootId: "home",
+			parentOf: (id: string) =>
+				id === "home" ? null : (LISTS.find(([, nodes]) => nodes.some((node) => node.id === id))?.[0] ?? "home"),
+			visibleOrder: ["home", "t", "h", "h0", "h1", "a", "a0", "a1"],
+			nextPotentiallyVisibleSiblingOf: () => null,
+			previousPotentiallyVisibleSiblingOf: () => null,
+		};
+		act(() =>
+		{
+			useOutlineStore.getState().setItemSelection(selectIds(emptySelection(), tree, ["h0", "a0"]));
+		});
+		await settle();
+		const deleted: string[] = [];
+		const created: unknown[] = [];
+		vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+		{
+			if (init?.method === "DELETE")
+			{
+				deleted.push(input);
+			}
+			if (init?.method === "POST" && input === "/api/v1/nodes" && typeof init.body === "string")
+			{
+				const {parent_id: parentId, name, index} = JSON.parse(init.body) as Record<string, unknown>;
+				created.push([parentId, name, index]);
+			}
+			return Promise.resolve(Response.json({}));
+		});
+
+		act(() =>
+		{
+			globalThis.dispatchEvent(
+				new KeyboardEvent(
+					"keydown",
+					{
+						key: "Backspace",
+						// oxlint-disable-next-line typescript/no-deprecated -- the keymap reads `which`, which happy-dom fills from `keyCode`.
+						keyCode: 8,
+						bubbles: true,
+						cancelable: true,
+					},
+				),
+			);
+		});
+		await settle();
+
+		expect(
+			{
+				deleted,
+				created,
+			},
+		).toStrictEqual(
+			{
+				deleted: ["/api/v1/nodes/a0", "/api/v1/nodes/h0"],
+				created: [
+					["a", "", 0],
+					["h", "", 0],
+				],
 			},
 		);
 	});

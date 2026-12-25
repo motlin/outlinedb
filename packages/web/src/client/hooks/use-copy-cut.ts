@@ -21,7 +21,8 @@ import {activePaneView, useOutlineStore} from "../stores/outline.js";
 import {activeCommandRegistry} from "./use-global-keymap.js";
 import {currentSearchFilter} from "./use-tree-search.js";
 import {useStableNavigate} from "./use-stable-navigate.js";
-import {useDeleteNode} from "./use-nodes.js";
+import {useTableDeps} from "./use-table-actions.js";
+import type {TableDeps} from "../table-actions.js";
 import {currentSelectionView, deleteSelectedItems, isTextTarget} from "./use-selection-keymap.js";
 
 function titleContentOf(node: Node | null): Element | null
@@ -55,7 +56,7 @@ function titleSelection(): TitleSelection | null
 
 function depsFor(
 	queryClient: QueryClient,
-	deleteNode: (id: string) => void,
+	table: TableDeps,
 	navigate: Parameters<typeof deleteSelectedItems>[3],
 ): CopyCutDeps
 {
@@ -103,7 +104,7 @@ function depsFor(
 			deleteSelectedItems(
 				queryClient,
 				ids,
-				deleteNode,
+				table,
 				navigate,
 				{
 					confirm: false,
@@ -155,10 +156,10 @@ export function useCopyCut(): void
 {
 	const queryClient = useQueryClient();
 	const navigate = useStableNavigate();
-	const {mutate: deleteNode} = useDeleteNode();
+	const table = useTableDeps();
 	useEffect(() =>
 	{
-		const deps = depsFor(queryClient, deleteNode, navigate);
+		const deps = depsFor(queryClient, table, navigate);
 		const listener = (cut: boolean) => (event: ClipboardEvent) =>
 		{
 			if (event.defaultPrevented)
@@ -187,5 +188,5 @@ export function useCopyCut(): void
 			globalThis.removeEventListener("copy", onCopy);
 			globalThis.removeEventListener("cut", onCut);
 		};
-	}, [queryClient, deleteNode, navigate]);
+	}, [queryClient, table, navigate]);
 }

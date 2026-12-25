@@ -16,7 +16,7 @@ import {maintainFocus} from "../focus-maintain.js";
 import {liveFocusEnv} from "../focus-maintain-env.js";
 import {commandTargets, listenForSelectionPaste} from "../item-selection.js";
 import {activeZoomedId, useOutlineStore} from "../stores/outline.js";
-import {useDeleteNode} from "./use-nodes.js";
+import {useTableDeps} from "./use-table-actions.js";
 import {currentSelectionView, isTextTarget, runSelectionKey} from "./use-selection-keymap.js";
 
 /** Whether keys typed into `target` belong to a form field rather than the outline. */
@@ -53,7 +53,7 @@ export function useGlobalKeymap(registry: CommandRegistry): void
 {
 	const queryClient = useQueryClient();
 	const navigate = useStableNavigate();
-	const {mutate: deleteNode} = useDeleteNode();
+	const table = useTableDeps();
 	const registryRef = useRef(registry);
 	useEffect(() =>
 	{
@@ -79,7 +79,7 @@ export function useGlobalKeymap(registry: CommandRegistry): void
 				},
 				(action) =>
 				{
-					runSelectionKey(action, queryClient, deleteNode, navigate);
+					runSelectionKey(action, queryClient, table, navigate);
 				},
 			);
 			if (selectionResult === "claimed")
@@ -137,5 +137,5 @@ export function useGlobalKeymap(registry: CommandRegistry): void
 			stopAppMessageKeys();
 			stopSelectionPaste();
 		};
-	}, [queryClient, deleteNode, navigate]);
+	}, [queryClient, table, navigate]);
 }

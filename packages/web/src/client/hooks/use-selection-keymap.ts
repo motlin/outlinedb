@@ -1,3 +1,6 @@
+import {selectedCellsDelete} from "../table-actions.js";
+import type {TableDeps} from "../table-actions.js";
+import {cellSelectionGrid} from "../table-cache.js";
 import type {QueryClient} from "@tanstack/react-query";
 import
 {
@@ -189,13 +192,13 @@ function resumeAt(target: CaretTarget | null): void
 
 /**
  * Delete the selected items (`ordered`, in display order) as one undo step, through `confirmLargeDelete` first (a cut
- * passes `confirm: false`, as upstream's cut never asks). Editing resumes beside them, or, when the selected zoom root itself goes, the
- * view zooms out to its parent as upstream's `np` does.
+ * passes `confirm: false`, as upstream's cut never asks). Editing resumes beside them, or, when the selected zoom root
+ * itself goes, the view zooms out to its parent as upstream's `np` does. Table cells are cleared in place instead.
  */
 export function deleteSelectedItems(
 	queryClient: QueryClient,
 	ordered: readonly string[],
-	deleteNode: (id: string) => void,
+	table: TableDeps,
 	navigate: NavigateFn,
 	{
 		confirm = true,
@@ -205,6 +208,17 @@ export function deleteSelectedItems(
 	} = {},
 ): void
 {
+	if (cellSelectionGrid(queryClient, ordered) !== null)
+	{
+		void selectedCellsDelete(
+			table,
+			ordered,
+			{
+				confirm,
+			},
+		);
+		return;
+	}
 	if (confirm)
 	{
 		confirmLargeDelete(queryClient, ordered, () =>
@@ -212,7 +226,7 @@ export function deleteSelectedItems(
 			deleteSelectedItems(
 				queryClient,
 				ordered,
-				deleteNode,
+				table,
 				navigate,
 				{
 					confirm: false,
@@ -236,7 +250,7 @@ export function deleteSelectedItems(
 		// Each undo entry holds the row's index from before any row is gone, and undo replays the batch backwards, so deleting last to first restores first to last.
 		for (const id of ordered.toReversed())
 		{
-			deleteNode(id);
+			table.remove(id);
 		}
 		if (plan.kind === "zoom-out")
 		{
@@ -257,7 +271,7 @@ export function deleteSelectedItems(
 export function runSelectionKey(
 	action: SelectionKeyAction,
 	queryClient: QueryClient,
-	deleteNode: (id: string) => void,
+	table: TableDeps,
 	navigate: NavigateFn,
 ): void
 {
@@ -301,7 +315,7 @@ export function runSelectionKey(
 		}
 		case "DELETE":
 		{
-			deleteSelectedItems(queryClient, ordered, deleteNode, navigate);
+			deleteSelectedItems(queryClient, ordered, table, navigate);
 			break;
 		}
 	}
