@@ -34,7 +34,15 @@ import type {UpstreamRelationshipMetadata} from "../cache/item-relationships.js"
 import {runUnitOfWork} from "../cache/node-composite.js";
 import type {UnitOfWork} from "../cache/node-composite.js";
 import {compareSiblingOrder} from "../cache/order-key.js";
-import {closeOutboxRows, failOutboxRows, flagOutboxRows, readLeftOutRows, readPendingOutbox} from "../cache/outbox.js";
+import
+{
+	closeOutboxRows,
+	failOutboxRows,
+	flagOutboxRows,
+	readLeftOutRows,
+	readPendingOutbox,
+	requeueOutboxRows,
+} from "../cache/outbox.js";
 import type {LeftOutEntry, OutboxAspect, OutboxEntry, PendingOutboxRow} from "../cache/outbox.js";
 import type {TemporalTransaction} from "../cache/temporal-merge.js";
 import {mirrors, nodeContent, nodeMetadata, referencesRoots} from "../db/schema.js";
@@ -139,6 +147,8 @@ interface DrainPlan
 	carried: PendingOutboxRow[];
 	/** Each carried row's aspect value as sent; a row whose value changed before the acknowledgement stays pending. */
 	sent: Map<string, string>;
+	/** The system time of the local state the ops were planned from. */
+	readAt: number;
 	/** Rows of nodes created and deleted before any drain: closed without sending anything. */
 	dropped: PendingOutboxRow[];
 }
@@ -680,7 +690,7 @@ function planDrain(
 	rows: readonly PendingOutboxRow[],
 	session: OutboxSession,
 	now: number,
-): DrainPlan
+): Omit<DrainPlan, "readAt">
 {
 	const clock: OpClock =
 	{
@@ -1322,21 +1332,36 @@ export function settleLeftOutRows(unitOfWork: UnitOfWork, ops: readonly Internal
 	closeOutboxRows(unitOfWork, settled);
 }
 
-/** The carried rows whose value is still the one the push sent. */
-function unchanged(tx: TemporalTransaction, plan: DrainPlan): PendingOutboxRow[]
+/**
+ * The carried rows the push settled, and those whose value changed while it was in flight. A sent create or delete is settled whatever happened to the node since: that change has rows of its own, and sending the create again would be skipped upstream along with the change.
+ */
+function settledRows(
+	tx: TemporalTransaction,
+	plan: DrainPlan,
+):
+{
+	settled: PendingOutboxRow[];
+	changed: PendingOutboxRow[];
+}
 {
 	const states = readStates(tx, [...new Set(plan.carried.map(({nodeId}) => nodeId))]);
-	return plan.carried.filter(
-		(row) => plan.sent.get(entryKey(row)) === aspectValue(row.aspect, states.get(row.nodeId)),
-	);
+	const isSettled = (row: PendingOutboxRow): boolean =>
+		row.aspect === "create" ||
+		row.aspect === "delete" ||
+		plan.sent.get(entryKey(row)) === aspectValue(row.aspect, states.get(row.nodeId));
+	return {
+		settled: plan.carried.filter(isSettled),
+		changed: plan.carried.filter((row) => !isSettled(row)),
+	};
 }
 
-/** Close the carried rows whose value is still the one the push sent, in the acknowledging unit of work. */
+/** Close the rows the push settled and requeue those changed since, in the acknowledging unit of work. */
 function closeDelivered(unitOfWork: UnitOfWork, plan: DrainPlan): number
 {
-	const delivered = unchanged(unitOfWork.tx, plan);
-	closeOutboxRows(unitOfWork, delivered);
-	return delivered.length;
+	const {settled, changed} = settledRows(unitOfWork.tx, plan);
+	closeOutboxRows(unitOfWork, settled);
+	requeueOutboxRows(unitOfWork, changed, plan.readAt);
+	return settled.length;
 }
 
 /**
@@ -1357,7 +1382,7 @@ function flagLeftOut(
 {
 	const remote = result.remote.flatMap(({ops}) => ops);
 	const leftOut = unechoed.filter((op) => !namedIds(op).every((id) => shows(remote, op.type, id)));
-	const rows = unchanged(unitOfWork.tx, plan);
+	const {settled: rows, changed} = settledRows(unitOfWork.tx, plan);
 	// A row sent again from the banner carries the message of its earlier flag; left out the same way again, upstream
 	// already holds its effect (it skips such ops), so it closes instead of flagging forever.
 	const lastErrors = new Map(rows.map((row) => [entryKey(row), row.lastError]));
@@ -1366,6 +1391,13 @@ function flagLeftOut(
 	const delivered = rows.filter((row) => !flaggedKeys.has(entryKey(row)));
 	closeOutboxRows(unitOfWork, delivered);
 	flagOutboxRows(unitOfWork, flagged);
+	// Upstream may not hold what a left-out op sent, so its node's rows keep the time they had.
+	const leftOutIds = new Set(leftOut.flatMap(namedIds));
+	requeueOutboxRows(
+		unitOfWork,
+		changed.filter(({nodeId}) => !leftOutIds.has(nodeId)),
+		plan.readAt,
+	);
 	return {
 		closed: delivered.length,
 		flagged: flagged.length,
@@ -1457,7 +1489,10 @@ export async function drainOutbox(
 		{
 			closeOutboxRows(unitOfWork, planned.carried);
 		}
-		return planned;
+		return {
+			...planned,
+			readAt: unitOfWork.systemTime,
+		};
 	});
 	if (plan.ops.length === 0)
 	{

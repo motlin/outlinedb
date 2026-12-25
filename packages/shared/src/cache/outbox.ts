@@ -235,6 +235,44 @@ export function closeOutboxRows({tx, systemTime}: UnitOfWork, entries: readonly 
 }
 
 /**
+ * Keep those of `entries` still pending as changes since `sentAt`, the time whose state a push delivered: each opens a new version enqueued just after it, so the next drain compares with what that push sent rather than with what came before it.
+ */
+export function requeueOutboxRows(unitOfWork: UnitOfWork, entries: readonly OutboxEntry[], sentAt: number): void
+{
+	if (entries.length === 0)
+	{
+		return;
+	}
+	const current = unitOfWork.tx
+		.select(
+			{
+				nodeId: outbox.nodeId,
+				aspect: outbox.aspect,
+			},
+		)
+		.from(outbox)
+		.where(and(currentVersion(outbox), entriesWhere(entries)))
+		.all();
+	if (current.length === 0)
+	{
+		return;
+	}
+	closeCurrentVersions(unitOfWork.tx, outbox, unitOfWork.systemTime, entriesWhere(current));
+	insertVersions(
+		unitOfWork.tx,
+		current.map((row) => (
+		{
+			...row,
+			enqueuedAt: sentAt + 1,
+			lastError: null,
+			leftOutOp: null,
+			systemFrom: unitOfWork.systemTime,
+			systemTo: FAR_FUTURE_DATE,
+		})),
+	);
+}
+
+/**
  * Record a failed drain on those of `entries` still pending: each current row whose `last_error` differs closes and a
  * new version opens with the same `enqueued_at` and `error` as `last_error`, so the rows stay pending. A row already
  * carrying this error is left as it is, so a drain failing the same way on every attempt writes nothing more. A row

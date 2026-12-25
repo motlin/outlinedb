@@ -1386,6 +1386,15 @@ describe("drainOutbox", () =>
 						"name",
 						at(0),
 						{
+							systemTo: systemTimeAt("2026-03-02 00:00:01.000"),
+						},
+					),
+					row(
+						"a",
+						"name",
+						DRAIN + 1,
+						{
+							systemFrom: systemTimeAt("2026-03-02 00:00:01.000"),
 							systemTo: FAR_FUTURE_DATE,
 						},
 					),
@@ -1401,6 +1410,114 @@ describe("drainOutbox", () =>
 			},
 		);
 	});
+	it.each<
+	{
+		label: string;
+		write: (writer: LocalTreeWriter) => void;
+		change: (writer: LocalTreeWriter) => void;
+		next: string[];
+	}>([
+		{
+			label: "a new node completed",
+			write: (writer) =>
+			{
+				writer.createAt(
+					{
+						parentId: "p",
+						index: 0,
+						id: "n",
+						name: "n",
+					},
+				);
+			},
+			change: (writer) =>
+			{
+				writer.completeNode("n");
+			},
+			next: ["complete n"],
+		},
+		{
+			label: "a new node deleted",
+			write: (writer) =>
+			{
+				writer.createAt(
+					{
+						parentId: "p",
+						index: 0,
+						id: "n",
+						name: "n",
+					},
+				);
+			},
+			change: (writer) =>
+			{
+				writer.deleteNode("n");
+			},
+			next: ["delete n"],
+		},
+		{
+			label: "a completed node uncompleted",
+			write: (writer) =>
+			{
+				writer.completeNode("a");
+			},
+			change: (writer) =>
+			{
+				writer.uncompleteNode("a");
+			},
+			next: ["uncomplete a"],
+		},
+		{
+			label: "a deleted node restored",
+			write: (writer) =>
+			{
+				writer.deleteNode("b");
+			},
+			change: (writer) =>
+			{
+				writer.restoreNode(
+					{
+						id: "b",
+					},
+				);
+			},
+			next: ["undelete b"],
+		},
+	])(
+		"sends only what changed since the push when its change lands in flight: $label",
+		async ({write, change, next}) =>
+		{
+			const {database, writer, pushes, pusher, drain} = setup();
+			setClock(at(0));
+			write(writer);
+
+			await drain(
+				pusher(
+					(ops) => ops,
+					() =>
+					{
+						setClock(systemTimeAt("2026-03-02 00:00:01.000"));
+						change(writer);
+						setClock(systemTimeAt("2026-03-02 00:00:02.000"));
+					},
+				),
+			);
+			await drain(pusher(), systemTimeAt("2026-03-02 00:00:03.000"));
+
+			expect(
+				{
+					next: pushes[1]?.map(({type, data}) => `${type} ${String(data.projectid)}`),
+					pending: outboxStatus(database).pending,
+				},
+			).toStrictEqual(
+				{
+					next,
+					pending: 0,
+				},
+			);
+		},
+	);
+
 	it("sends each new mirror's create, then one edit per original listing all its new mirrors in one patch", async () =>
 	{
 		const {writer, outboxRows, pushes, drain} = setup();
