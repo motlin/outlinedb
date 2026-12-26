@@ -1,5 +1,5 @@
 import type {Context} from "hono";
-import {createMiddleware} from "hono/factory";
+import {defineMiddleware} from "hono/handler";
 import type {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import type {AppEnv} from "./context.js";
 
@@ -11,7 +11,7 @@ export {INTERNAL_API_NOT_CONFIGURED};
  * Gate a route on Workflowy internal-API auth: answers 503 when no session
  * cookie is saved.
  */
-export const internalApiRequired = createMiddleware<AppEnv>(async (c, next) =>
+export const internalApiRequired = defineMiddleware<AppEnv>(async (c, next) =>
 {
 	if (!c.get("ctx").internalAuth)
 	{

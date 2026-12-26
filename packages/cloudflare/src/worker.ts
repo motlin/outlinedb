@@ -2,7 +2,7 @@ import type {OAuthHelpers} from "@cloudflare/workers-oauth-provider";
 import {createHttpApp} from "@outlinedb/web/server-app";
 import type {StoreClient} from "@outlinedb/web/server-app";
 import {Hono} from "hono";
-import {createMiddleware} from "hono/factory";
+import {defineMiddleware} from "hono/handler";
 import {authConfig, captchaMissing, createAuth} from "./auth/auth";
 import type {AuthEnv} from "./auth/auth";
 import {deprovisionUser, provisionUser} from "./auth/provision";
@@ -127,7 +127,7 @@ app.on(["GET", "POST"], "/api/auth/*", async (c) =>
 app.get("/api/auth-config", (c) => c.json(authConfig(c.env)));
 
 // A verified Better Auth session (or the local dev identity) gates everything dynamic; the principal names the user's Durable Object.
-const principal = createMiddleware<WorkerApp>(async (c, next) =>
+const principal = defineMiddleware<WorkerApp>(async (c, next) =>
 {
 	const result = await resolvePrincipal(c.req.raw, c.env, () => authFor(c.env));
 	if ("status" in result)
