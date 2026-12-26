@@ -7,6 +7,16 @@ import type {MiniflareOptions} from "miniflare";
 
 const clientDir = new URL("../../web/dist/client", import.meta.url).pathname;
 
+type OutboundHandler = Extract<
+	NonNullable<NonNullable<MiniflareOptions["workers"][number]["dev"]>["outboundService"]>,
+	{
+		type: "fetcher";
+	}
+>["handler"];
+
+/** The one Worker in each harness, which its Durable Object bindings name. */
+const WORKER_NAME = "outlinedb";
+
 const bundles = new Map<string, string>();
 
 /** The entry's bundle, which the bundle-workers global setup built once for the run; read once per test file. */
@@ -45,71 +55,123 @@ export async function startHarness(
 	},
 	extra:
 	{
-		outboundService?: Extract<
-			MiniflareOptions,
-			{
-				modules: true;
-			}
-		>["outboundService"];
+		outboundService?: (request: Request) => Promise<Response>;
 	} = {},
 ): Promise<Harness>
 {
 	const script = workerBundle(entry);
 	const persistDir = existingPersistDir ?? mkdtempSync(join(tmpdir(), "wf-cf-"));
+	const {outboundService} = extra;
 	const mf = new Miniflare(
 		{
-			// Listed explicitly, so Miniflare skips its import scan, which rejects the non-literal `import()` Better Auth's
-			// Kysely adapter keeps for node:sqlite (never reached with D1).
-			modules: [
+			// Each kind of resource persists in a folder of its own here: `do`, `r2` and `d1`.
+			resourcePersistencePath: persistDir,
+			workers: [
 				{
-					type: "ESModule",
-					path: "worker.mjs",
-					contents: script,
+					config:
+					{
+						name: WORKER_NAME,
+						compatibilityDate: "2026-08-01",
+						compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
+						manifest:
+						{
+							mainModule: "worker.mjs",
+							modulesRoot: "/",
+							modules:
+							{
+								"worker.mjs":
+								{
+									type: "esm",
+									contents: script,
+								},
+							},
+						},
+						env:
+						{
+							...Object.fromEntries(
+								Object.entries(bindings).map(([name, value]) => [
+									name,
+									{
+										type: "text" as const,
+										value,
+									},
+								]),
+							),
+							USER_STORE:
+							{
+								type: "durable-object",
+								worker: WORKER_NAME,
+								exportName: className,
+							},
+							OAUTH_STORE:
+							{
+								type: "durable-object",
+								worker: WORKER_NAME,
+								exportName: "OAuthStore",
+							},
+							SNAPSHOTS:
+							{
+								type: "r2",
+								name: "SNAPSHOTS",
+							},
+							FILES:
+							{
+								type: "r2",
+								name: "FILES",
+							},
+							AUTH_DB:
+							{
+								type: "d1",
+								id: "AUTH_DB",
+							},
+							TREE_DOWNLOADS:
+							{
+								type: "analytics-engine-dataset",
+								name: "outlinedb_tree_downloads",
+							},
+							ASSETS:
+							{
+								type: "assets",
+							},
+						},
+						exports:
+						{
+							[className]:
+							{
+								type: "durable-object",
+								storage: "sqlite",
+							},
+							OAuthStore:
+							{
+								type: "durable-object",
+								storage: "sqlite",
+							},
+						},
+						assets:
+						{
+							directory: clientDir,
+							hasUserWorker: true,
+							notFoundHandling: "single-page-application",
+							runWorkerFirst: false,
+						},
+					},
+					...(outboundService === undefined
+						? {}
+						:
+							{
+								dev:
+								{
+									outboundService:
+									{
+										type: "fetcher",
+										// The Workers and Miniflare request types describe the same object but do not match structurally.
+										// oxlint-disable-next-line typescript/no-unsafe-type-assertion
+										handler: outboundService as unknown as OutboundHandler,
+									},
+								},
+							}),
 				},
 			],
-			compatibilityDate: "2026-08-01",
-			compatibilityFlags: ["nodejs_compat", "global_fetch_strictly_public"],
-			bindings,
-			...extra,
-			durableObjects:
-			{
-				USER_STORE:
-				{
-					className,
-					useSQLite: true,
-				},
-				OAUTH_STORE:
-				{
-					className: "OAuthStore",
-					useSQLite: true,
-				},
-			},
-			durableObjectsPersist: join(persistDir, "do"),
-			r2Buckets: ["SNAPSHOTS", "FILES"],
-			r2Persist: join(persistDir, "r2"),
-			d1Databases: ["AUTH_DB"],
-			d1Persist: join(persistDir, "d1"),
-			analyticsEngineDatasets:
-			{
-				TREE_DOWNLOADS:
-				{
-					dataset: "outlinedb_tree_downloads",
-				},
-			},
-			assets:
-			{
-				directory: clientDir,
-				binding: "ASSETS",
-				routerConfig:
-				{
-					has_user_worker: true,
-					invoke_user_worker_ahead_of_assets: false,
-				},
-				assetConfig:
-				{
-					not_found_handling: "single-page-application",
-				},
-			},
 		},
 	);
 	await mf.ready;
