@@ -19,9 +19,11 @@ COLUMNS=120 vp exec oclif readme --readme-path "$generated" > /dev/null 2> "$wor
 }
 
 # Pin the `outlinedb --version` example so the output does not depend on the machine that generated it,
+# point the plugin source links at main so a plugin upgrade does not change the README,
 # and tag oclif's bare help fences as text for markdownlint's MD040
 awk '
     /^outlinedb\/[^ ]+ [^ ]+ node-v[^ ]+$/ { sub(/ [^ ]+ node-v[^ ]+$/, " darwin-arm64 node-v24.22.0") }
+    /^_See code: / { sub(/\/blob\/v?[0-9][^\/]*\//, "/blob/main/") }
     /^```/ {
         if (!inside && $0 == "```") { $0 = "```text" }
         inside = !inside
