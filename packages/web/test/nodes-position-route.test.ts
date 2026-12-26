@@ -1,4 +1,4 @@
-import {describe, expect, it} from "vite-plus/test";
+import {afterEach, describe, expect, it, vi} from "vite-plus/test";
 import {drizzle} from "drizzle-orm/better-sqlite3";
 import {Hono} from "hono";
 import {CacheService, readPendingOutbox} from "@outlinedb/shared/cache";
@@ -8,6 +8,7 @@ import {WorkflowyInternalClient} from "@outlinedb/shared/api";
 import {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import type {WorkflowyNode} from "@outlinedb/shared/types";
 import type {AppEnv, ServerContext} from "../src/server/context.js";
+import type {UpdateNodeResponse} from "../src/node-types.js";
 import {httpAppFor} from "./http-app-for.js";
 import {fakeSessionStore} from "../../shared/test/helpers/fake-internal-api.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
@@ -360,6 +361,136 @@ describe("POST /api/v1/nodes in mirror mode", () =>
 					error: WRITE_CLIENT_REQUIRED,
 				},
 				order: ["a", "b", "c"],
+			},
+		);
+	});
+});
+
+describe("a command whose request carries the text typed just before it", () =>
+{
+	afterEach(() =>
+	{
+		vi.useRealTimers();
+	});
+
+	it.each([
+		{
+			command: "/c/move",
+			body:
+			{
+				parent_id: "home",
+				index: 0,
+			},
+			after:
+			{
+				order: ["c", "a", "b"],
+				completed: false,
+				layoutMode: null,
+				pending: ["c:name", "c:placement"],
+			},
+		},
+		{
+			command: "/c/complete",
+			body: {},
+			after:
+			{
+				order: ["a", "b", "c"],
+				completed: true,
+				layoutMode: null,
+				pending: ["c:completion", "c:name"],
+			},
+		},
+		{
+			command: "/c",
+			body:
+			{
+				layoutMode: "todo",
+			},
+			after:
+			{
+				order: ["a", "b", "c"],
+				completed: false,
+				layoutMode: "todo",
+				pending: ["c:metadata", "c:name"],
+			},
+		},
+	])("saves the text and runs $command in the same millisecond, answering both", async ({command, body, after}) =>
+	{
+		vi.useFakeTimers(
+			{
+				toFake: ["Date"],
+				now: new Date("2026-03-01T00:00:00.000Z"),
+			},
+		);
+		const {cacheService, order, pending, post} = setup(true);
+		vi.setSystemTime(new Date("2026-03-01T00:00:01.000Z"));
+
+		const res = await post(
+			command,
+			{
+				...body,
+				save:
+				{
+					id: "c",
+					name: "typed",
+				},
+			},
+		);
+		const {saved} = (await res.json()) as
+		{
+			saved?: UpdateNodeResponse;
+		};
+		const stored = cacheService.getNode("c");
+
+		expect(
+			{
+				status: res.status,
+				saved: saved?.node.name,
+				name: stored?.name,
+				order: order(null),
+				completed: stored?.completedAt !== null && stored?.completedAt !== undefined,
+				layoutMode: saved?.node.data.layoutMode,
+				pending: pending(),
+			},
+		).toStrictEqual(
+			{
+				status: 200,
+				saved: "typed",
+				name: "typed",
+				...after,
+			},
+		);
+	});
+
+	it("keeps the text when the command is refused", async () =>
+	{
+		const {cacheService, order, pending, post} = setup(true);
+
+		const res = await post(
+			"/c/move",
+			{
+				parent_id: "c",
+				save:
+				{
+					id: "c",
+					name: "typed",
+				},
+			},
+		);
+
+		expect(
+			{
+				status: res.status,
+				name: cacheService.getNode("c")?.name,
+				order: order(null),
+				pending: pending(),
+			},
+		).toStrictEqual(
+			{
+				status: 400,
+				name: "typed",
+				order: ["a", "b", "c"],
+				pending: ["c:name"],
 			},
 		);
 	});

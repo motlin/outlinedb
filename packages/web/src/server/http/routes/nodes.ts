@@ -215,25 +215,31 @@ export function nodesRoutes(resolveStore: ResolveStore): Hono
 		),
 	);
 	routes.post("/:id/complete", async (c) =>
-		callOp(
+	{
+		const raw = await body(c.req.raw);
+		return callOp(
 			resolveStore,
 			c.req.raw,
 			"nodes.complete",
 			{
+				...(typeof raw === "object" && raw !== null ? raw : {}),
 				id: c.req.param("id"),
 			},
-		),
-	);
+		);
+	});
 	routes.post("/:id/uncomplete", async (c) =>
-		callOp(
+	{
+		const raw = await body(c.req.raw);
+		return callOp(
 			resolveStore,
 			c.req.raw,
 			"nodes.uncomplete",
 			{
+				...(typeof raw === "object" && raw !== null ? raw : {}),
 				id: c.req.param("id"),
 			},
-		),
-	);
+		);
+	});
 	routes.post("/:id/restore", async (c) =>
 	{
 		const raw = await body(c.req.raw);

@@ -19,7 +19,8 @@ import type
 	OutlineViewResponse,
 	SubtreeItem,
 	DeleteEffects,
-	UpdateNodeResponse,
+	MoveNodeResponse,
+	UpdateWithSaveResponse,
 } from "../src/node-types.js";
 
 describe("op framework", () =>
@@ -508,7 +509,7 @@ describe("op types", () =>
 			expectTypeOf<OpOutput<"nodes.backlinks">>().toEqualTypeOf<BacklinksResponse>();
 			expectTypeOf<OpOutput<"nodes.foundDates">>().toEqualTypeOf<FoundDatesResponse>();
 			expectTypeOf<OpOutput<"nodes.mirrors">>().toEqualTypeOf<MirrorsResponse>();
-			expectTypeOf<OpOutput<"nodes.update">>().toEqualTypeOf<UpdateNodeResponse>();
+			expectTypeOf<OpOutput<"nodes.update">>().toEqualTypeOf<UpdateWithSaveResponse>();
 			expectTypeOf<OpOutput<"nodes.delete">>().toEqualTypeOf<DeleteEffects>();
 			expectTypeOf<OpOutput<"nodes.trees">>().toEqualTypeOf<
 			{
@@ -548,10 +549,7 @@ describe("op types", () =>
 					node: NodeResponse;
 				}>();
 			}
-			expectTypeOf<OpOutput<"nodes.moveOne">>().toEqualTypeOf<
-			{
-				nodes: NodeResponse[];
-			}>();
+			expectTypeOf<OpOutput<"nodes.moveOne">>().toEqualTypeOf<MoveNodeResponse>();
 			expectTypeOf<OpOutput<"nodes.mirror">>().toEqualTypeOf<
 			{
 				nodes: NodeResponse[];

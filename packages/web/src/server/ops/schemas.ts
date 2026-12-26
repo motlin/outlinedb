@@ -337,6 +337,19 @@ export const UpdateNodeResponseSchema = z.strictObject(
 	},
 );
 
+/** The answer to the save a command's request carried, beside the command's own. */
+const carriedAnswer =
+{
+	saved: UpdateNodeResponseSchema.optional(),
+};
+
+/** `POST /api/v1/nodes/:id/move`'s answer. */
+export const MoveNodeResponseSchema = NodeListSchema.extend(carriedAnswer);
+/** What completing or uncompleting a node answers. */
+export const CompletionResponseSchema = NodeEnvelopeSchema.extend(carriedAnswer);
+/** `POST /api/v1/nodes/:id`'s answer when its request may carry an earlier save. */
+export const UpdateWithSaveResponseSchema = UpdateNodeResponseSchema.extend(carriedAnswer);
+
 /** One location a node appears at in `GET /api/v1/nodes/:id/mirrors`. */
 export const MirrorLocationSchema = z.strictObject(
 	{

@@ -5,20 +5,20 @@ import {calendarParentContext} from "@outlinedb/shared/calendar-lookup";
 import {adoptAfterCreate, datesInName, knownTimeZone} from "@outlinedb/shared/internal";
 import {HOME_TARGET} from "@outlinedb/shared/types";
 import {hasInternalLink} from "@outlinedb/shared/workflowy";
-import type {UpdateNodeResponse} from "../../node-types.js";
-import {backlinksNeedSync} from "../backlinks.js";
 import {withAccountState} from "../account-state.js";
 import {defineOp, fail, ok, toJson} from "./define.js";
 import type {OpResult} from "./define.js";
 import type {ServerContext} from "../context.js";
 import
 {
+	CompletionResponseSchema,
 	CreateNodeResponseSchema,
 	HomeResponseSchema,
 	DeleteEffectsSchema,
 	NodeEnvelopeSchema,
-	UpdateNodeResponseSchema,
+	UpdateWithSaveResponseSchema,
 } from "./schemas.js";
+import {CarriedSaveSchema, saveNode, savedResponse, withCarriedSave} from "./node-save.js";
 import
 {
 	getNodeWriter,
@@ -32,7 +32,6 @@ import
 	deleteEffects,
 	readNodeDto,
 	resolveNodeId,
-	saveEffects,
 } from "./nodes-shared.js";
 
 /** A text field the handler has always passed through as sent: typed for the compiler, not checked at runtime. */
@@ -339,9 +338,10 @@ export const nodesUpdate = defineOp(
 				layoutMode: unvalidatedText,
 				numberedStart: z.number().int().nullable().optional(),
 				tableSet: TableSetSchema.optional(),
+				save: CarriedSaveSchema,
 			},
 		),
-		output: UpdateNodeResponseSchema,
+		output: UpdateWithSaveResponseSchema,
 		async run(ctx, body)
 		{
 			const writer = getNodeWriter(ctx);
@@ -402,54 +402,46 @@ export const nodesUpdate = defineOp(
 				);
 			}
 
-			// Text lives on a mirror's original, which is the backlink source.
-			const sourceId = cacheService.getMirrorOriginal(id) ?? id;
-			const before = cacheService.getNode(sourceId);
-			const effects = saveEffects(ctx, before, name, note);
-			writer.local.updateNode(
-				id,
-				{
-					...(name === undefined
-						? {}
-						:
-							{
-								name,
-							}),
-					...(note === undefined
-						? {}
-						:
-							{
-								note,
-							}),
-					...(layoutMode === undefined
-						? {}
-						:
-							{
-								layoutMode,
-							}),
-					metadata: [
-						...(numberedStart === undefined
-							? []
-							: [
-									{
-										path: ["numbered_start"],
-										value: numberedStart ?? undefined,
-									},
-								]),
-						...tableChanges,
-					],
-				},
+			const {result: written, carried} = await withCarriedSave(ctx, writer, body.save, () =>
+				saveNode(
+					ctx,
+					writer,
+					id,
+					{
+						...(name === undefined
+							? {}
+							:
+								{
+									name,
+								}),
+						...(note === undefined
+							? {}
+							:
+								{
+									note,
+								}),
+						...(layoutMode === undefined
+							? {}
+							:
+								{
+									layoutMode,
+								}),
+						metadata: [
+							...(numberedStart === undefined
+								? []
+								: [
+										{
+											path: ["numbered_start"],
+											value: numberedStart ?? undefined,
+										},
+									]),
+							...tableChanges,
+						],
+					},
+				),
 			);
-			const beforeText = `${before?.name ?? ""} ${before?.note ?? ""}`;
-			const afterText = `${name ?? before?.name ?? ""} ${note ?? before?.note ?? ""}`;
-			const synced =
-				(name !== undefined || note !== undefined) && backlinksNeedSync(ctx, sourceId, beforeText, afterText)
-					? writer.local.syncBacklinks([sourceId])
-					: undefined;
-			// Dropping a backlink row's own link removes that row: its source holds the saved text.
-			const rowRemoved = synced?.deleted.some((item) => item.id === id) === true;
-			const node = await readNodeDto(ctx, rowRemoved ? sourceId : id);
-			if (node === undefined)
+			const saved = await savedResponse(ctx, written);
+			if (saved === undefined)
 			{
 				return fail(
 					404,
@@ -461,19 +453,9 @@ export const nodesUpdate = defineOp(
 			return ok(
 				toJson(
 					{
-						node,
-						effects:
-						{
-							...effects,
-							backlinkTargets: [
-								...new Set([
-									...effects.backlinkTargets,
-									...(synced?.created ?? []).map((item) => item.targetId),
-									...(synced?.deleted ?? []).map((item) => item.targetId),
-								]),
-							],
-						},
-					} satisfies UpdateNodeResponse,
+						...saved,
+						...carried,
+					},
 				),
 			);
 		},
@@ -542,10 +524,11 @@ function completionOp(operation: CompletionOp)
 			input: z.object(
 				{
 					id: z.string(),
+					save: CarriedSaveSchema,
 				},
 			),
-			output: NodeEnvelopeSchema,
-			async run(ctx, {id: rawId})
+			output: CompletionResponseSchema,
+			async run(ctx, {id: rawId, save})
 			{
 				const writer = getNodeWriter(ctx);
 				if (!writer)
@@ -569,27 +552,23 @@ function completionOp(operation: CompletionOp)
 					);
 				}
 
-				// Verify the node exists before attempting to change it
-				const existingNode = ctx.cacheService.getNode(id);
-				if (!existingNode)
+				const {result: changed, carried} = await withCarriedSave(ctx, writer, save, () =>
 				{
-					return fail(
-						404,
-						{
-							error: "Node not found",
-						},
-					);
-				}
-
-				if (operation === "complete")
-				{
-					writer.local.completeNode(id);
-				}
-				else
-				{
-					writer.local.uncompleteNode(id);
-				}
-				const node = await readNodeDto(ctx, id);
+					if (!ctx.cacheService.getNode(id))
+					{
+						return false;
+					}
+					if (operation === "complete")
+					{
+						writer.local.completeNode(id);
+					}
+					else
+					{
+						writer.local.uncompleteNode(id);
+					}
+					return true;
+				});
+				const node = changed ? await readNodeDto(ctx, id) : undefined;
 				return node === undefined
 					? fail(
 							404,
@@ -601,6 +580,7 @@ function completionOp(operation: CompletionOp)
 							toJson(
 								{
 									node,
+									...carried,
 								},
 							),
 						);

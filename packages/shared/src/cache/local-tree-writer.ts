@@ -361,8 +361,20 @@ function samePatch(current: Readonly<Record<string, unknown>>, patch: Readonly<R
 	});
 }
 
+/** What the writes sharing one unit of work have done so far. */
+interface SharedUnit
+{
+	unitOfWork: UnitOfWork;
+	/** Nodes whose current content version this unit opened: a later write updates it in place, since a version may not open and close in one unit. */
+	openedContent: Set<string>;
+	/** The same for metadata versions. */
+	openedMetadata: Set<string>;
+	/** Every aspect changed, keyed so that each is recorded once. */
+	outbox: Map<string, OutboxEntry>;
+}
+
 /**
- * The changes one unit of work makes, collected so each row gets at most one new version: a version opened in this
+ * The changes one write makes, collected so each row gets at most one new version: a version opened in this
  * unit and closed again in it would never have existed (and the temporal helpers refuse it).
  */
 class PendingWrites
@@ -378,8 +390,11 @@ class PendingWrites
 	/** The outbox aspects of each node this unit changed. */
 	private readonly touched = new Map<string, Set<OutboxAspect>>();
 
-	constructor(private readonly tx: TemporalTransaction)
+	private readonly tx: TemporalTransaction;
+
+	constructor(private readonly unit: SharedUnit)
 	{
+		this.tx = unit.unitOfWork.tx;
 	}
 
 	order(parentId: string | null): string[]
@@ -517,8 +532,9 @@ class PendingWrites
 	}
 
 	/** Key the placed nodes, then write each changed row once. */
-	flush(systemTime: number): void
+	flush(): void
 	{
+		const {systemTime} = this.unit.unitOfWork;
 		this.assignOrderKeys();
 		for (const [id, patch] of this.content)
 		{
@@ -542,7 +558,7 @@ class PendingWrites
 					this.touch(id, aspect);
 				}
 			}
-			if (this.created.has(id))
+			if (this.created.has(id) || this.unit.openedContent.has(id))
 			{
 				this.tx
 					.update(nodeContent)
@@ -552,6 +568,7 @@ class PendingWrites
 				continue;
 			}
 			closeCurrentVersions(this.tx, nodeContent, systemTime, eq(nodeContent.id, id));
+			this.unit.openedContent.add(id);
 			this.tx
 				.insert(nodeContent)
 				.values(
@@ -585,7 +602,7 @@ class PendingWrites
 					this.touch(id, aspect);
 				}
 			}
-			if (this.created.has(id))
+			if (this.created.has(id) || this.unit.openedMetadata.has(id))
 			{
 				this.tx
 					.update(nodeMetadata)
@@ -595,6 +612,7 @@ class PendingWrites
 				continue;
 			}
 			closeCurrentVersions(this.tx, nodeMetadata, systemTime, eq(nodeMetadata.nodeId, id));
+			this.unit.openedMetadata.add(id);
 			this.tx
 				.insert(nodeMetadata)
 				.values(
@@ -798,6 +816,8 @@ export class LocalTreeWriter
 	private readonly now: () => number;
 	private readonly generateId: () => string;
 	private readonly outbox: OutboxRecorder | undefined;
+	/** The unit every write joins while {@link inOneUnit} runs. */
+	private unit: SharedUnit | undefined;
 
 	constructor(
 		private readonly database: AppDatabase,
@@ -831,13 +851,47 @@ export class LocalTreeWriter
 
 	private write<T>(work: (pending: PendingWrites, unitOfWork: UnitOfWork) => T): T
 	{
+		const {unit} = this;
+		if (unit === undefined)
+		{
+			return this.inOneUnit(() => this.write(work));
+		}
+		const pending = new PendingWrites(unit);
+		const result = work(pending, unit.unitOfWork);
+		pending.flush();
+		for (const entry of pending.outboxEntries())
+		{
+			unit.outbox.set(`${entry.nodeId} ${entry.aspect}`, entry);
+		}
+		return result;
+	}
+
+	/**
+	 * Run several of this writer's writes as one unit of work: one transaction and one system time, so a row they all
+	 * change gets a single new version. Each write reads what the earlier ones wrote, and a throw rolls all of them back.
+	 */
+	inOneUnit<T>(work: () => T): T
+	{
 		return runUnitOfWork(this.database, (unitOfWork) =>
 		{
-			const pending = new PendingWrites(unitOfWork.tx);
-			const result = work(pending, unitOfWork);
-			pending.flush(unitOfWork.systemTime);
-			this.outbox?.record(unitOfWork, pending.outboxEntries());
-			return result;
+			const unit: SharedUnit =
+			{
+				unitOfWork,
+				openedContent: new Set(),
+				openedMetadata: new Set(),
+				outbox: new Map(),
+			};
+			this.unit = unit;
+			try
+			{
+				const result = work();
+				this.outbox?.record(unitOfWork, [...unit.outbox.values()]);
+				return result;
+			}
+			finally
+			{
+				this.unit = undefined;
+			}
 		});
 	}
 

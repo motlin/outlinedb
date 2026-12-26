@@ -37,6 +37,9 @@ import type
 	SwapMirrorOriginResponseSchema,
 	TableMetadataSchema,
 	UpdateNodeResponseSchema,
+	UpdateWithSaveResponseSchema,
+	MoveNodeResponseSchema,
+	CompletionResponseSchema,
 } from "./server/ops/schemas.js";
 import type {AccountResponseSchema} from "./server/ops/account.js";
 import type {AccountAiResponseSchema} from "./server/ops/account-ai.js";
@@ -87,6 +90,10 @@ export type NodeChangesResponse = z.output<typeof NodeChangesResponseSchema>;
 export type ExpansionChangesResponse = z.output<typeof ExpansionChangesResponseSchema>;
 export type SaveEffects = z.output<typeof SaveEffectsSchema>;
 export type UpdateNodeResponse = z.output<typeof UpdateNodeResponseSchema>;
+/** The answers of the commands whose request may carry the text typed just before them. */
+export type UpdateWithSaveResponse = z.output<typeof UpdateWithSaveResponseSchema>;
+export type MoveNodeResponse = z.output<typeof MoveNodeResponseSchema>;
+export type CompletionResponse = z.output<typeof CompletionResponseSchema>;
 export type FoundDateItem = z.output<typeof FoundDateItemSchema>;
 export type FoundDatesResponse = z.output<typeof FoundDatesResponseSchema>;
 export type MirrorLocation = z.output<typeof MirrorLocationSchema>;

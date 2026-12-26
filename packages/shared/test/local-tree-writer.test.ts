@@ -6,6 +6,7 @@ import {provisionLocalAccount} from "../src/cache/local-account.js";
 import {LocalTreeWriter} from "../src/cache/local-tree-writer.js";
 import {OutboxRecorder, pendingAspects} from "../src/cache/outbox.js";
 import type {OutboxAspect} from "../src/cache/outbox.js";
+import {SameMicrosecondOverwriteError} from "../src/cache/temporal-merge.js";
 import * as schema from "../src/db/schema.js";
 import
 {
@@ -937,6 +938,86 @@ describe("LocalTreeWriter", () =>
 				],
 			},
 		);
+	});
+
+	it("writes a rename and a move of one node in one unit as a single new version each, recording each aspect once", () =>
+	{
+		const {writer, contentVersions, metadataVersions, outboxRows} = setup();
+
+		writer.inOneUnit(() =>
+		{
+			writer.updateNode(
+				"a",
+				{
+					name: "typed",
+				},
+			);
+			writer.moveTo(
+				{
+					ids: ["a"],
+					parentId: "q",
+				},
+			);
+		});
+
+		expect(
+			{
+				content: contentVersions(["a"]),
+				metadata: metadataVersions(["a"]),
+				outbox: outboxRows(),
+			},
+		).toStrictEqual(
+			{
+				content: [
+					{
+						id: "a",
+						name: "a",
+						note: null,
+						parentId: "p",
+						systemFrom: SEEDED_AT,
+						systemTo: NOW,
+					},
+					{
+						id: "a",
+						name: "typed",
+						note: null,
+						parentId: "q",
+						systemFrom: NOW,
+						systemTo: FAR_FUTURE_DATE,
+					},
+				],
+				metadata: [
+					seeded("a", 0, NOW),
+					{
+						...reversioned("a", 0),
+						orderKey: "a2",
+						modifiedAt: NOW_DATE,
+					},
+				],
+				outbox: [pending("a", "name"), pending("a", "placement")],
+			},
+		);
+	});
+
+	it("still refuses a second unit that overwrites a version from the same microsecond", () =>
+	{
+		const {writer} = setup();
+		writer.updateNode(
+			"a",
+			{
+				name: "typed",
+			},
+		);
+
+		expect(() =>
+		{
+			writer.moveTo(
+				{
+					ids: ["a"],
+					parentId: "q",
+				},
+			);
+		}).toThrow(SameMicrosecondOverwriteError);
 	});
 
 	it("refuses to move a node under itself", () =>

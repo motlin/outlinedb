@@ -5,7 +5,8 @@ import type {NewTree} from "@outlinedb/shared/internal";
 import {MAX_COPY_DEPTH, copySubtree} from "../copy-tree.js";
 import type {ServerContext} from "../context.js";
 import {defineOp, fail, ok, toJson} from "./define.js";
-import {CreatedIdsSchema, NodeListSchema} from "./schemas.js";
+import {CreatedIdsSchema, MoveNodeResponseSchema, NodeListSchema} from "./schemas.js";
+import {CarriedSaveSchema, withCarriedSave} from "./node-save.js";
 import type {OpResult} from "./define.js";
 import type {BulkTree} from "../../node-types.js";
 import
@@ -476,10 +477,11 @@ export const nodesMoveOne = defineOp(
 				parent_id: ParentIdSchema,
 				index: IndexSchema,
 				position: LegacyPositionSchema,
+				save: CarriedSaveSchema,
 			},
 		),
-		output: NodeListSchema,
-		run(ctx, body)
+		output: MoveNodeResponseSchema,
+		async run(ctx, body)
 		{
 			const writer = getNodeWriter(ctx);
 			if (!writer)
@@ -492,22 +494,32 @@ export const nodesMoveOne = defineOp(
 				);
 			}
 			const id = resolveNodeId(ctx, body.id);
-			if (id === null || !ctx.cacheService.getNode(id))
-			{
-				return fail(
-					404,
-					{
-						error: "Node not found",
-					},
-				);
-			}
-			return moveNodes(ctx, writer, [
-				{
-					ids: [id],
-					rawParent: body.parent_id,
-					index: slotIndex(body.index, body.position),
-				},
-			]);
+			const {result, carried} = await withCarriedSave(ctx, writer, body.save, () =>
+				id === null || !ctx.cacheService.getNode(id)
+					? fail(
+							404,
+							{
+								error: "Node not found",
+							},
+						)
+					: moveNodes(ctx, writer, [
+							{
+								ids: [id],
+								rawParent: body.parent_id,
+								index: slotIndex(body.index, body.position),
+							},
+						]),
+			);
+			return result.ok
+				? ok(
+						toJson(
+							{
+								...result.value,
+								...carried,
+							},
+						),
+					)
+				: result;
 		},
 	},
 );

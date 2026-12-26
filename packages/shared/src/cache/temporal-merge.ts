@@ -129,7 +129,7 @@ export const WRITE_TRANSACTION =
  * the new version's key, and deleting it (Reladomo's "changed too fast") would
  * erase history and strand derived rows, so the unit fails and rolls back. Two
  * writes to one row in one unit should be merged before writing; two units in
- * one microsecond should retry.
+ * one microsecond should be one unit.
  */
 export class SameMicrosecondOverwriteError extends Error
 {
