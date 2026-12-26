@@ -16,6 +16,7 @@ import {nodeKeys} from "../src/client/node-cache.js";
 import {fetchChildren} from "../src/client/hooks/use-nodes.js";
 import {queryClientDefaults} from "../src/client/query-defaults.js";
 import {loadExpansion} from "../src/client/hooks/use-expansion-sync.js";
+import {answeringBatches} from "./helpers/answer-batch.js";
 
 declare global
 {
@@ -1017,119 +1018,121 @@ describe("outline tab renders", () =>
 		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 		vi.stubGlobal(
 			"fetch",
-			vi.fn<typeof fetch>(async (input, init) =>
-			{
-				const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-				requests.push(`${init?.method ?? "GET"} ${url}`);
-				// The server agrees with the optimistic splice: it answers the lists the cache already shows.
-				const cached = (parentId: string | null) =>
-					queryClient.getQueryData<NodeResponse[]>(nodeKeys.children(parentId)) ?? [];
-				if (url.includes("/move"))
+			answeringBatches(
+				vi.fn<typeof fetch>(async (input, init) =>
 				{
-					return Response.json(
-						{
-							nodes: cached("n9"),
-						},
-					);
-				}
-				// A name save answers the row as saved, so its optimistic patch stays.
-				const saved = /\/api\/v1\/nodes\/(n\d+)$/u.exec(url);
-				if (init?.method === "POST" && saved !== null)
-				{
-					const node = rows.find((candidate) => candidate.id === saved[1]);
-					return Response.json(
-						{
-							node:
+					const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+					requests.push(`${init?.method ?? "GET"} ${url}`);
+					// The server agrees with the optimistic splice: it answers the lists the cache already shows.
+					const cached = (parentId: string | null) =>
+						queryClient.getQueryData<NodeResponse[]>(nodeKeys.children(parentId)) ?? [];
+					if (url.includes("/move"))
+					{
+						return Response.json(
 							{
-								...node,
-								...(JSON.parse(
-									typeof init.body === "string" ? init.body : "{}",
-								) as Partial<NodeResponse>),
+								nodes: cached("n9"),
 							},
-							effects:
+						);
+					}
+					// A name save answers the row as saved, so its optimistic patch stays.
+					const saved = /\/api\/v1\/nodes\/(n\d+)$/u.exec(url);
+					if (init?.method === "POST" && saved !== null)
+					{
+						const node = rows.find((candidate) => candidate.id === saved[1]);
+						return Response.json(
 							{
-								backlinkTargets: [],
-								dates: false,
-							},
-						},
-					);
-				}
-				if (url.endsWith("/api/v1/preferences"))
-				{
-					// Preferences unavailable: a settled answer, unlike a 404 that every new observer would refetch.
-					return Response.json(
-						{
-							error: null,
-						},
-						{
-							status: 503,
-						},
-					);
-				}
-				if (url.includes("/backlinks"))
-				{
-					return Response.json(
-						{
-							rootId: null,
-							items: [],
-						},
-					);
-				}
-				if (url.endsWith("/api/v1/expansion/left-bar"))
-				{
-					return Response.json(
-						{
-							keys: [],
-						},
-					);
-				}
-				if (url.includes("/expansion"))
-				{
-					return Response.json({});
-				}
-				if (url.endsWith("/api/v1/nodes"))
-				{
-					return Response.json(
-						{
-							nodes: rows,
-						},
-					);
-				}
-				if (url.includes("/changes"))
-				{
-					const since = url.includes("since=");
-					return Response.json(
-						{
-							latest: since ? "2" : "1",
-							reset: false,
-							changedIds: since ? ["n10"] : [],
-							deletedIds: [],
-							children: since
-								? [
-										{
-											parentId: null,
-											nodes: cached(null),
-										},
-										{
-											parentId: "n9",
-											nodes: cached("n9"),
-										},
-									]
-								: [],
-						},
-					);
-				}
-				return Promise.resolve(
-					url.includes("/children")
-						? Response.json(rows)
-						: Response.json(
-								{},
+								node:
 								{
-									status: 404,
+									...node,
+									...(JSON.parse(
+										typeof init.body === "string" ? init.body : "{}",
+									) as Partial<NodeResponse>),
 								},
-							),
-				);
-			}),
+								effects:
+								{
+									backlinkTargets: [],
+									dates: false,
+								},
+							},
+						);
+					}
+					if (url.endsWith("/api/v1/preferences"))
+					{
+						// Preferences unavailable: a settled answer, unlike a 404 that every new observer would refetch.
+						return Response.json(
+							{
+								error: null,
+							},
+							{
+								status: 503,
+							},
+						);
+					}
+					if (url.includes("/backlinks"))
+					{
+						return Response.json(
+							{
+								rootId: null,
+								items: [],
+							},
+						);
+					}
+					if (url.endsWith("/api/v1/expansion/left-bar"))
+					{
+						return Response.json(
+							{
+								keys: [],
+							},
+						);
+					}
+					if (url.includes("/expansion"))
+					{
+						return Response.json({});
+					}
+					if (url.endsWith("/api/v1/nodes"))
+					{
+						return Response.json(
+							{
+								nodes: rows,
+							},
+						);
+					}
+					if (url.includes("/changes"))
+					{
+						const since = url.includes("since=");
+						return Response.json(
+							{
+								latest: since ? "2" : "1",
+								reset: false,
+								changedIds: since ? ["n10"] : [],
+								deletedIds: [],
+								children: since
+									? [
+											{
+												parentId: null,
+												nodes: cached(null),
+											},
+											{
+												parentId: "n9",
+												nodes: cached("n9"),
+											},
+										]
+									: [],
+							},
+						);
+					}
+					return Promise.resolve(
+						url.includes("/children")
+							? Response.json(rows)
+							: Response.json(
+									{},
+									{
+										status: 404,
+									},
+								),
+					);
+				}),
+			),
 		);
 		// A loaded outline has taken the change feed's mark, so a write reads only what changed since.
 		await fetchChildren(null);
@@ -1661,6 +1664,8 @@ describe("outline view renders", () =>
 			root?.unmount();
 			await Promise.resolve();
 		});
+		// Writes share one queue, so an unanswered save would hold up the next test's.
+		await vi.waitUntil(() => queryClient.isMutating() === 0);
 		vi.unstubAllGlobals();
 	});
 

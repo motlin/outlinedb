@@ -174,7 +174,13 @@ export class LocalAccount
 
 	async getSetting(name: string): Promise<unknown>
 	{
-		return Promise.resolve(this.snapshot().settings[name]);
+		return Promise.resolve(this.setting(name));
+	}
+
+	/** {@link getSetting} for a caller inside a transaction, which cannot wait. */
+	setting(name: string): unknown
+	{
+		return this.snapshot().settings[name];
 	}
 
 	/**

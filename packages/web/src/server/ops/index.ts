@@ -26,6 +26,7 @@ import
 	nodesView,
 } from "./nodes.js";
 import {nodesReadTree, nodesResolve} from "./nodes-lookup.js";
+import {nodesBatch} from "./nodes-batch.js";
 import {nodesDetachMirror, nodesMirror, nodesSwapMirrorOrigin} from "./nodes-mirror.js";
 import
 {
@@ -71,6 +72,7 @@ export const Ops =
 	"inbox.share": inboxShare,
 	"nodes.ancestors": nodesAncestors,
 	"nodes.backlinks": nodesBacklinks,
+	"nodes.batch": nodesBatch,
 	"nodes.changes": nodesChanges,
 	"nodes.children": nodesChildren,
 	"nodes.duplicate": nodesDuplicate,

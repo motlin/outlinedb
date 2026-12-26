@@ -436,6 +436,98 @@ describe("a new standalone account types end to end through the Worker", () =>
 				expanded: ["Welcome to OutlineDB"],
 			},
 		);
+
+		// The Worker's clock stands still while it runs, so these all land on one timestamp.
+		const rowId = crypto.randomUUID();
+		const write = (op: string, input: object) => (
+		{
+			op: `nodes.${op}`,
+			input,
+		});
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- POST /nodes/batch answers BatchResponse
+		const {results} = (await call(
+			"POST",
+			"/nodes/batch",
+			{
+				writes: [
+					write(
+						"create",
+						{
+							id: rowId,
+							parent_id: inbox.id,
+							name: "",
+						},
+					),
+					write(
+						"update",
+						{
+							id: rowId,
+							name: "typed",
+						},
+					),
+					write(
+						"update",
+						{
+							id: rowId,
+							// Converting this to text throws, so the write fails partway and rolls back by itself.
+							note:
+							{
+								toString: null,
+								valueOf: null,
+							},
+						},
+					),
+					write(
+						"update",
+						{
+							id: created.id,
+							name: "typed too",
+						},
+					),
+					write(
+						"moveOne",
+						{
+							id: created.id,
+							parent_id: rowId,
+						},
+					),
+					write(
+						"uncomplete",
+						{
+							id: created.id,
+						},
+					),
+					write(
+						"complete",
+						{
+							id: rowId,
+						},
+					),
+				],
+			},
+		)) as
+		{
+			results:
+			{
+				ok: boolean;
+				status?: number;
+			}[];
+		};
+		const shown = async (parentId: string) =>
+			(await children(parentId)).map(({name, completedAt}) => [name, completedAt !== null]);
+		expect(
+			{
+				results: results.map(({ok, status}) => (ok ? "ok" : status)),
+				inbox: await shown(inbox.id),
+				under: await shown(rowId),
+			},
+		).toStrictEqual(
+			{
+				results: ["ok", "ok", 500, "ok", "ok", "ok", "ok"],
+				inbox: [["typed", true]],
+				under: [["typed too", false]],
+			},
+		);
 	});
 });
 

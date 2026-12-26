@@ -3,7 +3,7 @@ import type {CreateNodeRequest, WorkflowyApiClient} from "../api/workflowy-clien
 import {isSystemTarget} from "../types/targets.js";
 import type {WorkflowyNode} from "../types/workflowy.js";
 import type {BacklinkSyncRecord, CacheService} from "./cache-service.js";
-import {planSubtreeDelete} from "./delete-plan.js";
+import {planSubtreeDelete, promotionParents} from "./delete-plan.js";
 import type {DeletePlan} from "./delete-plan.js";
 
 /**
@@ -140,7 +140,12 @@ export class WorkflowyWriteThroughClient
 				nodeId: null,
 			};
 		}
-		return planSubtreeDelete(this.cacheService, nodeId, async (parentId) => this.liveChildOrder(parentId));
+		const orders = new Map<string | null, string[]>();
+		for (const parentId of promotionParents(this.cacheService, nodeId))
+		{
+			orders.set(parentId, await this.liveChildOrder(parentId));
+		}
+		return planSubtreeDelete(this.cacheService, nodeId, (parentId) => orders.get(parentId) ?? []);
 	}
 
 	/** A parent's children ids in Workflowy's current order, read from the API. */

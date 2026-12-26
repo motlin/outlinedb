@@ -221,7 +221,7 @@ export default class FixPhotoGroups extends Command
 					}
 					else
 					{
-						writes.local.deleteNode(group.wrapperId, await localDeletePlan(cacheService, group.wrapperId));
+						writes.local.deleteNode(group.wrapperId, localDeletePlan(cacheService, group.wrapperId));
 					}
 				}
 

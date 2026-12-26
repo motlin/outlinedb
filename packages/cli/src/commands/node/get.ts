@@ -142,7 +142,7 @@ export default class Get extends BaseListCommand
 			}
 		}
 
-		const trees = await new NodeTreeReader(this.cacheService).readNodes(
+		const trees = new NodeTreeReader(this.cacheService).readNodes(
 			[nodeId],
 			{
 				depth: typedFlags.depth,

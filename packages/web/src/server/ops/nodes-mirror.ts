@@ -41,7 +41,7 @@ export const nodesMirror = defineOp(
 			},
 		),
 		output: NodeListSchema,
-		async run(ctx, body)
+		run(ctx, body)
 		{
 			const parent = parseParent(ctx, body.parent_id);
 			if (!parent.ok)
@@ -150,11 +150,9 @@ export const nodesMirror = defineOp(
 	},
 );
 
-async function mirroredNodes(ctx: ServerContext, mirrorIds: string[])
+function mirroredNodes(ctx: ServerContext, mirrorIds: string[])
 {
-	const nodes = (await Promise.all(mirrorIds.map(async (id) => readNodeDto(ctx, id)))).filter(
-		(node) => node !== undefined,
-	);
+	const nodes = mirrorIds.map((id) => readNodeDto(ctx, id)).filter((node) => node !== undefined);
 	return ok(
 		toJson(
 			{
@@ -176,7 +174,7 @@ export const nodesDetachMirror = defineOp(
 			},
 		),
 		output: DetachMirrorResponseSchema,
-		async run(ctx, {id: rawId})
+		run(ctx, {id: rawId})
 		{
 			const writer = getNodeWriter(ctx);
 			if (!writer)
@@ -211,7 +209,7 @@ export const nodesDetachMirror = defineOp(
 				);
 			}
 			// A mirror has no completion of its own, so its copy is open; an original keeps its own.
-			const copied = await copySubtree(
+			const copied = copySubtree(
 				ctx.cacheService,
 				originalId,
 				{
@@ -242,7 +240,7 @@ export const nodesDetachMirror = defineOp(
 					},
 				);
 			}
-			const plan = await localDeletePlan(ctx, id);
+			const plan = localDeletePlan(ctx, id);
 			const removed = deleteEffects(ctx, id, plan);
 			const copyId = writer.local.detachMirror(id, copied.tree, plan);
 			// A mirror opens the copies of expanded rows, locally with account outbox rows; a standalone copy starts collapsed.
@@ -264,9 +262,9 @@ export const nodesDetachMirror = defineOp(
 	},
 );
 
-async function detachedCopy(ctx: ServerContext, copyId: string | undefined, removed: DeleteEffects)
+function detachedCopy(ctx: ServerContext, copyId: string | undefined, removed: DeleteEffects)
 {
-	const copy = copyId === undefined ? undefined : await readNodeDto(ctx, copyId);
+	const copy = copyId === undefined ? undefined : readNodeDto(ctx, copyId);
 	return ok(
 		toJson(
 			{

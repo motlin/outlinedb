@@ -45,7 +45,7 @@ describe("NodeTreeReader", () =>
 		}
 	});
 
-	it("reads children as subtrees to the requested depth", async () =>
+	it("reads children as subtrees to the requested depth", () =>
 	{
 		seedTestData(
 			testDatabase,
@@ -83,7 +83,7 @@ describe("NodeTreeReader", () =>
 			]),
 		);
 
-		const trees = await reader.readChildren(
+		const trees = reader.readChildren(
 			"p",
 			{
 				depth: 2,
@@ -162,7 +162,7 @@ describe("NodeTreeReader", () =>
 		]);
 	});
 
-	it("does not resolve children at depth 0", async () =>
+	it("does not resolve children at depth 0", () =>
 	{
 		seedTestData(
 			testDatabase,
@@ -184,7 +184,7 @@ describe("NodeTreeReader", () =>
 			]),
 		);
 
-		const trees = await reader.readChildren(
+		const trees = reader.readChildren(
 			"p",
 			{
 				depth: 0,
@@ -217,7 +217,7 @@ describe("NodeTreeReader", () =>
 		]);
 	});
 
-	it("surfaces the inChat and hasReferencesRoot flags", async () =>
+	it("surfaces the inChat and hasReferencesRoot flags", () =>
 	{
 		seedTestData(
 			testDatabase,
@@ -273,7 +273,7 @@ describe("NodeTreeReader", () =>
 			},
 		);
 
-		const [chat, ref, plain] = await reader.readChildren(
+		const [chat, ref, plain] = reader.readChildren(
 			"p",
 			{
 				depth: 0,
@@ -316,7 +316,7 @@ describe("NodeTreeReader", () =>
 		);
 	});
 
-	it("inherits a mirror original content and children", async () =>
+	it("inherits a mirror original content and children", () =>
 	{
 		seedTestData(
 			testDatabase,
@@ -364,7 +364,7 @@ describe("NodeTreeReader", () =>
 			},
 		);
 
-		const [mirror] = await reader.readChildren(
+		const [mirror] = reader.readChildren(
 			"p",
 			{
 				depth: 1,
@@ -392,7 +392,7 @@ describe("NodeTreeReader", () =>
 		expect(mirror.children?.map((c) => c.name)).toStrictEqual(["Original Child"]);
 	});
 
-	it("reads a mirror's completion and layoutMode from its original and ignores the mirror's own", async () =>
+	it("reads a mirror's completion and layoutMode from its original and ignores the mirror's own", () =>
 	{
 		seedTestData(
 			testDatabase,
@@ -473,7 +473,7 @@ describe("NodeTreeReader", () =>
 			},
 		);
 
-		const mirrors = await reader.readChildren(
+		const mirrors = reader.readChildren(
 			"p",
 			{
 				depth: 0,
@@ -487,7 +487,7 @@ describe("NodeTreeReader", () =>
 		]);
 	});
 
-	it("populates linkTargets when following Workflowy links", async () =>
+	it("populates linkTargets when following Workflowy links", () =>
 	{
 		const linkName = 'See <a href="https://workflowy.com/#/abcdef012345">target</a>';
 		seedTestData(
@@ -518,7 +518,7 @@ describe("NodeTreeReader", () =>
 			]),
 		);
 
-		const [source] = await reader.readChildren(
+		const [source] = reader.readChildren(
 			"p",
 			{
 				depth: 1,

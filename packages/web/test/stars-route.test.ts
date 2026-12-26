@@ -132,8 +132,8 @@ function setup(meta: Record<string, unknown> | undefined, savedViews?: string)
 		pendingSavedViews: () => pending("saved_view").map(({key}) => key),
 		savedViewsJson: () => readAccountSnapshot(db)?.settings.saved_views_json,
 	};
-	const readNode = async (_ctx: ServerContext, id: string) =>
-		Promise.resolve(cacheService.getNode(id) as unknown as NodeResponse | undefined);
+	const readNode = (_ctx: ServerContext, id: string) =>
+		cacheService.getNode(id) as unknown as NodeResponse | undefined;
 	const app = createHttpApp(
 		{
 			resolveStore: () =>

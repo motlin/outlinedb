@@ -187,7 +187,7 @@ function startPreview(
 /**
  * Runs an undo or redo: each press previews at once (in the keypress itself when no step still awaits its
  * server reply), even while earlier presses still replay, so rapid ⌘Z steps back without waiting on the
- * server; only the replays are serialized (in line with text saves, see `serializeWrite`), and the cache
+ * server; only the replays wait their turn (in line with other writes, see `serializeWrite`), and the cache
  * refetches once after the last of them so a middle refetch never lands over a later preview.
  */
 export async function queueUndo(

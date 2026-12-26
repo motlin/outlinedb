@@ -645,6 +645,21 @@ export function writeInternalMetadata(
 	mergeLayoutModes(unitOfWork, layoutModes, wholeTree ? undefined : ids);
 }
 
+/** Delete the typed rows of `ids` this unit of work opened, before it writes them again: the versions they replaced stay ended. */
+export function withdrawInternalMetadata({tx, systemTime}: UnitOfWork, ids: readonly string[]): void
+{
+	if (ids.length === 0)
+	{
+		return;
+	}
+	for (const table of [calendarMetadata, calendarLevels, s3Files, nodeDisplayMetadata, nodeTableCellSizes])
+	{
+		tx.delete(table)
+			.where(and(eq(table.systemFrom, systemTime), inIds(table.nodeId, ids)))
+			.run();
+	}
+}
+
 /** {@link writeInternalMetadata} for some nodes, in a unit of work of its own. */
 export function storeInternalMetadata(
 	database: TemporalTransaction,

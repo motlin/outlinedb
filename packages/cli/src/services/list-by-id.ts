@@ -70,7 +70,7 @@ export class ListByIdService
 			}
 		}
 
-		const nodes = await new NodeTreeReader(this.cacheService).readChildren(
+		const nodes = new NodeTreeReader(this.cacheService).readChildren(
 			parentId,
 			{
 				depth,

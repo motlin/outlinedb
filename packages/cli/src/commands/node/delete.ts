@@ -80,7 +80,7 @@ export default class Delete extends Command
 		const nodeId = await resolveNodeId(flags, cacheService, apiClient);
 
 		const fullPath = pathBuilder.buildFullPath(nodeId);
-		const plan = await localDeletePlan(cacheService, nodeId);
+		const plan = localDeletePlan(cacheService, nodeId);
 		const removingMirror = plan.nodeId === null && plan.promotions.length === 0;
 		const innerMirrorPaths = removingMirror ? [] : plan.mirrorIds.map((id) => pathBuilder.buildFullPath(id));
 		const keptPaths = plan.promotions.map(({originalId, mirrorId}) => (

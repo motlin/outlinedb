@@ -27,7 +27,7 @@ import {defineOp, fail, ok, toJson} from "./define.js";
 import {NoContentSchema, NodeResponseSchema} from "./schemas.js";
 import type {Json, OpResult} from "./define.js";
 
-type ReadNode = (ctx: ServerContext, id: string) => Promise<NodeResponse | undefined>;
+type ReadNode = (ctx: ServerContext, id: string) => NodeResponse | undefined;
 
 function starNodes(ctx: ServerContext): StarNodes
 {
@@ -76,10 +76,10 @@ const StarSchema = z.strictObject(
 );
 
 /** Each starred node once, in star order, skipping Home and nodes the cache no longer holds. */
-async function starredNodes(ctx: ServerContext, stars: readonly Star[], readNode: ReadNode): Promise<NodeResponse[]>
+function starredNodes(ctx: ServerContext, stars: readonly Star[], readNode: ReadNode): NodeResponse[]
 {
 	const ids = [...new Set(stars.flatMap((star) => (star.nodeId === null ? [] : [star.nodeId])))];
-	const nodes = await Promise.all(ids.map(async (id) => readNode(ctx, id)));
+	const nodes = ids.map((id) => readNode(ctx, id));
 	return nodes.filter((node) => node !== undefined);
 }
 
@@ -107,7 +107,7 @@ export function starsListWith(readNode: ReadNode)
 						toJson(
 							{
 								stars,
-								nodes: await starredNodes(ctx, stars, readNode),
+								nodes: starredNodes(ctx, stars, readNode),
 							},
 						),
 					);

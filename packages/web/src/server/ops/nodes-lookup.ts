@@ -130,7 +130,7 @@ export const nodesReadTree = defineOp(
 				nodes: z.array(NodeTreeSchema),
 			},
 		),
-		async run(ctx, {ids, parentId, depth = 0})
+		run(ctx, {ids, parentId, depth = 0})
 		{
 			const reader = new NodeTreeReader(ctx.cacheService);
 			const options =
@@ -140,9 +140,8 @@ export const nodesReadTree = defineOp(
 			};
 			try
 			{
-				const nodes = await (ids === undefined
-					? reader.readChildren(parentId ?? null, options)
-					: reader.readNodes(ids, options));
+				const nodes =
+					ids === undefined ? reader.readChildren(parentId ?? null, options) : reader.readNodes(ids, options);
 				return ok(
 					toJson(
 						{

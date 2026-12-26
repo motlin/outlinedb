@@ -31,9 +31,6 @@ import type
 	SubtreeItem,
 	SubtreeItemsResponse,
 	SwapMirrorOriginResponse,
-	CompletionResponse,
-	MoveNodeResponse,
-	UpdateWithSaveResponse,
 	UpdateNodeResponse,
 } from "../../node-types.js";
 import type {OutlineViewRequest} from "../outline-view.js";
@@ -72,8 +69,7 @@ import {expansionSaved} from "../pending-expansion-saves.js";
 import {pendingMoves} from "../pending-moves.js";
 import {MAIN_PANE_ID} from "../pane-ids.js";
 import {deleteEffectOps, planDuplicate, toUndoOps} from "../tree-ops.js";
-import {carrySave, sendSave, serializeCommand, serializeWrite, trackUnsentSave} from "../write-order.js";
-import type {CarriedSave} from "../write-order.js";
+import {queueWrite, serializeWrite} from "../write-order.js";
 import type {BlockMove, UndoableMutation} from "../tree-ops.js";
 import {toRequestStatusError} from "../request-error.js";
 import {trackReplay} from "./use-saving.js";
@@ -233,29 +229,26 @@ export async function fetchAncestors(nodeId: string): Promise<NodeResponse[]>
 	return data.ancestors;
 }
 
-/** The POST body for a create: an at-end request names no slot, so the server resolves its live bottom. */
-function createBody(request: CreateNodeRequest): string
+/** A create's input: an at-end request names no slot, so the server resolves its live bottom. */
+function createInput(request: CreateNodeRequest): object
 {
 	if (request.at_end === true)
 	{
 		const {index: _index, at_end: _atEnd, ...rest} = request;
-		return JSON.stringify(rest);
+		return rest;
 	}
 	const afterId = createAnchors.get(request);
-	return JSON.stringify(
-		afterId === undefined
-			? request
-			:
-				{
-					...request,
-					after_id: afterId,
-				},
-	);
+	return afterId === undefined
+		? request
+		:
+			{
+				...request,
+				after_id: afterId,
+			};
 }
 
-export async function createNode(request: CreateNodeRequest): Promise<NodeResponse>
+async function postCreate(input: object): Promise<NodeEnvelope>
 {
-	await pendingCreates.prior(request.id);
 	const response = await fetch(
 		"/api/v1/nodes",
 		{
@@ -264,27 +257,35 @@ export async function createNode(request: CreateNodeRequest): Promise<NodeRespon
 			{
 				"Content-Type": "application/json",
 			},
-			body: createBody(request),
+			body: JSON.stringify(input),
 		},
 	);
 	if (!response.ok)
 	{
 		throw await toRequestStatusError("Failed to create node", response);
 	}
-	const data = await readJson<NodeEnvelope>(response);
-	return data.node;
+	return readJson<NodeEnvelope>(response);
 }
 
-/** The ids a carried save's request waits on besides its command's own. */
-const savedIds = (save: CarriedSave | undefined): string[] => (save === undefined ? [] : [save.id]);
-
-async function updateNode(
-	nodeId: string,
-	request: UpdateNodeRequest,
-	save?: CarriedSave,
-): Promise<UpdateWithSaveResponse>
+export async function createNode(request: CreateNodeRequest): Promise<NodeResponse>
 {
-	await pendingCreates.settled([nodeId, ...savedIds(save)]);
+	const input = createInput(request);
+	const {node} = await queueWrite(
+		{
+			op: "nodes.create",
+			input,
+			failure: "Failed to create node",
+			alone: async () => postCreate(input),
+			creates: request.id,
+			needs: [request.parent_id ?? null],
+		},
+	);
+	return node;
+}
+
+async function updateNode(nodeId: string, request: UpdateNodeRequest): Promise<UpdateNodeResponse>
+{
+	await pendingCreates.settled([nodeId]);
 	const response = await fetch(
 		`/api/v1/nodes/${encodeURIComponent(nodeId)}`,
 		{
@@ -293,19 +294,14 @@ async function updateNode(
 			{
 				"Content-Type": "application/json",
 			},
-			body: JSON.stringify(
-				{
-					...request,
-					save,
-				},
-			),
+			body: JSON.stringify(request),
 		},
 	);
 	if (!response.ok)
 	{
 		throw await toRequestStatusError("Failed to update node", response);
 	}
-	return readJson<UpdateWithSaveResponse>(response);
+	return readJson<UpdateNodeResponse>(response);
 }
 
 async function fetchHome(): Promise<HomeResponse>
@@ -368,9 +364,9 @@ interface MoveNodeRequest
 	position?: number;
 }
 
-async function moveNode(nodeId: string, request: MoveNodeRequest, save?: CarriedSave): Promise<MoveNodeResponse>
+async function moveNode(nodeId: string, request: MoveNodeRequest): Promise<NodeListResponse>
 {
-	await pendingCreates.settled([nodeId, request.parent_id, ...savedIds(save)]);
+	await pendingCreates.settled([nodeId, request.parent_id]);
 	const response = await fetch(
 		`/api/v1/nodes/${encodeURIComponent(nodeId)}/move`,
 		{
@@ -379,19 +375,14 @@ async function moveNode(nodeId: string, request: MoveNodeRequest, save?: Carried
 			{
 				"Content-Type": "application/json",
 			},
-			body: JSON.stringify(
-				{
-					...request,
-					save,
-				},
-			),
+			body: JSON.stringify(request),
 		},
 	);
 	if (!response.ok)
 	{
 		throw await toRequestStatusError("Failed to move node", response);
 	}
-	return readJson<MoveNodeResponse>(response);
+	return readJson<NodeListResponse>(response);
 }
 
 interface RestoreNodeRequest
@@ -405,7 +396,7 @@ interface RestoreNodeRequest
  * Brings a deleted node back under its ORIGINAL id (subtree, note and completion as the server kept
  * them). Needs the Workflowy internal API: the server answers 503 without it, kept as `status`.
  */
-export async function restoreNode(nodeId: string, request: RestoreNodeRequest): Promise<NodeResponse>
+async function postRestore(nodeId: string, request: RestoreNodeRequest): Promise<NodeEnvelope>
 {
 	const response = await fetch(
 		`/api/v1/nodes/${encodeURIComponent(nodeId)}/restore`,
@@ -422,58 +413,46 @@ export async function restoreNode(nodeId: string, request: RestoreNodeRequest): 
 	{
 		throw await toRequestStatusError("Failed to restore node", response);
 	}
-	const data = await readJson<NodeEnvelope>(response);
-	return data.node;
+	return readJson<NodeEnvelope>(response);
 }
 
-async function completeNode(nodeId: string, save?: CarriedSave): Promise<CompletionResponse>
+/** {@link postRestore} answering the row, for a replay that already has its turn. */
+export async function restoreNode(nodeId: string, request: RestoreNodeRequest): Promise<NodeResponse>
 {
-	await pendingCreates.settled([nodeId, ...savedIds(save)]);
+	const {node} = await postRestore(nodeId, request);
+	return node;
+}
+
+async function completeNode(nodeId: string): Promise<NodeEnvelope>
+{
+	await pendingCreates.settled([nodeId]);
 	const response = await fetch(
 		`/api/v1/nodes/${encodeURIComponent(nodeId)}/complete`,
 		{
 			method: "POST",
-			headers:
-			{
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(
-				{
-					save,
-				},
-			),
 		},
 	);
 	if (!response.ok)
 	{
 		throw await toRequestStatusError("Failed to complete node", response);
 	}
-	return readJson<CompletionResponse>(response);
+	return readJson<NodeEnvelope>(response);
 }
 
-async function uncompleteNode(nodeId: string, save?: CarriedSave): Promise<CompletionResponse>
+async function uncompleteNode(nodeId: string): Promise<NodeEnvelope>
 {
-	await pendingCreates.settled([nodeId, ...savedIds(save)]);
+	await pendingCreates.settled([nodeId]);
 	const response = await fetch(
 		`/api/v1/nodes/${encodeURIComponent(nodeId)}/uncomplete`,
 		{
 			method: "POST",
-			headers:
-			{
-				"Content-Type": "application/json",
-			},
-			body: JSON.stringify(
-				{
-					save,
-				},
-			),
 		},
 	);
 	if (!response.ok)
 	{
 		throw await toRequestStatusError("Failed to uncomplete node", response);
 	}
-	return readJson<CompletionResponse>(response);
+	return readJson<NodeEnvelope>(response);
 }
 
 /** The raw server calls `applyOps` replays an undo step through (no optimistic cache writes). */
@@ -812,21 +791,6 @@ class HeldUndos<TData, TVariables>
 		}
 		next?.slot.settle(outcome === "failed" ? [] : next.finish(outcome.data));
 	}
-}
-
-/** Wraps `mutate` so each call first claims the text save issued just before it (see `carrySave`). */
-function useCarryingMutate<TData, TVariables extends object, TContext>(
-	mutate: Mutate<TData, TVariables, TContext>,
-): Mutate<TData, TVariables, TContext>
-{
-	return useCallback<Mutate<TData, TVariables, TContext>>(
-		(variables, options) =>
-		{
-			carrySave(variables);
-			mutate(variables, options);
-		},
-		[mutate],
-	);
 }
 
 /**
@@ -1294,17 +1258,6 @@ function backlinkRowFallback(queryClient: QueryClient, nodeId: string, targets: 
 	};
 }
 
-/** Whether an update writes text alone, which the command issued right after it can carry. */
-function isTextSave({name, note, layoutMode, numberedStart, tableSet}: UpdateNodeRequest): boolean
-{
-	return (
-		(name !== undefined || note !== undefined) &&
-		layoutMode === undefined &&
-		numberedStart === undefined &&
-		tableSet === undefined
-	);
-}
-
 export function useUpdateNode()
 {
 	const queryClient = useQueryClient();
@@ -1321,9 +1274,19 @@ export function useUpdateNode()
 			): Promise<UpdateNodeResponse> =>
 			{
 				const {nodeId, ...request} = variables;
-				return isTextSave(request)
-					? sendSave(variables, async () => updateNode(nodeId, request))
-					: serializeCommand(variables, async (save) => updateNode(nodeId, request, save));
+				return queueWrite(
+					{
+						op: "nodes.update",
+						input:
+						{
+							...request,
+							id: nodeId,
+						},
+						failure: "Failed to update node",
+						alone: async () => updateNode(nodeId, request),
+						needs: [nodeId],
+					},
+				);
 			},
 			onMutate(variables)
 			{
@@ -1403,23 +1366,6 @@ export function useUpdateNode()
 		{
 			const restorePreEdit = preEditSnapshots.get(variables);
 			preEditSnapshots.delete(variables);
-			const {nodeId, ...request} = variables;
-			if (isTextSave(request))
-			{
-				trackUnsentSave(
-					variables,
-					{
-						id: nodeId,
-						name: request.name,
-						note: request.note,
-					},
-					async () => updateNode(nodeId, request),
-				);
-			}
-			else
-			{
-				carrySave(variables);
-			}
 			const restorePatched = patchOptimisticUpdate(queryClient, variables);
 			earlyUpdates.set(variables, () =>
 			{
@@ -1545,7 +1491,19 @@ export function useDeleteNode()
 	const mutation = useMutationRunner(
 		{
 			// In line, so the row's last text save lands before the delete closes it.
-			mutationFn: async (nodeId: string) => serializeWrite(async () => deleteNode(nodeId)),
+			mutationFn: async (nodeId: string) =>
+				queueWrite(
+					{
+						op: "nodes.delete",
+						input:
+						{
+							id: nodeId,
+						},
+						failure: "Failed to delete node",
+						alone: async () => deleteNode(nodeId),
+						needs: [nodeId],
+					},
+				),
 			async onMutate(nodeId)
 			{
 				const parentId = readNode(queryClient, nodeId)?.parent_id ?? null;
@@ -1645,7 +1603,19 @@ export function useMoveNode()
 			mutationFn: async (variables: MoveNodeVariables): Promise<NodeListResponse> =>
 			{
 				const {nodeId, expandParent: _expandParent, ...request} = variables;
-				return serializeCommand(variables, async (save) => moveNode(nodeId, request, save));
+				return queueWrite(
+					{
+						op: "nodes.moveOne",
+						input:
+						{
+							...request,
+							id: nodeId,
+						},
+						failure: "Failed to move node",
+						alone: async () => moveNode(nodeId, request),
+						needs: [nodeId, request.parent_id],
+					},
+				);
 			},
 			async onMutate(request)
 			{
@@ -1714,7 +1684,7 @@ export function useMoveNode()
 			},
 		},
 	);
-	const mutate = useUndoableMutate(useCarryingMutate(mutation.mutate), moveUndos, planMove);
+	const mutate = useUndoableMutate(mutation.mutate, moveUndos, planMove);
 	return {
 		...mutation,
 		mutate,
@@ -1747,7 +1717,28 @@ function blocksOf(request: MoveNodesRequest): BlockMoveRequest[]
 async function moveNodes(request: MoveNodesRequest): Promise<NodeResponse[]>
 {
 	const blocks = blocksOf(request).map(({expandParent: _expandParent, ...block}) => block);
-	await pendingCreates.settled(blocks.flatMap((block) => [...block.ids, block.parent_id]));
+	const [first, ...others] = blocks;
+	const input =
+		first !== undefined && others.length === 0
+			? first
+			:
+				{
+					moves: blocks,
+				};
+	const {nodes} = await queueWrite(
+		{
+			op: "nodes.move",
+			input,
+			failure: "Failed to move nodes",
+			alone: async () => postMoves(input),
+			needs: blocks.flatMap((block) => [...block.ids, block.parent_id]),
+		},
+	);
+	return nodes;
+}
+
+async function postMoves(input: object): Promise<NodeListResponse>
+{
 	const response = await fetch(
 		"/api/v1/nodes/move",
 		{
@@ -1756,22 +1747,14 @@ async function moveNodes(request: MoveNodesRequest): Promise<NodeResponse[]>
 			{
 				"Content-Type": "application/json",
 			},
-			body: JSON.stringify(
-				blocks.length === 1
-					? blocks[0]
-					:
-						{
-							moves: blocks,
-						},
-			),
+			body: JSON.stringify(input),
 		},
 	);
 	if (!response.ok)
 	{
 		throw await toRequestStatusError("Failed to move nodes", response);
 	}
-	const data = await readJson<NodeListResponse>(response);
-	return data.nodes;
+	return readJson<NodeListResponse>(response);
 }
 
 const moveNodesUndos = new HeldUndos<NodeResponse[], MoveNodesRequest>();
@@ -1810,7 +1793,7 @@ function moveNodesOptions(queryClient: QueryClient)
 {
 	return mutationOptions(
 		{
-			mutationFn: async (request: MoveNodesRequest) => serializeWrite(async () => moveNodes(request)),
+			mutationFn: async (request: MoveNodesRequest) => moveNodes(request),
 			async onMutate(request: MoveNodesRequest)
 			{
 				const blocks = blocksOf(request);
@@ -2090,11 +2073,25 @@ function toggleCompleteOptions(queryClient: QueryClient)
 {
 	return mutationOptions(
 		{
-			mutationFn: async (variables: {nodeId: string; isCurrentlyCompleted: boolean}): Promise<NodeResponse> =>
+			mutationFn: async ({
+				nodeId,
+				isCurrentlyCompleted,
+			}: {
+				nodeId: string;
+				isCurrentlyCompleted: boolean;
+			}): Promise<NodeResponse> =>
 			{
-				const {nodeId, isCurrentlyCompleted} = variables;
-				const {node} = await serializeCommand(variables, async (save) =>
-					isCurrentlyCompleted ? uncompleteNode(nodeId, save) : completeNode(nodeId, save),
+				const {node} = await queueWrite(
+					{
+						op: isCurrentlyCompleted ? "nodes.uncomplete" : "nodes.complete",
+						input:
+						{
+							id: nodeId,
+						},
+						failure: isCurrentlyCompleted ? "Failed to uncomplete node" : "Failed to complete node",
+						alone: async () => (isCurrentlyCompleted ? uncompleteNode(nodeId) : completeNode(nodeId)),
+						needs: [nodeId],
+					},
 				);
 				return node;
 			},
@@ -2183,7 +2180,7 @@ export function useToggleComplete()
 {
 	const queryClient = useQueryClient();
 	const mutation = useMutationRunner(toggleCompleteOptions(queryClient));
-	const mutate = useUndoableMutate(useCarryingMutate(mutation.mutate), toggleUndos, planToggle);
+	const mutate = useUndoableMutate(mutation.mutate, toggleUndos, planToggle);
 	return {
 		...mutation,
 		mutate,
@@ -2200,7 +2197,6 @@ export function toggleComplete(
 	},
 ): void
 {
-	carrySave(variables);
 	runUndoableMutation(queryClient, toggleCompleteOptions(queryClient), toggleUndos, planToggle, variables);
 }
 
@@ -2250,7 +2246,23 @@ export function useRestoreNode()
 			}: RestoreNodeRequest &
 			{
 				nodeId: string;
-			}) => serializeWrite(async () => restoreNode(nodeId, request)),
+			}) =>
+			{
+				const {node} = await queueWrite(
+					{
+						op: "nodes.restore",
+						input:
+						{
+							...request,
+							id: nodeId,
+						},
+						failure: "Failed to restore node",
+						alone: async () => postRestore(nodeId, request),
+						needs: [request.parent_id],
+					},
+				);
+				return node;
+			},
 			onSuccess(data, variables)
 			{
 				restoreUndos.settle(

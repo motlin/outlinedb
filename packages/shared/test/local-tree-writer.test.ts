@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
-import {and, asc, eq, inArray, isNull} from "drizzle-orm";
+import {and, asc, eq, gte, inArray, isNull} from "drizzle-orm";
 import {drizzle} from "drizzle-orm/better-sqlite3";
 import {AccountNotProvisionedError} from "../src/cache/account-store.js";
 import {provisionLocalAccount} from "../src/cache/local-account.js";
@@ -26,6 +26,15 @@ const SEEDED = new Date("2026-01-01T00:00:00.000Z");
 const NOW = systemTimeAt("2026-03-01 00:00:00.000");
 const NOW_DATE = new Date("2026-03-01T00:00:00.000Z");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
+
+const LINKED_ID = "00000000-0000-4000-8000-0123456789ab";
+const LINK_TO_NEW = '<a href="https://workflowy.com/#/0123456789ab">new</a>';
+const NEW_ROW =
+{
+	id: "n",
+	parentId: "p",
+	name: "",
+};
 
 type Seed = [id: string, parentId: string | null, priority: number][];
 
@@ -995,6 +1004,287 @@ describe("LocalTreeWriter", () =>
 					},
 				],
 				outbox: [pending("a", "name"), pending("a", "placement")],
+			},
+		);
+	});
+
+	it.each<[string, ((writer: LocalTreeWriter) => unknown)[]]>([
+		[
+			"edits, completes and numbers a row it created",
+			[
+				(writer) => writer.createAt(NEW_ROW),
+				(writer) =>
+					writer.updateNode(
+						"n",
+						{
+							name: "typed",
+						},
+					),
+				(writer) => writer.completeNode("n"),
+				(writer) =>
+					writer.updateNode(
+						"n",
+						{
+							metadata: [
+								{
+									path: ["numbered_start"],
+									value: 3,
+								},
+							],
+						},
+					),
+				(writer) =>
+					writer.updateNode(
+						"n",
+						{
+							metadata: [
+								{
+									path: ["numbered_start"],
+									value: 5,
+								},
+							],
+						},
+					),
+			],
+		],
+		[
+			"creates a row under a row it created, then moves both",
+			[
+				(writer) => writer.createAt(NEW_ROW),
+				(writer) =>
+					writer.createAt(
+						{
+							...NEW_ROW,
+							id: "n1",
+							parentId: "n",
+						},
+					),
+				(writer) =>
+				{
+					writer.moveTo(
+						{
+							ids: ["n"],
+							parentId: "q",
+							index: 0,
+						},
+					);
+				},
+				(writer) =>
+				{
+					writer.moveTo(
+						{
+							ids: ["n1"],
+							parentId: "q",
+							index: 0,
+						},
+					);
+				},
+			],
+		],
+		[
+			"completes several rows, one of them twice",
+			[
+				(writer) => writer.completeNode("a"),
+				(writer) => writer.completeNode("b"),
+				(writer) => writer.uncompleteNode("a"),
+				(writer) => writer.completeNode("m"),
+			],
+		],
+		[
+			"adds and removes a link's backlink",
+			[
+				(writer) =>
+					writer.updateNode(
+						"a",
+						{
+							name: LINK_TO_NEW,
+						},
+					),
+				(writer) =>
+					writer.createAt(
+						{
+							...NEW_ROW,
+							id: LINKED_ID,
+						},
+					),
+				(writer) => writer.syncBacklinks(["a"]),
+				(writer) =>
+					writer.updateNode(
+						"a",
+						{
+							name: "a",
+						},
+					),
+				(writer) => writer.syncBacklinks(["a"]),
+			],
+		],
+		[
+			"deletes several rows, restores one and edits it",
+			[
+				(writer) =>
+				{
+					writer.deleteNode("a");
+				},
+				(writer) =>
+				{
+					writer.deleteNode("c");
+				},
+				(writer) =>
+					writer.restoreNode(
+						{
+							id: "c",
+							parentId: "p",
+							index: 0,
+						},
+					),
+				(writer) =>
+					writer.updateNode(
+						"c1",
+						{
+							name: "typed",
+						},
+					),
+			],
+		],
+		[
+			"keeps an original in its mirror's slot, then deletes it",
+			[
+				(writer) =>
+				{
+					writer.deleteNode(
+						"c",
+						{
+							mirrorIds: [],
+							promotions: [
+								{
+									originalId: "c1",
+									mirrorId: "m",
+								},
+							],
+							nodeId: "c",
+						},
+					);
+				},
+				(writer) =>
+				{
+					writer.deleteNode("c1");
+				},
+			],
+		],
+	])("leaves the outline as separate units would when one unit %s", (_name, writes) =>
+	{
+		const outcome = (run: (writer: LocalTreeWriter) => void) =>
+		{
+			vi.setSystemTime(NOW_DATE);
+			const {database} = setup();
+			let made = 0;
+			run(
+				new LocalTreeWriter(
+					database,
+					{
+						outbox: new OutboxRecorder(),
+						generateId: () => `made-${(made += 1)}`,
+					},
+				),
+			);
+			const live = [nodeContent, nodeMetadata, mirrors, nodeDisplayMetadata].map((table) =>
+				database
+					.select()
+					.from(table)
+					.where(eq(table.systemTo, FAR_FUTURE_DATE))
+					.all()
+					.map(({systemFrom: _systemFrom, ...row}) => JSON.stringify(row))
+					.toSorted(),
+			);
+			const emptyVersions = [nodeContent, nodeMetadata, mirrors, nodeDisplayMetadata].flatMap((table) =>
+				database.select().from(table).where(gte(table.systemFrom, table.systemTo)).all(),
+			);
+			const waiting = database
+				.select(
+					{
+						nodeId: outbox.nodeId,
+						aspect: outbox.aspect,
+					},
+				)
+				.from(outbox)
+				.where(eq(outbox.systemTo, FAR_FUTURE_DATE))
+				.orderBy(asc(outbox.nodeId), asc(outbox.aspect))
+				.all();
+			return {
+				live,
+				emptyVersions,
+				waiting,
+			};
+		};
+
+		const together = outcome((writer) =>
+		{
+			writer.inOneUnit(() =>
+			{
+				for (const write of writes)
+				{
+					write(writer);
+				}
+			});
+		});
+		const apart = outcome((writer) =>
+		{
+			for (const write of writes)
+			{
+				write(writer);
+				vi.advanceTimersByTime(1);
+			}
+		});
+
+		expect(together.emptyVersions).toStrictEqual([]);
+		expect(together).toStrictEqual(apart);
+	});
+
+	it("rolls back only the attempt that throws, keeping the unit's other writes", () =>
+	{
+		const {writer, siblings, outboxRows} = setup();
+
+		writer.inOneUnit(() =>
+		{
+			writer.attempt(() =>
+				writer.updateNode(
+					"a",
+					{
+						name: "typed",
+					},
+				),
+			);
+			expect(() =>
+				writer.attempt(() =>
+				{
+					writer.updateNode(
+						"b",
+						{
+							name: "lost",
+						},
+					);
+					throw new Error("refused");
+				}),
+			).toThrow("refused");
+			writer.attempt(() =>
+				writer.updateNode(
+					"b",
+					{
+						note: "kept",
+					},
+				),
+			);
+		});
+
+		expect(
+			{
+				names: siblings("p").map(({name}) => name),
+				outbox: outboxRows(),
+			},
+		).toStrictEqual(
+			{
+				names: ["typed", "b", "c"],
+				outbox: [pending("a", "name"), pending("b", "note")],
 			},
 		);
 	});

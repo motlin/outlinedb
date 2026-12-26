@@ -290,7 +290,7 @@ export function localParent(database: Database, parentId: string | null): string
  * How deleting `id` removes it, planned from the cache: a mirror goes alone, and an original whose mirror lives on
  * outside the deleted part takes that mirror's slot.
  */
-export async function localDeletePlan(cache: CacheService, id: string): Promise<DeletePlan>
+export function localDeletePlan(cache: CacheService, id: string): DeletePlan
 {
 	if (cache.getMirrorOriginal(id) !== null)
 	{
@@ -300,9 +300,7 @@ export async function localDeletePlan(cache: CacheService, id: string): Promise<
 			nodeId: null,
 		};
 	}
-	return planSubtreeDelete(cache, id, async (parentId) =>
-		Promise.resolve(cache.getChildren(parentId).map((child) => child.id)),
-	);
+	return planSubtreeDelete(cache, id, (parentId) => cache.getChildren(parentId).map((child) => child.id));
 }
 
 /**

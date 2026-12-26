@@ -182,7 +182,7 @@ export class NodeTreeReader
 	}
 
 	/** Read the children of `parentId` as subtrees to the requested depth. */
-	async readChildren(parentId: string | null, options: ReadTreeOptions): Promise<NodeTree[]>
+	readChildren(parentId: string | null, options: ReadTreeOptions): NodeTree[]
 	{
 		const rootRows = this.cache.getChildrenWithMergedData(parentId);
 		return this.buildTrees(rootRows, options);
@@ -212,7 +212,7 @@ export class NodeTreeReader
 	}
 
 	/** Read the given nodes as subtrees to the requested depth, preserving caller order. */
-	async readNodes(nodeIds: string[], options: ReadTreeOptions): Promise<NodeTree[]>
+	readNodes(nodeIds: string[], options: ReadTreeOptions): NodeTree[]
 	{
 		if (nodeIds.length === 0)
 		{
@@ -224,7 +224,7 @@ export class NodeTreeReader
 		return this.buildTrees(ordered, options);
 	}
 
-	private async buildTrees(rootRows: NodeWithRelations[], options: ReadTreeOptions): Promise<NodeTree[]>
+	private buildTrees(rootRows: NodeWithRelations[], options: ReadTreeOptions): NodeTree[]
 	{
 		const {depth, followLinks = false, budget} = options;
 		budget?.charge(rootRows);
@@ -306,7 +306,7 @@ export class NodeTreeReader
 			fetchIdToNode = nextFetchIdToNode;
 		}
 
-		await this.resolveLinkTargets(linkSites, depth, followLinks, budget);
+		this.resolveLinkTargets(linkSites, depth, followLinks, budget);
 
 		return roots;
 	}
@@ -371,7 +371,7 @@ export class NodeTreeReader
 	}
 
 	/** Resolve collected link short IDs to target nodes and attach them. */
-	private async resolveLinkTargets(
+	private resolveLinkTargets(
 		linkSites: Map<
 			string,
 			{
@@ -382,7 +382,7 @@ export class NodeTreeReader
 		maxDepth: number,
 		followLinks: boolean,
 		budget: TreeBudget | undefined,
-	): Promise<void>
+	): void
 	{
 		if (linkSites.size === 0)
 		{
@@ -406,7 +406,7 @@ export class NodeTreeReader
 				const remainingDepth = Math.max(0, maxDepth - deepestFound);
 				if (remainingDepth > 0)
 				{
-					targetChildren = await this.readChildren(
+					targetChildren = this.readChildren(
 						uuid,
 						{
 							depth: remainingDepth,

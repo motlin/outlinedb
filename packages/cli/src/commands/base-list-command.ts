@@ -179,7 +179,7 @@ export abstract class BaseListCommand extends Command
 			}
 		}
 
-		const nodes = await new NodeTreeReader(this.cacheService).readChildren(
+		const nodes = new NodeTreeReader(this.cacheService).readChildren(
 			parentId,
 			{
 				depth: flags.depth,

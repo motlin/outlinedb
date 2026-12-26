@@ -177,13 +177,13 @@ export const nodesVerify = defineOp(
 			},
 		),
 		output: NodeVerifyResponseSchema,
-		async run(ctx, {ids, parentIds})
+		run(ctx, {ids, parentIds})
 		{
 			const details = new Map<string, NodeResponse>();
 			for (const id of new Set([...ids, ...parentIds.filter((parentId) => parentId !== null)]))
 			{
 				const resolved = resolveNodeId(ctx, id);
-				const node = resolved === null ? undefined : await readNodeDto(ctx, resolved);
+				const node = resolved === null ? undefined : readNodeDto(ctx, resolved);
 				if (node !== undefined)
 				{
 					details.set(id, node);
@@ -305,7 +305,7 @@ export const nodesView = defineOp(
 	{
 		input: ViewSchema,
 		output: OutlineViewResponseSchema,
-		async run(ctx, body)
+		run(ctx, body)
 		{
 			const {rootId, limit, showCompleted, paneId} = body;
 			const resolvedRoot = rootId === null ? null : resolveNodeId(ctx, rootId);
@@ -399,7 +399,7 @@ export const nodesView = defineOp(
 								};
 			}
 			const foundDates =
-				tree.root === undefined ? null : await readFoundDates(ctx, tree.root, tree.rootCalendar ?? null);
+				tree.root === undefined ? null : readFoundDates(ctx, tree.root, tree.rootCalendar ?? null);
 			const response: OutlineViewResponse =
 			{
 				lists: lists.map(({list}) => list),
@@ -468,7 +468,7 @@ export const nodesGet = defineOp(
 	{
 		input: IdInput,
 		output: NodeEnvelopeSchema,
-		async run(ctx, {id: rawId})
+		run(ctx, {id: rawId})
 		{
 			const id = resolveNodeId(ctx, rawId);
 			if (!id)
@@ -483,7 +483,7 @@ export const nodesGet = defineOp(
 
 			// Our tables are the source of truth: a node they lack is a 404, never read live from workflowy.com, whose
 			// write into the tables would bypass the outbox merge. A node made on workflowy.com arrives with the catch-up.
-			const nodeResponse = await readNodeDto(ctx, id);
+			const nodeResponse = readNodeDto(ctx, id);
 			if (nodeResponse === undefined)
 			{
 				return fail(
@@ -541,19 +541,19 @@ async function readExportTree(ctx: ServerContext, ids: string[], includeComplete
 			const below = new Set([...path, fetchId]);
 			const children = path.has(fetchId)
 				? []
-				: (
-						await reader.readChildren(
+				: reader
+						.readChildren(
 							fetchId,
 							{
 								depth: 0,
 							},
 						)
-					).filter(
-						(child) =>
-							!child.hasReferencesRoot &&
-							!child.inChat &&
-							(includeCompleted || child.completedAt === null),
-					);
+						.filter(
+							(child) =>
+								!child.hasReferencesRoot &&
+								!child.inChat &&
+								(includeCompleted || child.completedAt === null),
+						);
 			items.push(
 				{
 					id: node.id,
@@ -569,7 +569,7 @@ async function readExportTree(ctx: ServerContext, ids: string[], includeComplete
 		return items;
 	};
 	return toItems(
-		await reader.readNodes(
+		reader.readNodes(
 			ids,
 			{
 				depth: 0,
@@ -913,7 +913,7 @@ export const nodesFoundDates = defineOp(
 	{
 		input: IdInput,
 		output: FoundDatesResponseSchema,
-		async run(ctx, {id: rawId})
+		run(ctx, {id: rawId})
 		{
 			const id = resolveNodeId(ctx, rawId);
 			const node = id === null ? undefined : ctx.cacheService.getNode(id);
@@ -928,7 +928,7 @@ export const nodesFoundDates = defineOp(
 			}
 			return ok(
 				toJson(
-					(await readFoundDates(ctx, node)) ??
+					readFoundDates(ctx, node) ??
 					{
 						items: [],
 					},
@@ -942,11 +942,7 @@ export const nodesFoundDates = defineOp(
  * `node`'s Found Dates section when it is a day page, else null. `known` is the node's calendar role when the caller
  * already read it (null: none); undefined reads it.
  */
-async function readFoundDates(
-	ctx: ServerContext,
-	node: Node,
-	known?: CalendarInfo | null,
-): Promise<FoundDatesResponse | null>
+function readFoundDates(ctx: ServerContext, node: Node, known?: CalendarInfo | null): FoundDatesResponse | null
 {
 	const deps =
 	{
@@ -961,14 +957,14 @@ async function readFoundDates(
 	const found = calendar.dateId === null ? [] : findFoundDates(deps, node.id, calendar.dateId);
 	const ids = found.map((item) => item.id);
 	const trees = new Map(
-		(
-			await new NodeTreeReader(ctx.cacheService).readNodes(
+		new NodeTreeReader(ctx.cacheService)
+			.readNodes(
 				ids,
 				{
 					depth: 0,
 				},
 			)
-		).map((tree) => [tree.id, tree]),
+			.map((tree) => [tree.id, tree]),
 	);
 	const flags = childFlags(ctx.db, ids);
 	return {

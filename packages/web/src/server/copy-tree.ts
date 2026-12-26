@@ -101,14 +101,10 @@ function measure(
  * original; with `mirrorOriginals` a descendant original that has mirrors becomes a new mirror of itself.
  * Every copied node gets an id up front, so callers can carry per-row state (expansion) over to the copy.
  */
-export async function copySubtree(
-	cache: CacheService,
-	sourceId: string,
-	options: CopyTreeOptions,
-): Promise<CopiedTree | undefined>
+export function copySubtree(cache: CacheService, sourceId: string, options: CopyTreeOptions): CopiedTree | undefined
 {
 	// One level past the limit, so a subtree that goes deeper shows up instead of being silently cut off.
-	const [root] = await new NodeTreeReader(cache).readNodes(
+	const [root] = new NodeTreeReader(cache).readNodes(
 		[sourceId],
 		{
 			depth: MAX_COPY_DEPTH + 1,

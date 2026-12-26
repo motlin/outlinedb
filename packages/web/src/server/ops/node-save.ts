@@ -1,23 +1,9 @@
-import {z} from "zod";
 import type {LocalUpdateInput} from "@outlinedb/shared/cache";
 import type {SaveEffects, UpdateNodeResponse} from "../../node-types.js";
 import {backlinksNeedSync} from "../backlinks.js";
 import type {ServerContext} from "../context.js";
-import {readNodeDto, resolveNodeId, saveEffects} from "./nodes-shared.js";
+import {readNodeDto, saveEffects} from "./nodes-shared.js";
 import type {NodeWriter} from "./nodes-shared.js";
-
-/** Text typed just before a command, which the command's request carries so both land in one unit of work. */
-export const CarriedSaveSchema = z
-	.object(
-		{
-			id: z.string(),
-			name: z.string().optional(),
-			note: z.string().optional(),
-		},
-	)
-	.optional();
-
-type CarriedSave = z.output<typeof CarriedSaveSchema>;
 
 /** A save that has been written: the row to answer with, and what else it changed. */
 interface WrittenSave
@@ -60,10 +46,10 @@ export function saveNode(ctx: ServerContext, writer: NodeWriter, id: string, inp
 	};
 }
 
-/** The answer to a written save, read back once its unit of work has committed; undefined when the row is gone. */
-export async function savedResponse(ctx: ServerContext, saved: WrittenSave): Promise<UpdateNodeResponse | undefined>
+/** The answer to a written save; undefined when the row is gone. */
+export function savedResponse(ctx: ServerContext, saved: WrittenSave): UpdateNodeResponse | undefined
 {
-	const node = await readNodeDto(ctx, saved.rowId);
+	const node = readNodeDto(ctx, saved.rowId);
 	return node === undefined
 		? undefined
 		:
@@ -71,65 +57,4 @@ export async function savedResponse(ctx: ServerContext, saved: WrittenSave): Pro
 				node,
 				effects: saved.effects,
 			};
-}
-
-/**
- * Run a command and the save its request carries, the save first, in one unit of work, so a row both change gets one
- * new version. Answers the command's result and the `saved` field of its response, absent when the request carries no
- * save or the saved node no longer exists. A command that refuses by its result leaves the save in place.
- */
-export async function withCarriedSave<T>(
-	ctx: ServerContext,
-	writer: NodeWriter,
-	save: CarriedSave,
-	command: () => T,
-): Promise<
-{
-	result: T;
-	carried:
-	{
-		saved?: UpdateNodeResponse;
-	};
-}>
-{
-	const {written, result} = writer.local.inOneUnit(() =>
-	{
-		const id = save === undefined ? null : resolveNodeId(ctx, save.id);
-		return {
-			written:
-				save === undefined || id === null || !ctx.cacheService.getNode(id)
-					? undefined
-					: saveNode(
-							ctx,
-							writer,
-							id,
-							{
-								...(save.name === undefined
-									? {}
-									:
-										{
-											name: save.name,
-										}),
-								...(save.note === undefined
-									? {}
-									:
-										{
-											note: save.note,
-										}),
-							},
-						),
-			result: command(),
-		};
-	});
-	const saved = written === undefined ? undefined : await savedResponse(ctx, written);
-	return {
-		result,
-		carried:
-			saved === undefined
-				? {}
-				:
-					{
-						saved,
-					},
-	};
 }

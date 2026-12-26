@@ -68,7 +68,7 @@ export const calendarFixPhotoGroups = defineOp(
 				),
 			},
 		),
-		async run(ctx, {dryRun = false, nodeId, batchSize})
+		run(ctx, {dryRun = false, nodeId, batchSize})
 		{
 			const rows = loadPhotoGroupRows(ctx.db);
 			let groups = buildPhotoGroups(rows);
@@ -143,7 +143,7 @@ export const calendarFixPhotoGroups = defineOp(
 									`wrapper ${group.wrapperId} still has ${remaining} children; not deleting it`,
 								);
 							}
-							writer.local.deleteNode(group.wrapperId, await localDeletePlan(ctx, group.wrapperId));
+							writer.local.deleteNode(group.wrapperId, localDeletePlan(ctx, group.wrapperId));
 						}
 						fixed++;
 					}

@@ -160,9 +160,9 @@ describe("mirror text comes from the original", () =>
 		},
 	};
 
-	it("NodeTreeReader ignores stale mirror text instead of throwing", async () =>
+	it("NodeTreeReader ignores stale mirror text instead of throwing", () =>
 	{
-		const trees = await new NodeTreeReader(cacheService).readChildren(
+		const trees = new NodeTreeReader(cacheService).readChildren(
 			"p",
 			{
 				depth: 1,

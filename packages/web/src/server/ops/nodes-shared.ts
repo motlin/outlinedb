@@ -386,7 +386,7 @@ export function mirrorOutbox(ctx: ServerContext): OutboxRecorder
  * How a standalone delete of `id` removes it, planned from the local tables like the mirror-mode client plans it: a
  * mirror goes alone, and an original whose mirror lives on outside the deleted part takes that mirror's slot.
  */
-export async function localDeletePlan(ctx: ServerContext, id: string): Promise<LocalDeletePlan>
+export function localDeletePlan(ctx: ServerContext, id: string): LocalDeletePlan
 {
 	if (ctx.cacheService.getMirrorOriginal(id) !== null)
 	{
@@ -396,7 +396,7 @@ export async function localDeletePlan(ctx: ServerContext, id: string): Promise<L
 			nodeId: null,
 		};
 	}
-	return planSubtreeDelete(ctx.cacheService, id, async (parentId) => Promise.resolve(childIds(ctx, parentId)));
+	return planSubtreeDelete(ctx.cacheService, id, (parentId) => childIds(ctx, parentId));
 }
 
 /** What carrying out `plan` for a delete or detach of `id` removes and moves. Read before the write, for its slots. */
@@ -457,10 +457,10 @@ export function originalsWithMirrors(ctx: ServerContext, ids: string[]): Set<str
 }
 
 /** A node as the REST API returns it, read from the cache; undefined when it is not cached. */
-export async function readNodeDto(ctx: ServerContext, id: string): Promise<NodeResponse | undefined>
+export function readNodeDto(ctx: ServerContext, id: string): NodeResponse | undefined
 {
 	// NodeTreeReader gives a mirror its original's name and note, and sets mirror flags.
-	const [node] = await new NodeTreeReader(ctx.cacheService).readNodes(
+	const [node] = new NodeTreeReader(ctx.cacheService).readNodes(
 		[id],
 		{
 			depth: 0,

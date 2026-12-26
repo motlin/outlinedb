@@ -1,144 +1,203 @@
-import type {UpdateNodeResponse} from "../node-types.js";
+import type {BatchResponse} from "../node-types.js";
+import {readJson} from "./read-json.js";
+import {RequestStatusError, toRequestStatusError} from "./request-error.js";
 
-/** The last write in line; the next one starts once it settles, whether it succeeded or failed. */
-let tail: Promise<unknown> = Promise.resolve();
-
-/**
- * Sends node writes one at a time in issue order, so an undo replay and a text save racing on a slow
- * network reach the server in the order the user made them rather than whichever answers first.
- */
-export async function serializeWrite<T>(write: () => Promise<T>): Promise<T>
+/** A node write the server can run in one transaction with others. */
+export interface QueuedWrite<T>
 {
-	const run = tail.then(write);
-	tail = run.catch(() => {});
-	return run;
+	op:
+		| "nodes.create"
+		| "nodes.update"
+		| "nodes.complete"
+		| "nodes.uncomplete"
+		| "nodes.moveOne"
+		| "nodes.move"
+		| "nodes.delete"
+		| "nodes.restore";
+	/** The op's input, as a batch sends it. */
+	input: object;
+	/** How a refusal's message starts. */
+	failure: string;
+	/** Sends it as a request of its own, when nothing else waits with it. */
+	alone: () => Promise<T>;
+	/** The row a create makes under a client-generated id. */
+	creates?: string | undefined;
+	/** The rows and parents it names, whose creates must go first. */
+	needs?: readonly (string | null)[];
 }
 
-/** Text a command's request can carry, as the server's `save` field takes it. */
-export interface CarriedSave
+interface Turn
 {
-	id: string;
-	name?: string | undefined;
-	note?: string | undefined;
+	/** Undefined for work that needs a turn to itself. */
+	write: QueuedWrite<unknown> | undefined;
+	run: () => Promise<unknown>;
+	resolve: (value: unknown) => void;
+	reject: (error: unknown) => void;
 }
 
-/** A text save, identified by its mutation's variables. */
-interface TextSave
-{
-	key: object;
-	request: CarriedSave;
-	/** Sends it in a request of its own. */
-	send: () => Promise<UpdateNodeResponse>;
-}
+/** The server takes at most 500; a longer queue goes in several requests. */
+const MAX_BATCH_WRITES = 200;
 
-/** The latest text save while it waits in line, which the next command may carry. */
-let unsent: TextSave | undefined;
-/** Each command's carried save, by the command's variables, and how to answer it. */
-const carriedBy = new WeakMap<
-	object,
+const queue: Turn[] = [];
+let scheduled = false;
+
+/** Take the turns to run next: one that must run alone, or every write from the front that can share a transaction. */
+function takeTurns(): Turn[]
+{
+	let count = 0;
+	let onlyDeletes = true;
+	for (const {write} of queue)
 	{
-		save: TextSave;
-		answer: (saved: Promise<UpdateNodeResponse>) => void;
-	}
->();
-/** The answers of the saves some command carries, by the save's variables. */
-const carriedAnswers = new WeakMap<object, Promise<UpdateNodeResponse>>();
-
-/** Note a text save in the call that issues it, so a command issued before it is sent can carry it. */
-export function trackUnsentSave(key: object, request: CarriedSave, send: () => Promise<UpdateNodeResponse>): void
-{
-	unsent =
-	{
-		key,
-		request,
-		send,
-	};
-}
-
-/**
- * Let `command` (its mutation's variables) carry the text save still waiting to be sent, if any: the server writes both
- * in one transaction, where two requests could land in one millisecond and be refused.
- */
-export function carrySave(command: object): void
-{
-	if (unsent === undefined)
-	{
-		return;
-	}
-	const save = unsent;
-	unsent = undefined;
-	carriedAnswers.set(
-		save.key,
-		new Promise((resolve) =>
+		// The server refuses a delete after another write in one transaction: undoing it would lose that write.
+		if (write === undefined || count === MAX_BATCH_WRITES || (write.op === "nodes.delete" && !onlyDeletes))
 		{
-			carriedBy.set(
-				command,
+			break;
+		}
+		onlyDeletes &&= write.op === "nodes.delete";
+		count += 1;
+	}
+	return queue.splice(0, Math.max(count, 1));
+}
+
+async function sendBatch(turns: readonly Turn[]): Promise<void>
+{
+	const writes = turns.flatMap(({write}) => (write === undefined ? [] : [write]));
+	const response = await fetch(
+		"/api/v1/nodes/batch",
+		{
+			method: "POST",
+			headers:
+			{
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify(
 				{
-					save,
-					answer: resolve,
+					writes: writes.map(({op, input}) => (
+					{
+						op,
+						input,
+					})),
 				},
-			);
-		}),
+			),
+		},
 	);
+	if (!response.ok)
+	{
+		throw await toRequestStatusError("Failed to save changes", response);
+	}
+	const {results} = await readJson<BatchResponse>(response);
+	for (const [index, turn] of turns.entries())
+	{
+		const result = results[index];
+		if (result?.ok === true)
+		{
+			turn.resolve(result.value);
+			continue;
+		}
+		const body = result?.body;
+		const detail =
+			typeof body === "object" && body !== null && "error" in body && typeof body.error === "string"
+				? body.error
+				: "no answer";
+		turn.reject(new RequestStatusError(result?.status ?? 500, `${turn.write?.failure ?? ""}: ${detail}`));
+	}
 }
 
-/** Send a tracked save in its turn, or answer it from the command that carries it. */
-export async function sendSave(key: object, send: () => Promise<UpdateNodeResponse>): Promise<UpdateNodeResponse>
+async function runTurns(turns: readonly Turn[]): Promise<void>
 {
-	const {answer} = await serializeWrite(async () =>
+	const [only, ...others] = turns;
+	try
 	{
-		const carried = carriedAnswers.get(key);
-		if (carried !== undefined)
+		if (only !== undefined && others.length === 0)
 		{
-			// The command carrying it is behind this in line, so give up the turn rather than wait for it here.
-			return {
-				answer: carried,
-			};
+			only.resolve(await only.run());
+			return;
 		}
-		if (unsent?.key === key)
+		await sendBatch(turns);
+	}
+	catch (error)
+	{
+		for (const turn of turns)
 		{
-			unsent = undefined;
+			turn.reject(error);
 		}
-		const own = send();
-		await own;
-		return {
-			answer: own,
-		};
+	}
+}
+
+/** Resolves in a task of its own, without the few milliseconds browsers add to a nested timer. */
+async function nextTask(): Promise<void>
+{
+	const {port1, port2} = new MessageChannel();
+	await new Promise<void>((resolve) =>
+	{
+		port1.addEventListener(
+			"message",
+			() =>
+			{
+				resolve();
+			},
+			{
+				once: true,
+			},
+		);
+		port1.start();
+		port2.postMessage(null);
 	});
-	return answer;
+	port1.close();
+}
+
+async function drain(): Promise<void>
+{
+	// A task, not a microtask: a command's mutation takes a few microtasks longer to get here than the save issued just before it.
+	if (queue[0]?.write !== undefined)
+	{
+		await nextTask();
+	}
+	while (queue.length > 0)
+	{
+		// oxlint-disable-next-line no-await-in-loop -- one request at a time is the point
+		await runTurns(takeTurns());
+	}
+	scheduled = false;
+}
+
+async function enqueue(write: QueuedWrite<unknown> | undefined, run: () => Promise<unknown>): Promise<unknown>
+{
+	return new Promise((resolve, reject) =>
+	{
+		const turn: Turn =
+		{
+			write,
+			run,
+			resolve,
+			reject,
+		};
+		const created = write?.creates;
+		const dependent =
+			created === undefined ? -1 : queue.findIndex((waiting) => waiting.write?.needs?.includes(created) === true);
+		queue.splice(dependent === -1 ? queue.length : dependent, 0, turn);
+		if (!scheduled)
+		{
+			scheduled = true;
+			void drain();
+		}
+	});
 }
 
 /**
- * {@link serializeWrite} for a command that may carry a save. When the command fails, or its answer lacks the save, the
- * save goes by itself before the next write in line, so the typed text is kept and never lands over a later save.
+ * Sends node writes in issue order, one request at a time. Writes issued while a request is in flight wait and go out
+ * together in the next one, which the server runs in one transaction: fewer requests, and no two transactions close
+ * enough together to land on one timestamp.
  */
-export async function serializeCommand<
-	T extends
-	{
-		saved?: UpdateNodeResponse | undefined;
-	},
->(command: object, write: (save: CarriedSave | undefined) => Promise<T>): Promise<T>
+export async function queueWrite<T>(write: QueuedWrite<T>): Promise<T>
 {
-	return serializeWrite(async () =>
-	{
-		const carried = carriedBy.get(command);
-		if (carried === undefined)
-		{
-			return write(undefined);
-		}
-		carriedBy.delete(command);
-		let saved: UpdateNodeResponse | undefined;
-		try
-		{
-			const result = await write(carried.save.request);
-			({saved} = result);
-			return result;
-		}
-		finally
-		{
-			const answer = saved === undefined ? carried.save.send() : Promise.resolve(saved);
-			carried.answer(answer);
-			await answer.catch(() => {});
-		}
-	});
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the batch answers each op with the value its own endpoint answers
+	return (await enqueue(write, write.alone)) as T;
+}
+
+/** Runs `work` in its turn among the queued writes, by itself: undo replays, and copies the batch endpoint does not take. */
+export async function serializeWrite<T>(work: () => Promise<T>): Promise<T>
+{
+	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the turn resolves with what `work` answers
+	return (await enqueue(undefined, work)) as T;
 }

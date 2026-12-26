@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 import type {NodeResponse} from "../src/node-types.js";
 import {nodeKeys} from "../src/client/node-cache.js";
 import {queryClientIdle} from "./helpers/query-client-idle.js";
+import {answeringBatches} from "./helpers/answer-batch.js";
 
 const outlineState =
 {
@@ -425,7 +426,10 @@ beforeEach(() =>
 	addServerNode("a", "g");
 	addServerNode("b", "g");
 	addServerNode("c", "b", 1);
-	vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => answer(url, init));
+	vi.stubGlobal(
+		"fetch",
+		answeringBatches(async (url: string, init?: RequestInit) => answer(url, init)),
+	);
 });
 
 afterEach(() =>

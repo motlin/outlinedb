@@ -252,6 +252,10 @@ const BINDINGS: Record<string, Binding> =
 		op: "nodes.duplicate",
 		status: 201,
 	},
+	"POST /api/v1/nodes/batch":
+	{
+		op: "nodes.batch",
+	},
 	"POST /api/v1/nodes/move":
 	{
 		op: "nodes.move",

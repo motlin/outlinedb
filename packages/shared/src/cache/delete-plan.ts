@@ -2,7 +2,7 @@ import type {CacheService, SubtreeMirrors} from "./cache-service.js";
 import {planBlockSlot} from "./slot-plan.js";
 
 /** A parent's children ids in their current Workflowy order (roots for null). */
-export type ChildOrder = (parentId: string | null) => Promise<string[]>;
+export type ChildOrder = (parentId: string | null) => string[];
 
 /**
  * An original inside a deleted subtree kept the way the Workflowy web app keeps
@@ -65,24 +65,10 @@ export interface DeletePlan
  * creation order. A long-open tab can pick differently, since live-synced
  * mirrors are added to the front, so the fresh-load rule is the one followed.
  */
-export async function planSubtreeDelete(
-	cacheService: CacheService,
-	nodeId: string,
-	childOrder: ChildOrder,
-): Promise<DeletePlan>
+export function planSubtreeDelete(cacheService: CacheService, nodeId: string, childOrder: ChildOrder): DeletePlan
 {
-	const subtree = cacheService.getSubtreeMirrors(nodeId);
-	const kept = findKeptOriginals(nodeId, subtree);
+	const {subtree, kept, chosen} = keptOriginals(cacheService, nodeId);
 	const deleted = (id: string) => isDeleted(id, nodeId, subtree.parents, kept);
-
-	const chosen = new Map<string, string>();
-	for (const [originalId, candidates] of kept)
-	{
-		chosen.set(
-			originalId,
-			candidates.reduce((lowest, id) => (id < lowest ? id : lowest)),
-		);
-	}
 
 	// Removed before any promotion, so they no longer count toward a slot.
 	const removedFirst = new Set(subtree.inside.filter(deleted));
@@ -92,20 +78,20 @@ export async function planSubtreeDelete(
 	for (const [originalId, mirrorId] of chosen)
 	{
 		const parentId = cacheService.getNode(mirrorId)?.parentId ?? null;
-		const siblings = (await outline.children(parentId)).filter(
-			(id) => id === mirrorId || (id !== originalId && !deleted(id) && !pendingMirrors.has(id)),
-		);
+		const siblings = outline
+			.children(parentId)
+			.filter((id) => id === mirrorId || (id !== originalId && !deleted(id) && !pendingMirrors.has(id)));
 		const slot = siblings.indexOf(mirrorId);
 		const others = siblings.filter((id) => id !== mirrorId);
 		const {position, siblingIds} = planBlockSlot(others, [originalId], slot === -1 ? others.length : slot);
-		const live = await outline.children(parentId);
+		const live = outline.children(parentId);
 		const index = live.slice(0, Math.max(live.indexOf(mirrorId), 0)).filter((id) => !removedFirst.has(id)).length;
 
 		pendingMirrors.delete(mirrorId);
 		outline.remove(mirrorId);
 		for (const id of [originalId, ...siblingIds])
 		{
-			await outline.move(id, parentId, position);
+			outline.move(id, parentId, position);
 		}
 		promotions.push(
 			{
@@ -123,6 +109,41 @@ export async function planSubtreeDelete(
 		mirrorIds: [...removedFirst],
 		promotions,
 		nodeId: kept.has(nodeId) ? null : nodeId,
+	};
+}
+
+/** The parents whose child order {@link planSubtreeDelete} asks for, so a caller that must wait for them can load them first. */
+export function promotionParents(cacheService: CacheService, nodeId: string): (string | null)[]
+{
+	const {chosen} = keptOriginals(cacheService, nodeId);
+	return [...new Set([...chosen.values()].map((mirrorId) => cacheService.getNode(mirrorId)?.parentId ?? null))];
+}
+
+/** The originals a delete of `nodeId` keeps, and the mirror each one replaces. */
+function keptOriginals(
+	cacheService: CacheService,
+	nodeId: string,
+):
+{
+	subtree: SubtreeMirrors;
+	kept: Map<string, string[]>;
+	chosen: Map<string, string>;
+}
+{
+	const subtree = cacheService.getSubtreeMirrors(nodeId);
+	const kept = findKeptOriginals(nodeId, subtree);
+	const chosen = new Map<string, string>();
+	for (const [originalId, candidates] of kept)
+	{
+		chosen.set(
+			originalId,
+			candidates.reduce((lowest, id) => (id < lowest ? id : lowest)),
+		);
+	}
+	return {
+		subtree,
+		kept,
+		chosen,
 	};
 }
 
@@ -195,12 +216,12 @@ class OutlineSimulation
 	{
 	}
 
-	async children(parentId: string | null): Promise<string[]>
+	children(parentId: string | null): string[]
 	{
 		let list = this.lists.get(parentId);
 		if (list === undefined)
 		{
-			list = (await this.childOrder(parentId)).filter((id) => !this.touched.has(id));
+			list = this.childOrder(parentId).filter((id) => !this.touched.has(id));
 			this.lists.set(parentId, list);
 		}
 		return list;
@@ -219,9 +240,9 @@ class OutlineSimulation
 		}
 	}
 
-	async move(id: string, parentId: string | null, position: "top" | "bottom"): Promise<void>
+	move(id: string, parentId: string | null, position: "top" | "bottom"): void
 	{
-		const list = await this.children(parentId);
+		const list = this.children(parentId);
 		this.remove(id);
 		if (position === "top")
 		{

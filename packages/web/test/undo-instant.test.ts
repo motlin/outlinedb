@@ -11,6 +11,7 @@ import {undoHistory} from "../src/client/undo-history.js";
 import type {UndoOp, ViewState} from "../src/client/undo-history.js";
 import {queueUndo} from "../src/client/undo-view-state.js";
 import type {UndoRunner} from "../src/client/undo-view-state.js";
+import {answeringBatches} from "./helpers/answer-batch.js";
 
 const outlineState =
 {
@@ -175,83 +176,86 @@ interface FakeServer
 
 function stubServer(server: FakeServer, latency: number): void
 {
-	vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-	{
-		const method = init?.method ?? "GET";
-		const body = (typeof init?.body === "string" ? JSON.parse(init.body) : {}) as Record<string, unknown>;
-		let reply: unknown = {};
-		if (url === "/api/v1/nodes" && method === "POST")
+	vi.stubGlobal(
+		"fetch",
+		answeringBatches(async (url: string, init?: RequestInit) =>
 		{
-			const created = node(String(body.id), String(body.name));
-			server.children.splice(Number(body.index), 0, created);
-			server.requests.push(`create ${created.id}`);
-			reply =
+			const method = init?.method ?? "GET";
+			const body = (typeof init?.body === "string" ? JSON.parse(init.body) : {}) as Record<string, unknown>;
+			let reply: unknown = {};
+			if (url === "/api/v1/nodes" && method === "POST")
 			{
-				node: created,
-			};
-		}
-		else if (url === "/api/v1/nodes/children")
-		{
-			reply =
-			{
-				children:
+				const created = node(String(body.id), String(body.name));
+				server.children.splice(Number(body.index), 0, created);
+				server.requests.push(`create ${created.id}`);
+				reply =
 				{
-					p: server.children.map((row) => (
-					{
-						...row,
-					})),
-				},
-			};
-		}
-		else if (method === "DELETE")
-		{
-			const id = url.split("/").at(-1) ?? "";
-			server.children = server.children.filter((row) => row.id !== id);
-			server.requests.push(`delete ${id}`);
-			reply =
+					node: created,
+				};
+			}
+			else if (url === "/api/v1/nodes/children")
 			{
-				deleted:
+				reply =
 				{
-					id,
-					from:
+					children:
 					{
-						parentId: "p",
-						index: 0,
-					},
-				},
-				promotions: [],
-			};
-		}
-		else if (method === "POST")
-		{
-			const id = url.split("/").at(-1) ?? "";
-			const name = String(body.name);
-			server.children = server.children.map((row) =>
-				row.id === id
-					?
+						p: server.children.map((row) => (
 						{
 							...row,
-							name,
-						}
-					: row,
-			);
-			server.requests.push(`update ${id} ${JSON.stringify(name)}`);
-			reply =
+						})),
+					},
+				};
+			}
+			else if (method === "DELETE")
 			{
-				node: node(id, name),
-				effects:
+				const id = url.split("/").at(-1) ?? "";
+				server.children = server.children.filter((row) => row.id !== id);
+				server.requests.push(`delete ${id}`);
+				reply =
 				{
-					backlinkTargets: [],
-					dates: false,
-				},
-			};
-		}
-		await new Promise((resolve) =>
-		{
-			setTimeout(resolve, latency);
-		});
-		return Response.json(reply);
-	});
+					deleted:
+					{
+						id,
+						from:
+						{
+							parentId: "p",
+							index: 0,
+						},
+					},
+					promotions: [],
+				};
+			}
+			else if (method === "POST")
+			{
+				const id = url.split("/").at(-1) ?? "";
+				const name = String(body.name);
+				server.children = server.children.map((row) =>
+					row.id === id
+						?
+							{
+								...row,
+								name,
+							}
+						: row,
+				);
+				server.requests.push(`update ${id} ${JSON.stringify(name)}`);
+				reply =
+				{
+					node: node(id, name),
+					effects:
+					{
+						backlinkTargets: [],
+						dates: false,
+					},
+				};
+			}
+			await new Promise((resolve) =>
+			{
+				setTimeout(resolve, latency);
+			});
+			return Response.json(reply);
+		}),
+	);
 }
 
 function captureHooks(queryClient: QueryClient)

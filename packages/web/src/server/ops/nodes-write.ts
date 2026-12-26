@@ -2,7 +2,7 @@ import {z} from "zod";
 import {AccountNotProvisionedError, LocalAccount, LocalTreeWriter} from "@outlinedb/shared/cache";
 import type {LocalRestoreInput} from "@outlinedb/shared/cache";
 import {calendarParentContext} from "@outlinedb/shared/calendar-lookup";
-import {adoptAfterCreate, datesInName, knownTimeZone} from "@outlinedb/shared/internal";
+import {adoptOnInsert, datesInName, knownTimeZone} from "@outlinedb/shared/internal";
 import {HOME_TARGET} from "@outlinedb/shared/types";
 import {hasInternalLink} from "@outlinedb/shared/workflowy";
 import {withAccountState} from "../account-state.js";
@@ -11,17 +11,16 @@ import type {OpResult} from "./define.js";
 import type {ServerContext} from "../context.js";
 import
 {
-	CompletionResponseSchema,
 	CreateNodeResponseSchema,
 	HomeResponseSchema,
 	DeleteEffectsSchema,
 	NodeEnvelopeSchema,
-	UpdateWithSaveResponseSchema,
+	UpdateNodeResponseSchema,
 } from "./schemas.js";
-import {CarriedSaveSchema, saveNode, savedResponse, withCarriedSave} from "./node-save.js";
+import {saveNode, savedResponse} from "./node-save.js";
+import {defineNodeWrite} from "./node-write-op.js";
 import
 {
-	getNodeWriter,
 	localDeletePlan,
 	AfterIdSchema,
 	IndexSchema,
@@ -38,8 +37,6 @@ import
 const unvalidatedText = z.custom<string>(() => true).optional();
 
 const CLIENT_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
-
-const WRITE_CLIENT_REQUIRED = "WORKFLOWY_API_KEY environment variable is required";
 
 /** A `layoutMode` as a metadata value: `"bullets"` is upstream's default, stored as no key. */
 function layoutModeValue(layoutMode: string): string | undefined
@@ -61,11 +58,11 @@ const TableSetSchema = z.array(
  * The account's IANA timezone from the local account tables (which a mirror's account state also fills), so a create
  * never waits on a workflowy.com bootstrap; undefined (the host's) when unset or not provisioned.
  */
-async function localTimeZone(ctx: ServerContext): Promise<string | undefined>
+function localTimeZone(ctx: ServerContext): string | undefined
 {
 	try
 	{
-		return knownTimeZone(await new LocalAccount(ctx.db).getSetting("timezone"));
+		return knownTimeZone(new LocalAccount(ctx.db).setting("timezone"));
 	}
 	catch (error)
 	{
@@ -81,7 +78,7 @@ async function localTimeZone(ctx: ServerContext): Promise<string | undefined>
  * Tag a dated row just created under a 📆 Calendar month as that day, as upstream's `mb1` hook does for web edits,
  * so workflowy.com uses it as the day. The tag is local metadata, which the drain delivers with the create.
  */
-async function adoptUnderCalendar(
+function adoptUnderCalendar(
 	ctx: ServerContext,
 	local: LocalTreeWriter,
 	created:
@@ -90,7 +87,7 @@ async function adoptUnderCalendar(
 		name: string;
 		parentId: string | null;
 	},
-): Promise<void>
+): void
 {
 	const {id, name, parentId} = created;
 	// Most creates are undated (every empty row the web app adds), so skip the calendar walk for them.
@@ -105,37 +102,31 @@ async function adoptUnderCalendar(
 		},
 		parentId,
 	);
-	await adoptAfterCreate(
-		{
-			id,
-			name,
-			context:
-				context === undefined
-					? undefined
-					:
-						{
-							...context,
-							timeZone: await localTimeZone(ctx),
-						},
-			adapter:
+	const adoption =
+		context === undefined
+			? null
+			: adoptOnInsert(
+					{
+						...context,
+						timeZone: localTimeZone(ctx),
+						dates: datesInName(name),
+					},
+				);
+	if (adoption !== null)
+	{
+		local.setNodeMetaValues(id, [
 			{
-				setNodeMetaValues: async (nodeId, changes) =>
-				{
-					local.setNodeMetaValues(nodeId, changes);
-					return Promise.resolve();
-				},
+				path: ["calendar"],
+				value: adoption.set,
 			},
-		},
-	);
+		]);
+	}
 }
 
 /** The create reply for a node the cache now holds. */
-async function createdNodeResult(
-	ctx: ServerContext,
-	id: string,
-): Promise<OpResult<z.output<typeof CreateNodeResponseSchema>>>
+function createdNodeResult(ctx: ServerContext, id: string): OpResult<z.output<typeof CreateNodeResponseSchema>>
 {
-	const node = await readNodeDto(ctx, id);
+	const node = readNodeDto(ctx, id);
 	if (node === undefined)
 	{
 		return fail(
@@ -158,7 +149,7 @@ async function createdNodeResult(
 }
 
 // POST /api/v1/nodes - Create node at an exact `index` among all siblings (omitted = bottom)
-export const nodesCreate = defineOp(
+export const nodesCreate = defineNodeWrite(
 	{
 		input: z.object(
 			{
@@ -183,18 +174,8 @@ export const nodesCreate = defineOp(
 			},
 		),
 		output: CreateNodeResponseSchema,
-		async run(ctx, body)
+		write(ctx, writer, body)
 		{
-			const writer = getNodeWriter(ctx);
-			if (!writer)
-			{
-				return fail(
-					500,
-					{
-						error: WRITE_CLIENT_REQUIRED,
-					},
-				);
-			}
 			const {name, note, layoutMode, after_id: afterId} = body;
 			const parent = parseParent(ctx, body.parent_id ?? null);
 			if (!parent.ok)
@@ -271,7 +252,7 @@ export const nodesCreate = defineOp(
 			}
 			if (writer.mode === "mirror")
 			{
-				await adoptUnderCalendar(
+				adoptUnderCalendar(
 					ctx,
 					local,
 					{
@@ -328,7 +309,7 @@ export const nodesSetHome = defineOp(
 );
 
 // PATCH (or POST) /api/v1/nodes/:id - Update node
-export const nodesUpdate = defineOp(
+export const nodesUpdate = defineNodeWrite(
 	{
 		input: z.object(
 			{
@@ -338,23 +319,11 @@ export const nodesUpdate = defineOp(
 				layoutMode: unvalidatedText,
 				numberedStart: z.number().int().nullable().optional(),
 				tableSet: TableSetSchema.optional(),
-				save: CarriedSaveSchema,
 			},
 		),
-		output: UpdateWithSaveResponseSchema,
-		async run(ctx, body)
+		output: UpdateNodeResponseSchema,
+		write(ctx, writer, body)
 		{
-			const writer = getNodeWriter(ctx);
-			if (!writer)
-			{
-				return fail(
-					500,
-					{
-						error: WRITE_CLIENT_REQUIRED,
-					},
-				);
-			}
-
 			const id = resolveNodeId(ctx, body.id);
 			if (!id)
 			{
@@ -402,45 +371,43 @@ export const nodesUpdate = defineOp(
 				);
 			}
 
-			const {result: written, carried} = await withCarriedSave(ctx, writer, body.save, () =>
-				saveNode(
-					ctx,
-					writer,
-					id,
-					{
-						...(name === undefined
-							? {}
-							:
-								{
-									name,
-								}),
-						...(note === undefined
-							? {}
-							:
-								{
-									note,
-								}),
-						...(layoutMode === undefined
-							? {}
-							:
-								{
-									layoutMode,
-								}),
-						metadata: [
-							...(numberedStart === undefined
-								? []
-								: [
-										{
-											path: ["numbered_start"],
-											value: numberedStart ?? undefined,
-										},
-									]),
-							...tableChanges,
-						],
-					},
-				),
+			const written = saveNode(
+				ctx,
+				writer,
+				id,
+				{
+					...(name === undefined
+						? {}
+						:
+							{
+								name,
+							}),
+					...(note === undefined
+						? {}
+						:
+							{
+								note,
+							}),
+					...(layoutMode === undefined
+						? {}
+						:
+							{
+								layoutMode,
+							}),
+					metadata: [
+						...(numberedStart === undefined
+							? []
+							: [
+									{
+										path: ["numbered_start"],
+										value: numberedStart ?? undefined,
+									},
+								]),
+						...tableChanges,
+					],
+				},
 			);
-			const saved = await savedResponse(ctx, written);
+			const saved = savedResponse(ctx, written);
 			if (saved === undefined)
 			{
 				return fail(
@@ -450,20 +417,13 @@ export const nodesUpdate = defineOp(
 					},
 				);
 			}
-			return ok(
-				toJson(
-					{
-						...saved,
-						...carried,
-					},
-				),
-			);
+			return ok(toJson(saved));
 		},
 	},
 );
 
 // DELETE /api/v1/nodes/:id - Delete node
-export const nodesDelete = defineOp(
+export const nodesDelete = defineNodeWrite(
 	{
 		input: z.object(
 			{
@@ -471,19 +431,8 @@ export const nodesDelete = defineOp(
 			},
 		),
 		output: DeleteEffectsSchema,
-		async run(ctx, {id: rawId})
+		write(ctx, writer, {id: rawId})
 		{
-			const writer = getNodeWriter(ctx);
-			if (!writer)
-			{
-				return fail(
-					500,
-					{
-						error: WRITE_CLIENT_REQUIRED,
-					},
-				);
-			}
-
 			const id = resolveNodeId(ctx, rawId);
 			if (!id)
 			{
@@ -506,7 +455,7 @@ export const nodesDelete = defineOp(
 				);
 			}
 
-			const plan = await localDeletePlan(ctx, id);
+			const plan = localDeletePlan(ctx, id);
 			const effects = deleteEffects(ctx, id, plan);
 			writer.local.deleteNode(id, plan);
 			return ok(effects);
@@ -519,28 +468,16 @@ type CompletionOp = "complete" | "uncomplete";
 /** Completes or uncompletes a row, answering it from the cache: a mirror keeps its own id and parent and carries its original's completion. */
 function completionOp(operation: CompletionOp)
 {
-	return defineOp(
+	return defineNodeWrite(
 		{
 			input: z.object(
 				{
 					id: z.string(),
-					save: CarriedSaveSchema,
 				},
 			),
-			output: CompletionResponseSchema,
-			async run(ctx, {id: rawId, save})
+			output: NodeEnvelopeSchema,
+			write(ctx, writer, {id: rawId})
 			{
-				const writer = getNodeWriter(ctx);
-				if (!writer)
-				{
-					return fail(
-						500,
-						{
-							error: WRITE_CLIENT_REQUIRED,
-						},
-					);
-				}
-
 				const id = resolveNodeId(ctx, rawId);
 				if (!id)
 				{
@@ -552,23 +489,15 @@ function completionOp(operation: CompletionOp)
 					);
 				}
 
-				const {result: changed, carried} = await withCarriedSave(ctx, writer, save, () =>
+				if (ctx.cacheService.getNode(id) && operation === "complete")
 				{
-					if (!ctx.cacheService.getNode(id))
-					{
-						return false;
-					}
-					if (operation === "complete")
-					{
-						writer.local.completeNode(id);
-					}
-					else
-					{
-						writer.local.uncompleteNode(id);
-					}
-					return true;
-				});
-				const node = changed ? await readNodeDto(ctx, id) : undefined;
+					writer.local.completeNode(id);
+				}
+				else if (ctx.cacheService.getNode(id))
+				{
+					writer.local.uncompleteNode(id);
+				}
+				const node = readNodeDto(ctx, id);
 				return node === undefined
 					? fail(
 							404,
@@ -580,7 +509,6 @@ function completionOp(operation: CompletionOp)
 							toJson(
 								{
 									node,
-									...carried,
 								},
 							),
 						);
@@ -596,7 +524,7 @@ export const nodesComplete = completionOp("complete");
 export const nodesUncomplete = completionOp("uncomplete");
 
 /** Restore: reopen the node's subtree from its last closed versions; the local tables are the truth. */
-async function restoreLocally(
+function restoreLocally(
 	ctx: ServerContext,
 	local: LocalTreeWriter,
 	body:
@@ -605,7 +533,7 @@ async function restoreLocally(
 		parent_id?: string | null | undefined;
 		index?: number | undefined;
 	},
-): Promise<OpResult<z.output<typeof NodeEnvelopeSchema>>>
+): OpResult<z.output<typeof NodeEnvelopeSchema>>
 {
 	const {id} = body;
 	if (ctx.cacheService.getNode(id))
@@ -658,7 +586,7 @@ async function restoreLocally(
 			},
 		);
 	}
-	const node = await readNodeDto(ctx, id);
+	const node = readNodeDto(ctx, id);
 	return node === undefined
 		? fail(
 				404,
@@ -676,7 +604,7 @@ async function restoreLocally(
 }
 
 // POST /api/v1/nodes/:id/restore - Bring back a deleted node under its ORIGINAL id
-export const nodesRestore = defineOp(
+export const nodesRestore = defineNodeWrite(
 	{
 		input: z.object(
 			{
@@ -686,18 +614,8 @@ export const nodesRestore = defineOp(
 			},
 		),
 		output: NodeEnvelopeSchema,
-		async run(ctx, body)
+		write(ctx, writer, body)
 		{
-			const writer = getNodeWriter(ctx);
-			if (!writer)
-			{
-				return fail(
-					500,
-					{
-						error: WRITE_CLIENT_REQUIRED,
-					},
-				);
-			}
 			return restoreLocally(ctx, writer.local, body);
 		},
 	},

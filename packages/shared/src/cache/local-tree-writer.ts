@@ -24,10 +24,10 @@ import {AccountNotProvisionedError} from "./account-store.js";
 import {currentVersion, normalizeLayoutMode} from "./cache-temporal.js";
 import {inIds} from "./in-ids.js";
 import {compareBinary, compareSiblingOrder, DEFAULT_ORDER_KEY} from "./order-key.js";
-import {readNodeInternalMetadata, writeInternalMetadata} from "./internal-metadata.js";
+import {readNodeInternalMetadata, withdrawInternalMetadata, writeInternalMetadata} from "./internal-metadata.js";
 import type {InternalMetadata} from "./internal-metadata.js";
 import {currentBacklinkItems} from "./item-relationships.js";
-import {endNodeComposites, runUnitOfWork} from "./node-composite.js";
+import {endNodeComposites, runUnitOfWork, withdrawNodeComposites} from "./node-composite.js";
 import type {UnitOfWork} from "./node-composite.js";
 import type {OutboxAspect, OutboxEntry, OutboxRecorder} from "./outbox.js";
 import {readSubtreeAt} from "./subtree-history.js";
@@ -365,10 +365,12 @@ function samePatch(current: Readonly<Record<string, unknown>>, patch: Readonly<R
 interface SharedUnit
 {
 	unitOfWork: UnitOfWork;
-	/** Nodes whose current content version this unit opened: a later write updates it in place, since a version may not open and close in one unit. */
+	/** Nodes whose current content version this unit opened, by an edit or a create: a later write updates it in place, since a version may not open and close in one unit. */
 	openedContent: Set<string>;
 	/** The same for metadata versions. */
 	openedMetadata: Set<string>;
+	/** Nodes whose typed metadata rows this unit wrote: a later write replaces them. */
+	openedTyped: Set<string>;
 	/** Every aspect changed, keyed so that each is recorded once. */
 	outbox: Map<string, OutboxEntry>;
 }
@@ -383,7 +385,7 @@ class PendingWrites
 	private readonly metadata = new Map<string, MetadataPatch>();
 	/** Each touched parent's children in their new order, loaded on first use. */
 	private readonly orders = new Map<string | null, string[]>();
-	/** Nodes inserted in this unit: their rows are updated in place, since a version may not open and close in one unit. */
+	/** Nodes this write inserted. */
 	private readonly created = new Set<string>();
 	/** Nodes created or moved into a slot in this unit: each gets a new order key between its new neighbours. */
 	private readonly placed = new Set<string>();
@@ -430,6 +432,8 @@ class PendingWrites
 	markCreated(id: string): void
 	{
 		this.created.add(id);
+		this.unit.openedContent.add(id);
+		this.unit.openedMetadata.add(id);
 		this.touch(id, "create");
 	}
 
@@ -558,7 +562,7 @@ class PendingWrites
 					this.touch(id, aspect);
 				}
 			}
-			if (this.created.has(id) || this.unit.openedContent.has(id))
+			if (this.unit.openedContent.has(id))
 			{
 				this.tx
 					.update(nodeContent)
@@ -602,7 +606,7 @@ class PendingWrites
 					this.touch(id, aspect);
 				}
 			}
-			if (this.created.has(id) || this.unit.openedMetadata.has(id))
+			if (this.unit.openedMetadata.has(id))
 			{
 				this.tx
 					.update(nodeMetadata)
@@ -879,6 +883,7 @@ export class LocalTreeWriter
 				unitOfWork,
 				openedContent: new Set(),
 				openedMetadata: new Set(),
+				openedTyped: new Set(),
 				outbox: new Map(),
 			};
 			this.unit = unit;
@@ -893,6 +898,54 @@ export class LocalTreeWriter
 				this.unit = undefined;
 			}
 		});
+	}
+
+	/**
+	 * Run one of a unit's independent writes, so that a throw undoes it alone and the unit can go on. Outside a unit it is
+	 * a unit of its own.
+	 */
+	attempt<T>(work: () => T): T
+	{
+		const {unit} = this;
+		if (unit === undefined)
+		{
+			return this.inOneUnit(work);
+		}
+		const before: SharedUnit =
+		{
+			unitOfWork: unit.unitOfWork,
+			openedContent: new Set(unit.openedContent),
+			openedMetadata: new Set(unit.openedMetadata),
+			openedTyped: new Set(unit.openedTyped),
+			outbox: new Map(unit.outbox),
+		};
+		try
+		{
+			return unit.unitOfWork.tx.transaction(work);
+		}
+		catch (error)
+		{
+			Object.assign(unit, before);
+			throw error;
+		}
+	}
+
+	/** {@link writeInternalMetadata}, replacing the typed rows an earlier write of this unit gave a node. */
+	private writeTypedMetadata(
+		unitOfWork: UnitOfWork,
+		metadataById: ReadonlyMap<string, InternalMetadata | undefined>,
+	): void
+	{
+		const opened = this.unit?.openedTyped;
+		withdrawInternalMetadata(
+			unitOfWork,
+			[...metadataById.keys()].filter((id) => opened?.has(id)),
+		);
+		writeInternalMetadata(unitOfWork, metadataById);
+		for (const id of metadataById.keys())
+		{
+			opened?.add(id);
+		}
 	}
 
 	/** Create a node at a slot under a parent. */
@@ -1176,7 +1229,7 @@ export class LocalTreeWriter
 		{
 			pending.markPlaced(id);
 		}
-		writeInternalMetadata(unitOfWork, metadataById);
+		this.writeTypedMetadata(unitOfWork, metadataById);
 		return ids;
 	}
 
@@ -1265,7 +1318,7 @@ export class LocalTreeWriter
 		{
 			applyPath(metadata, path, value);
 		}
-		writeInternalMetadata(unitOfWork, new Map([[id, metadata]]));
+		this.writeTypedMetadata(unitOfWork, new Map([[id, metadata]]));
 		pending.touch(id, "metadata");
 	}
 
@@ -1421,7 +1474,7 @@ export class LocalTreeWriter
 		reopen(input.id, parentId);
 		order.splice(index, 0, input.id);
 		pending.markPlaced(input.id);
-		writeInternalMetadata(unitOfWork, new Map(restored.map((id) => [id, subtree.metadata.get(id)])));
+		this.writeTypedMetadata(unitOfWork, new Map(restored.map((id) => [id, subtree.metadata.get(id)])));
 		this.reopenMirrors(pending, unitOfWork, restored, asOf);
 		return true;
 	}
@@ -1650,7 +1703,18 @@ export class LocalTreeWriter
 				}
 			}
 		}
-		endNodeComposites(unitOfWork, ids);
+		// What this unit opened never existed once it ends in the same unit; everything else keeps its history.
+		const openedHere = (id: string) =>
+			this.unit !== undefined &&
+			(this.unit.openedContent.has(id) || this.unit.openedMetadata.has(id) || this.unit.openedTyped.has(id));
+		withdrawNodeComposites(
+			unitOfWork,
+			ids.filter((id) => openedHere(id)),
+		);
+		endNodeComposites(
+			unitOfWork,
+			ids.filter((id) => !openedHere(id)),
+		);
 	}
 
 	/**
@@ -1869,7 +1933,7 @@ export class LocalTreeWriter
 				}
 			}
 			const live = [...edited].filter(([id]) => currentContent(tx, id) !== undefined);
-			writeInternalMetadata(unitOfWork, new Map(live));
+			this.writeTypedMetadata(unitOfWork, new Map(live));
 			for (const [id] of live)
 			{
 				pending.touch(id, "metadata");

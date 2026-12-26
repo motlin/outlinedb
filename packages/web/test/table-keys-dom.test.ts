@@ -11,6 +11,7 @@ import {selectionTextOffsets} from "../src/client/caret-dom.js";
 import {emptySelection, selectIds} from "../src/client/item-selection.js";
 import {nodeKeys} from "../src/client/node-cache.js";
 import {useOutlineStore} from "../src/client/stores/outline.js";
+import {answeringBatches} from "./helpers/answer-batch.js";
 
 declare global
 {
@@ -206,19 +207,22 @@ describe("Backspace on selected table cells", () =>
 		await settle();
 		const deleted: string[] = [];
 		const created: unknown[] = [];
-		vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
-		{
-			if (init?.method === "DELETE")
+		vi.stubGlobal(
+			"fetch",
+			answeringBatches(async (input: string, init?: RequestInit) =>
 			{
-				deleted.push(input);
-			}
-			if (init?.method === "POST" && input === "/api/v1/nodes" && typeof init.body === "string")
-			{
-				const {parent_id: parentId, name, index} = JSON.parse(init.body) as Record<string, unknown>;
-				created.push([parentId, name, index]);
-			}
-			return Promise.resolve(Response.json({}));
-		});
+				if (init?.method === "DELETE")
+				{
+					deleted.push(input);
+				}
+				if (init?.method === "POST" && input === "/api/v1/nodes" && typeof init.body === "string")
+				{
+					const {parent_id: parentId, name, index} = JSON.parse(init.body) as Record<string, unknown>;
+					created.push([parentId, name, index]);
+				}
+				return Promise.resolve(Response.json({}));
+			}),
+		);
 
 		act(() =>
 		{

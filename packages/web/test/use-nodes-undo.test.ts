@@ -10,6 +10,7 @@ import {previewUndoOps} from "../src/client/undo-cache.js";
 import {undoHistory} from "../src/client/undo-history.js";
 import type {ViewState} from "../src/client/undo-history.js";
 import {queryClientIdle} from "./helpers/query-client-idle.js";
+import {answeringBatches} from "./helpers/answer-batch.js";
 
 const outlineState =
 {
@@ -184,66 +185,69 @@ beforeEach(() =>
 	createdId = undefined;
 	promotions = [];
 	createdForSearch.length = 0;
-	vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
-	{
-		if (url === "/api/v1/nodes" && init?.method === "POST")
+	vi.stubGlobal(
+		"fetch",
+		answeringBatches(async (url: string, init?: RequestInit) =>
 		{
-			const body = JSON.parse(typeof init.body === "string" ? init.body : "{}") as
+			if (url === "/api/v1/nodes" && init?.method === "POST")
 			{
-				id: string;
-			};
-			return Promise.resolve(
-				Response.json(
-					{
-						node: node(
-							{
-								id: createdId ?? body.id,
-							},
-						),
-					},
-				),
-			);
-		}
-		if (init?.method === "DELETE")
-		{
-			return Promise.resolve(
-				Response.json(
-					{
-						deleted:
-							promotions.length === 0
-								?
-									{
-										id: url.split("/").at(-1),
-										from:
-										{
-											parentId: "elsewhere",
-											index: 4,
-										},
-									}
-								: null,
-						promotions,
-					},
-				),
-			);
-		}
-		return Promise.resolve(
-			responses.shift() ??
-				Response.json(
-					{
-						node: node(
-							{
-								id: "any",
-							},
-						),
-						effects:
+				const body = JSON.parse(typeof init.body === "string" ? init.body : "{}") as
+				{
+					id: string;
+				};
+				return Promise.resolve(
+					Response.json(
 						{
-							backlinkTargets: [],
-							dates: false,
+							node: node(
+								{
+									id: createdId ?? body.id,
+								},
+							),
 						},
-					},
-				),
-		);
-	});
+					),
+				);
+			}
+			if (init?.method === "DELETE")
+			{
+				return Promise.resolve(
+					Response.json(
+						{
+							deleted:
+								promotions.length === 0
+									?
+										{
+											id: url.split("/").at(-1),
+											from:
+											{
+												parentId: "elsewhere",
+												index: 4,
+											},
+										}
+									: null,
+							promotions,
+						},
+					),
+				);
+			}
+			return Promise.resolve(
+				responses.shift() ??
+					Response.json(
+						{
+							node: node(
+								{
+									id: "any",
+								},
+							),
+							effects:
+							{
+								backlinkTargets: [],
+								dates: false,
+							},
+						},
+					),
+			);
+		}),
+	);
 });
 
 afterEach(() =>
@@ -443,7 +447,7 @@ describe("mutation hooks record undo ops", () =>
 		]);
 	});
 
-	it("sends text typed just before a move in the move's request, and still undoes them one at a time", async () =>
+	it("sends text typed just before a move in one request with the move, and still undoes them one at a time", async () =>
 	{
 		const queryClient = seeded();
 		const row = node(
@@ -455,16 +459,17 @@ describe("mutation hooks record undo ops", () =>
 		responses.push(
 			Response.json(
 				{
-					nodes: [row],
-					saved:
+					node: row,
+					effects:
 					{
-						node: row,
-						effects:
-						{
-							backlinkTargets: [],
-							dates: false,
-						},
+						backlinkTargets: [],
+						dates: false,
 					},
+				},
+			),
+			Response.json(
+				{
+					nodes: [row],
 				},
 			),
 		);
@@ -497,22 +502,34 @@ describe("mutation hooks record undo ops", () =>
 
 		expect(
 			{
-				requests: requests.filter(([url]) => url.startsWith("/api/v1/nodes/a")),
+				requests: requests.filter(([url]) => url !== "/api/v1/nodes/children"),
 				undone: [undoHistory.popUndo(), undoHistory.popUndo()].map((batch) => batch?.ops.map(({kind}) => kind)),
 			},
 		).toStrictEqual(
 			{
 				requests: [
 					[
-						"/api/v1/nodes/a/move",
+						"/api/v1/nodes/batch",
 						{
-							parent_id: "p",
-							index: 3,
-							save:
-							{
-								id: "a",
-								name: "typed",
-							},
+							writes: [
+								{
+									op: "nodes.update",
+									input:
+									{
+										id: "a",
+										name: "typed",
+									},
+								},
+								{
+									op: "nodes.moveOne",
+									input:
+									{
+										id: "a",
+										parent_id: "p",
+										index: 3,
+									},
+								},
+							],
 						},
 					],
 				],

@@ -102,6 +102,17 @@ export function nodesRoutes(resolveStore: ResolveStore): Hono
 			},
 		),
 	);
+	routes.post("/batch", async (c) =>
+		callOp(
+			resolveStore,
+			c.req.raw,
+			"nodes.batch",
+			await body(c.req.raw),
+			{
+				error: "Invalid request body",
+			},
+		),
+	);
 	routes.post("/move", async (c) =>
 		callOp(
 			resolveStore,

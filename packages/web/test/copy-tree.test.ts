@@ -21,7 +21,7 @@ function apiNode(id: string, parentId: string | null, priority: number): Workflo
 
 describe("copySubtree", () =>
 {
-	it("limits the copy to upstream's 2000 items unless given a lower limit, and reports the limit it went over", async () =>
+	it("limits the copy to upstream's 2000 items unless given a lower limit, and reports the limit it went over", () =>
 	{
 		const cacheService = new CacheService(
 			drizzle(
@@ -34,10 +34,10 @@ describe("copySubtree", () =>
 		cacheService.insertNode(apiNode("R", null, 0), null);
 		cacheService.insertNode(apiNode("a", "R", 0), "R");
 		cacheService.insertNode(apiNode("b", "R", 1), "R");
-		const copy = async (maxItems?: number) =>
+		const copy = (maxItems?: number) =>
 		{
 			let counter = 0;
-			const copied = await copySubtree(
+			const copied = copySubtree(
 				cacheService,
 				"R",
 				{
@@ -58,9 +58,9 @@ describe("copySubtree", () =>
 		expect(
 			{
 				defaultLimit: MAX_COPY_ITEMS,
-				byDefault: await copy(),
-				atLimit: await copy(3),
-				overLimit: await copy(2),
+				byDefault: copy(),
+				atLimit: copy(3),
+				overLimit: copy(2),
 			},
 		).toStrictEqual(
 			{

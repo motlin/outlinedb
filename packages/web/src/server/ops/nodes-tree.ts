@@ -5,8 +5,8 @@ import type {NewTree} from "@outlinedb/shared/internal";
 import {MAX_COPY_DEPTH, copySubtree} from "../copy-tree.js";
 import type {ServerContext} from "../context.js";
 import {defineOp, fail, ok, toJson} from "./define.js";
-import {CreatedIdsSchema, MoveNodeResponseSchema, NodeListSchema} from "./schemas.js";
-import {CarriedSaveSchema, withCarriedSave} from "./node-save.js";
+import {CreatedIdsSchema, NodeListSchema} from "./schemas.js";
+import {defineNodeWrite} from "./node-write-op.js";
 import type {OpResult} from "./define.js";
 import type {BulkTree} from "../../node-types.js";
 import
@@ -197,7 +197,7 @@ export const nodesDuplicate = defineOp(
 			},
 		),
 		output: CreatedIdsSchema,
-		async run(ctx, body)
+		run(ctx, body)
 		{
 			const parent = parseParent(ctx, body.parent_id);
 			if (!parent.ok)
@@ -244,7 +244,7 @@ export const nodesDuplicate = defineOp(
 				}
 				// A mirror duplicates its original's content, with the mirror's own expansion.
 				const sourceId = resolveMirrorToOriginal(ctx, resolved);
-				const copied = await copySubtree(
+				const copied = copySubtree(
 					ctx.cacheService,
 					sourceId,
 					{
@@ -412,7 +412,7 @@ const MoveBlockSchema = z.object(
 // `index`; omitted or >= the child count = bottom. Same contract as `MoveToInput.index`.
 // `{moves: [block, ...]}` moves several blocks in order, each slot counted against the
 // outline the earlier blocks leave, in one internal-API push.
-export const nodesMove = defineOp(
+export const nodesMove = defineNodeWrite(
 	{
 		input: z.union([
 			MoveBlockSchema,
@@ -423,18 +423,8 @@ export const nodesMove = defineOp(
 			),
 		]),
 		output: NodeListSchema,
-		run(ctx, body)
+		write(ctx, writer, body)
 		{
-			const writer = getNodeWriter(ctx);
-			if (!writer)
-			{
-				return fail(
-					500,
-					{
-						error: WRITE_CLIENT_REQUIRED,
-					},
-				);
-			}
 			const blocks: MoveBlock[] = [];
 			for (const block of "moves" in body ? body.moves : [body])
 			{
@@ -469,7 +459,7 @@ export const nodesMove = defineOp(
 // POST /api/v1/nodes/:id/move - Move a node to an exact `index` under a parent (omitted = bottom).
 // `index` counts the moved node when it stays under the same parent (slot before removal):
 // among a,b,c,d, moving b below c is `index: 3`, not 2. Same contract as `MoveToInput.index`.
-export const nodesMoveOne = defineOp(
+export const nodesMoveOne = defineNodeWrite(
 	{
 		input: z.object(
 			{
@@ -477,49 +467,26 @@ export const nodesMoveOne = defineOp(
 				parent_id: ParentIdSchema,
 				index: IndexSchema,
 				position: LegacyPositionSchema,
-				save: CarriedSaveSchema,
 			},
 		),
-		output: MoveNodeResponseSchema,
-		async run(ctx, body)
+		output: NodeListSchema,
+		write(ctx, writer, body)
 		{
-			const writer = getNodeWriter(ctx);
-			if (!writer)
-			{
-				return fail(
-					500,
-					{
-						error: WRITE_CLIENT_REQUIRED,
-					},
-				);
-			}
 			const id = resolveNodeId(ctx, body.id);
-			const {result, carried} = await withCarriedSave(ctx, writer, body.save, () =>
-				id === null || !ctx.cacheService.getNode(id)
-					? fail(
-							404,
-							{
-								error: "Node not found",
-							},
-						)
-					: moveNodes(ctx, writer, [
-							{
-								ids: [id],
-								rawParent: body.parent_id,
-								index: slotIndex(body.index, body.position),
-							},
-						]),
-			);
-			return result.ok
-				? ok(
-						toJson(
-							{
-								...result.value,
-								...carried,
-							},
-						),
+			return id === null || !ctx.cacheService.getNode(id)
+				? fail(
+						404,
+						{
+							error: "Node not found",
+						},
 					)
-				: result;
+				: moveNodes(ctx, writer, [
+						{
+							ids: [id],
+							rawParent: body.parent_id,
+							index: slotIndex(body.index, body.position),
+						},
+					]);
 		},
 	},
 );

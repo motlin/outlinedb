@@ -337,18 +337,28 @@ export const UpdateNodeResponseSchema = z.strictObject(
 	},
 );
 
-/** The answer to the save a command's request carried, beside the command's own. */
-const carriedAnswer =
-{
-	saved: UpdateNodeResponseSchema.optional(),
-};
-
-/** `POST /api/v1/nodes/:id/move`'s answer. */
-export const MoveNodeResponseSchema = NodeListSchema.extend(carriedAnswer);
-/** What completing or uncompleting a node answers. */
-export const CompletionResponseSchema = NodeEnvelopeSchema.extend(carriedAnswer);
-/** `POST /api/v1/nodes/:id`'s answer when its request may carry an earlier save. */
-export const UpdateWithSaveResponseSchema = UpdateNodeResponseSchema.extend(carriedAnswer);
+/** `POST /api/v1/nodes/batch`'s answer: each write's own answer, in the order they were sent. */
+export const BatchResponseSchema = z.strictObject(
+	{
+		results: z.array(
+			z.discriminatedUnion("ok", [
+				z.strictObject(
+					{
+						ok: z.literal(true),
+						value: z.json(),
+					},
+				),
+				z.strictObject(
+					{
+						ok: z.literal(false),
+						status: z.number().int(),
+						body: z.json(),
+					},
+				),
+			]),
+		),
+	},
+);
 
 /** One location a node appears at in `GET /api/v1/nodes/:id/mirrors`. */
 export const MirrorLocationSchema = z.strictObject(

@@ -3,12 +3,12 @@ import {drizzle} from "drizzle-orm/better-sqlite3";
 import {Hono} from "hono";
 import {CacheService, readPendingOutbox} from "@outlinedb/shared/cache";
 import * as schema from "@outlinedb/shared/db";
-import {FAR_FUTURE_DATE} from "@outlinedb/shared/temporal";
+import {FAR_FUTURE_DATE, systemTimeAt} from "@outlinedb/shared/temporal";
 import {WorkflowyInternalClient} from "@outlinedb/shared/api";
 import {WorkflowyInternalAdapter} from "@outlinedb/shared/internal";
 import type {WorkflowyNode} from "@outlinedb/shared/types";
 import type {AppEnv, ServerContext} from "../src/server/context.js";
-import type {UpdateNodeResponse} from "../src/node-types.js";
+import type {BatchResponse} from "../src/node-types.js";
 import {httpAppFor} from "./http-app-for.js";
 import {fakeSessionStore} from "../../shared/test/helpers/fake-internal-api.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
@@ -100,6 +100,16 @@ function setup(configured: boolean)
 		);
 	/** A parent's children in order (Home's for `null`). */
 	const order = (parentId: string | null) => cacheService.getChildren(parentId).map(({id}) => id);
+	/** How many distinct times the content versions written after the seed start at. */
+	const versionStarts = () =>
+		new Set(
+			db
+				.select()
+				.from(schema.nodeContent)
+				.all()
+				.map(({systemFrom}) => systemFrom)
+				.filter((systemFrom) => systemFrom >= systemTimeAt("2026-03-01 00:00:01.000")),
+		).size;
 	/** Every pending outbox row as `id:aspect`, sorted. */
 	const pending = () =>
 		readPendingOutbox(db, 1000)
@@ -134,6 +144,7 @@ function setup(configured: boolean)
 		post,
 		order,
 		pending,
+		versionStarts,
 		addHiddenReferencesRoot,
 	};
 }
@@ -366,55 +377,26 @@ describe("POST /api/v1/nodes in mirror mode", () =>
 	});
 });
 
-describe("a command whose request carries the text typed just before it", () =>
+describe("POST /api/v1/nodes/batch", () =>
 {
 	afterEach(() =>
 	{
 		vi.useRealTimers();
 	});
 
-	it.each([
-		{
-			command: "/c/move",
-			body:
+	const batch = async (post: ReturnType<typeof setup>["post"], writes: [op: string, input: object][]) =>
+		post(
+			"/batch",
 			{
-				parent_id: "home",
-				index: 0,
+				writes: writes.map(([op, input]) => (
+				{
+					op,
+					input,
+				})),
 			},
-			after:
-			{
-				order: ["c", "a", "b"],
-				completed: false,
-				layoutMode: null,
-				pending: ["c:name", "c:placement"],
-			},
-		},
-		{
-			command: "/c/complete",
-			body: {},
-			after:
-			{
-				order: ["a", "b", "c"],
-				completed: true,
-				layoutMode: null,
-				pending: ["c:completion", "c:name"],
-			},
-		},
-		{
-			command: "/c",
-			body:
-			{
-				layoutMode: "todo",
-			},
-			after:
-			{
-				order: ["a", "b", "c"],
-				completed: false,
-				layoutMode: "todo",
-				pending: ["c:metadata", "c:name"],
-			},
-		},
-	])("saves the text and runs $command in the same millisecond, answering both", async ({command, body, after}) =>
+		);
+
+	it("runs unrelated writes in order in one millisecond and one transaction, answering each", async () =>
 	{
 		vi.useFakeTimers(
 			{
@@ -422,75 +404,210 @@ describe("a command whose request carries the text typed just before it", () =>
 				now: new Date("2026-03-01T00:00:00.000Z"),
 			},
 		);
-		const {cacheService, order, pending, post} = setup(true);
+		const {cacheService, order, pending, post, versionStarts} = setup(true);
 		vi.setSystemTime(new Date("2026-03-01T00:00:01.000Z"));
 
-		const res = await post(
-			command,
-			{
-				...body,
-				save:
+		const res = await batch(post, [
+			[
+				"nodes.delete",
 				{
-					id: "c",
+					id: "b",
+				},
+			],
+			[
+				"nodes.create",
+				{
+					id: NEW_ID,
+					parent_id: "None",
+					index: 0,
+					name: "",
+				},
+			],
+			[
+				"nodes.update",
+				{
+					id: NEW_ID,
 					name: "typed",
 				},
-			},
-		);
-		const {saved} = (await res.json()) as
-		{
-			saved?: UpdateNodeResponse;
-		};
-		const stored = cacheService.getNode("c");
+			],
+			[
+				"nodes.update",
+				{
+					id: "c",
+					name: "typed too",
+				},
+			],
+			[
+				"nodes.moveOne",
+				{
+					id: "c",
+					parent_id: NEW_ID,
+				},
+			],
+			[
+				"nodes.complete",
+				{
+					id: "c",
+				},
+			],
+			[
+				"nodes.complete",
+				{
+					id: "a",
+				},
+			],
+			[
+				"nodes.restore",
+				{
+					id: "b",
+					parent_id: "None",
+					index: 0,
+				},
+			],
+		]);
+		const {results} = (await res.json()) as BatchResponse;
+		const c = cacheService.getNode("c");
 
 		expect(
 			{
 				status: res.status,
-				saved: saved?.node.name,
-				name: stored?.name,
-				order: order(null),
-				completed: stored?.completedAt !== null && stored?.completedAt !== undefined,
-				layoutMode: saved?.node.data.layoutMode,
+				ok: results.map((result) => result.ok),
+				home: order(null),
+				under: order(NEW_ID),
+				names: [cacheService.getNode(NEW_ID)?.name, c?.name],
+				completed: [cacheService.getNode("a")?.completedAt, c?.completedAt],
 				pending: pending(),
+				versionStarts: versionStarts(),
 			},
 		).toStrictEqual(
 			{
 				status: 200,
-				saved: "typed",
-				name: "typed",
-				...after,
+				ok: Array.from(
+					{
+						length: 8,
+					},
+					() => true,
+				),
+				home: ["b", NEW_ID, "a"],
+				under: ["c"],
+				names: ["typed", "typed too"],
+				completed: [new Date("2026-03-01T00:00:01.000Z"), new Date("2026-03-01T00:00:01.000Z")],
+				pending: [
+					`${NEW_ID}:create`,
+					`${NEW_ID}:name`,
+					`${NEW_ID}:placement`,
+					"a:completion",
+					"b:create",
+					"b:delete",
+					"b:placement",
+					"c:completion",
+					"c:name",
+					"c:placement",
+				],
+				versionStarts: 1,
 			},
 		);
 	});
 
-	it("keeps the text when the command is refused", async () =>
+	it("answers a refused write by itself and keeps the others", async () =>
 	{
 		const {cacheService, order, pending, post} = setup(true);
 
-		const res = await post(
-			"/c/move",
-			{
-				parent_id: "c",
-				save:
+		const res = await batch(post, [
+			[
+				"nodes.update",
 				{
 					id: "c",
 					name: "typed",
 				},
-			},
-		);
+			],
+			[
+				"nodes.moveOne",
+				{
+					id: "c",
+					parent_id: "c",
+				},
+			],
+			[
+				"nodes.complete",
+				{
+					id: "gone",
+				},
+			],
+			[
+				"nodes.moveOne",
+				{
+					id: "c",
+					parent_id: "None",
+					index: 0,
+				},
+			],
+		]);
+		const {results} = (await res.json()) as BatchResponse;
 
 		expect(
 			{
 				status: res.status,
+				results: results.map((result) => (result.ok ? "ok" : [result.status, result.body])),
 				name: cacheService.getNode("c")?.name,
 				order: order(null),
 				pending: pending(),
 			},
 		).toStrictEqual(
 			{
-				status: 400,
+				status: 200,
+				results: [
+					"ok",
+					[
+						400,
+						{
+							error: "Cannot move c under its own subtree",
+						},
+					],
+					[
+						404,
+						{
+							error: "Node not found",
+						},
+					],
+					"ok",
+				],
 				name: "typed",
-				order: ["a", "b", "c"],
-				pending: ["c:name"],
+				order: ["c", "a", "b"],
+				pending: ["c:name", "c:placement"],
+			},
+		);
+	});
+
+	it("refuses a delete after another write, which a restore could not bring back", async () =>
+	{
+		const {cacheService, post} = setup(true);
+
+		const res = await batch(post, [
+			[
+				"nodes.update",
+				{
+					id: "c",
+					name: "typed",
+				},
+			],
+			[
+				"nodes.delete",
+				{
+					id: "c",
+				},
+			],
+		]);
+
+		expect(
+			{
+				status: res.status,
+				name: cacheService.getNode("c")?.name,
+			},
+		).toStrictEqual(
+			{
+				status: 400,
+				name: "C",
 			},
 		);
 	});
