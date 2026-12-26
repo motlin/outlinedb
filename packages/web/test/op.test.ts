@@ -1,4 +1,4 @@
-import {describe, expect, it, expectTypeOf} from "vite-plus/test";
+import {describe, expect, it, expectTypeOf, vi} from "vite-plus/test";
 import {z} from "zod";
 import {TreeNotSeeded} from "@outlinedb/shared/internal";
 import {fail, ok, defineOp} from "../src/server/ops/define.js";
@@ -310,13 +310,28 @@ describe("op framework", () =>
 			);
 		});
 
-		it("turns a thrown error into a 500", async () =>
+		it("turns a thrown error into a 500 and logs the error with its op", async () =>
 		{
-			await expect(inProcessStore(ctx, ops).call("boom" as never, {} as never)).resolves.toStrictEqual(
+			const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+			const result = await inProcessStore(ctx, ops).call("boom" as never, {} as never);
+
+			const calls = [...logged.mock.calls];
+			logged.mockRestore();
+			expect(
 				{
-					ok: false,
-					status: 500,
-					body: "Internal Server Error",
+					result,
+					calls,
+				},
+			).toStrictEqual(
+				{
+					result:
+					{
+						ok: false,
+						status: 500,
+						body: "Internal Server Error",
+					},
+					calls: [["Op boom failed", new Error("bug")]],
 				},
 			);
 		});

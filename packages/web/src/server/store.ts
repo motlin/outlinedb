@@ -25,7 +25,7 @@ function typed<K extends OpName>(result: OpResult<Json>): OpResult<OpOutput<K>>
 }
 
 /**
- * Runs ops in this process (the Node host and the Durable Object). A thrown error becomes a 500, as Hono does,
+ * Runs ops in this process (the Node host and the Durable Object). A thrown error is logged and becomes a 500, as Hono does,
  * except a tree resync error, which becomes a 503 carrying its message.
  * With `keepSnapshotWarm` (the host bound a tree snapshot), an op that wrote schedules a background rebuild, so searches rarely wait on the ~800ms reload.
  * With `keepSwitcherSkeletonWarm` (no tree snapshot), an op that wrote rebuilds a held jump-menu skeleton in the background.
@@ -84,6 +84,7 @@ export function inProcessStore(
 						),
 					);
 				}
+				console.error(`Op ${op} failed`, error);
 				return typed<K>(fail(500, "Internal Server Error"));
 			}
 		},
