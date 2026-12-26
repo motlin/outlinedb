@@ -170,14 +170,12 @@ export class ProbeStore extends UserStore
 	}
 
 	/** Resolve once the alarm runs the tests' requests armed for now have all finished, and none is due. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	async alarmsSettled(): Promise<void>
 	{
 		await this.alarmRuns.settled();
 	}
 
 	/** A mark in the log of objects parked in R2, taken before a run starts, so {@link parked} waits for that run alone. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	parkMark(): number
 	{
 		return this.snapshotWrites.mark();
@@ -187,14 +185,12 @@ export class ProbeStore extends UserStore
 	 * Resolve once an object whose key ends in `suffix` is parked in R2 after `mark`, though the run may still be under
 	 * way; what earlier runs parked never counts.
 	 */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	async parked(suffix: string, mark: number): Promise<void>
 	{
 		await this.snapshotWrites.written(suffix, mark);
 	}
 
 	/** Drain the outbox as the alarm does, counting only the rows the drain read and wrote, and why it failed. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	async measuredDrain(): Promise<
 		RowCounts &
 		{
@@ -223,7 +219,6 @@ export class ProbeStore extends UserStore
 	}
 
 	/** Run one sync alarm now, counting only the rows it read and wrote. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	async measuredSyncAlarm(): Promise<RowCounts>
 	{
 		const cursors: Cursor[] = [];
@@ -293,21 +288,18 @@ export class ProbeStore extends UserStore
 	private signalServer: WebSocket | undefined;
 
 	/** Resolve once the newest signal socket closes. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	async signalClosed(): Promise<void>
 	{
 		await this.signalCloses.at(-1);
 	}
 
 	/** Every signal socket the object opened, as JSON: where it went, with which cookie, what it sent, whether it closed. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	signalLog(): string
 	{
 		return JSON.stringify(this.signalConnections);
 	}
 
 	/** Send workflowy.com's nudge down the newest signal socket, as when another client edits the account's tree. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	signalNudge(): void
 	{
 		this.signalServer?.send(
@@ -324,7 +316,6 @@ export class ProbeStore extends UserStore
 	}
 
 	/** The live stored Workflowy session cookie, opened with this object's key; null when none is stored. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	async openedWorkflowySession(): Promise<string | null>
 	{
 		const sealed = this.workflowyConnection.session();
@@ -340,7 +331,6 @@ export class ProbeStore extends UserStore
 	 * The live workflowy.com login attempt with its sealed state opened, expired or not, as JSON (an RPC object would
 	 * arrive with another realm's prototype); null when none is live.
 	 */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	async openedWorkflowyLoginAttempt(): Promise<string | null>
 	{
 		const row = this.ctx.storage.sql
@@ -376,7 +366,6 @@ export class ProbeStore extends UserStore
 	}
 
 	/** Move the live login attempt's expiry `ms` earlier, as if that much time had passed. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	ageWorkflowyLoginAttempt(ms: number): void
 	{
 		this.ctx.storage.sql.exec(
@@ -387,7 +376,6 @@ export class ProbeStore extends UserStore
 	}
 
 	/** Every row of every table, prefixed with its table's name (each BLOB as `blob:<hex>`) and every key-value entry: all an attacker holding the database sees. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	storageDump(): string
 	{
 		const {sql, kv} = this.ctx.storage;

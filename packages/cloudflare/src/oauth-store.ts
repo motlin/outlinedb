@@ -6,7 +6,7 @@ const OAUTH_STORE_NAME = "oauth";
 /** The most keys one `list` page returns, Workers KV's own cap. */
 const MAX_LIST_LIMIT = 1000;
 
-export interface OAuthListPage
+interface OAuthListPage
 {
 	keys:
 	{

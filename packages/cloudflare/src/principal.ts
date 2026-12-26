@@ -28,7 +28,7 @@ export type Principal =
 			storeName: string;
 	  };
 
-export type PrincipalResult =
+type PrincipalResult =
 	| Principal
 	|
 	  {

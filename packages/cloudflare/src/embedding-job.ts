@@ -60,7 +60,7 @@ export interface EmbeddingStatus
 	lastError?: string;
 }
 
-export interface EmbeddingDeps
+interface EmbeddingDeps
 {
 	storage: DurableObjectStorage;
 	db: AppDatabase;

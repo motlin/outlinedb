@@ -62,6 +62,8 @@
 		"better-sqlite3",
 		"eslint-plugin-storybook",
 	],
+	// Installed by mise (just, oxfmt-next-line) or the system (sqlite3), not by a package.
+	"ignoreBinaries": ["just", "oxfmt-next-line", "sqlite3"],
 	"ignoreExports": [
 		{
 			"file": "packages/web/src/node-types.ts",

@@ -64,7 +64,7 @@ export async function registerClient(mf: Miniflare, metadata: Record<string, str
 	return stringField(await readBody(response), "client_id") ?? "";
 }
 
-export interface ConsentPage
+interface ConsentPage
 {
 	status: number;
 	/** Where `/authorize` redirected, or null when it answered itself. */
@@ -189,7 +189,7 @@ export async function approveRemembering(
 	};
 }
 
-export interface TokenResponse
+interface TokenResponse
 {
 	client_id: string;
 	access_token: string;

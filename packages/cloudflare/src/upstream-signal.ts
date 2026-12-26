@@ -37,7 +37,7 @@ export type SignalConnect =
 	  };
 
 /** An upgrade request, answered with the socket on success; a Workers `fetch` with `Upgrade: websocket` is one. */
-export type SignalFetch = (
+type SignalFetch = (
 	url: string,
 	init: RequestInit,
 ) => Promise<
@@ -102,7 +102,7 @@ export async function connectSignal(
 	};
 }
 
-export interface UpstreamSignalDeps
+interface UpstreamSignalDeps
 {
 	connect: () => Promise<SignalConnect>;
 	/** Called once per nudge frame; the caller coalesces them into catch-ups. */

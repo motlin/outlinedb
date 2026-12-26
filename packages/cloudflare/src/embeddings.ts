@@ -21,7 +21,7 @@ export interface VectorizeBinding
 }
 
 /** The Workers AI call the embedder makes. */
-export interface AiBinding
+interface AiBinding
 {
 	run(
 		model: typeof CF_EMBEDDING_MODEL,

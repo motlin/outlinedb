@@ -73,14 +73,12 @@ export class EmbeddingProbeStore extends UserStore
 	}
 
 	/** Resolve once the alarm runs the tests' requests armed for now have all finished, and none is due. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	async alarmsSettled(): Promise<void>
 	{
 		await this.alarmRuns.settled();
 	}
 
 	/** Hold the next embed call open until {@link releaseEmbed}, as a slow Workers AI call does. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	holdNextEmbed(): void
 	{
 		this.held =
@@ -92,13 +90,11 @@ export class EmbeddingProbeStore extends UserStore
 	}
 
 	/** Resolve once the held embed call has started. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	async embedStarted(): Promise<void>
 	{
 		await this.held?.started.promise;
 	}
 
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	releaseEmbed(): void
 	{
 		this.held?.release.resolve();
@@ -106,7 +102,6 @@ export class EmbeddingProbeStore extends UserStore
 	}
 
 	/** Move the system clock ahead, so change scans read past what was written before. */
-	// fallow-ignore-next-line unused-class-member -- tests invoke it over RPC
 	advanceSystemClock(ms: number): void
 	{
 		const read = systemClock.readMicros;

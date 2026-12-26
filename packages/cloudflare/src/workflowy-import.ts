@@ -108,7 +108,7 @@ type Phase = "idle" | "queued" | "fetching" | "importing" | "files";
 type ImportStatus = "running" | "ok" | "error" | "expired";
 
 /** What the run found on workflowy.com, by kind; every kind it found is what it imports. */
-export interface ImportFound
+interface ImportFound
 {
 	nodes: number;
 	completed: number;
@@ -123,7 +123,7 @@ export interface ImportFound
 }
 
 /** What the node merge changed: the outline found upstream replaces whatever was here, the tutorial included. */
-export interface ImportNodeChanges
+interface ImportNodeChanges
 {
 	added: number;
 	updated: number;
@@ -133,7 +133,7 @@ export interface ImportNodeChanges
 }
 
 /** What the run could not import, by kind. */
-export interface ImportFailures
+interface ImportFailures
 {
 	/** Items whose node fields failed validation; left out. */
 	invalidNodes: number;
@@ -142,7 +142,7 @@ export interface ImportFailures
 }
 
 /** One attachment whose bytes the import could not copy, with why. */
-export interface ImportFileFailure
+interface ImportFileFailure
 {
 	nodeId: string;
 	fileName: string;
@@ -153,7 +153,7 @@ export interface ImportFileFailure
  * Copying each live attachment's bytes from workflowy.com into R2. A re-import skips the ones already copied and
  * tries the ones that failed before once more; nothing is retried within a run.
  */
-export interface ImportFiles
+interface ImportFiles
 {
 	/** Live (not deleted) attachments in the imported tree. */
 	found: number;
@@ -166,7 +166,7 @@ export interface ImportFiles
 }
 
 /** One import run, as the account sees it. */
-export interface WorkflowyImportRun
+interface WorkflowyImportRun
 {
 	phase: Phase;
 	status: ImportStatus;
@@ -201,7 +201,7 @@ export interface WorkflowyImportView
 }
 
 /** What the import job needs from its Durable Object. */
-export interface WorkflowyImportDeps
+interface WorkflowyImportDeps
 {
 	storage: DurableObjectStorage;
 	db: AppDatabase;

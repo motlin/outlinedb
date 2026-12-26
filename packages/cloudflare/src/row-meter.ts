@@ -6,7 +6,7 @@ export interface RowCounts
 }
 
 /** Rows a Durable Object's SQLite has read and written since the meter was installed. */
-export interface RowMeter
+interface RowMeter
 {
 	rows(): RowCounts;
 }

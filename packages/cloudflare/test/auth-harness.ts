@@ -13,7 +13,7 @@ export const turnstile =
 
 const SITEVERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
-export interface SentEmail
+interface SentEmail
 {
 	from: string;
 	to: string;

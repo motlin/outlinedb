@@ -531,7 +531,6 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 	 * Record which user this object belongs to, once, and seed its standalone account with an Inbox and the tutorial. A
 	 * repeat for the same user is a no-op that keeps the first profile; another user gets 409.
 	 */
-	// fallow-ignore-next-line unused-class-member -- the Worker invokes it over RPC
 	provision(input: ProvisionInput): ProvisionResult
 	{
 		const kv = this.ctx.storage.kv;
@@ -581,7 +580,6 @@ export class UserStore extends DurableObject<Env & WorkerSecrets & SyncEnv & Wor
 	 * its attachments and parked imports in R2 and its related-notes vectors, then its alarms and all of its storage.
 	 * Safe to repeat, so a deletion that failed partway can run again.
 	 */
-	// fallow-ignore-next-line unused-class-member -- the Worker invokes it over RPC
 	async deleteAccount(): Promise<void>
 	{
 		for (const socket of this.ctx.getWebSockets())
@@ -1235,7 +1233,7 @@ const EVENT_SOCKET_TAGS: Partial<Record<string, string>> =
 	"/api/v1/nodes/events": "nodes",
 };
 
-export type StoreMode = "mirror" | "standalone";
+type StoreMode = "mirror" | "standalone";
 
 /** What `GET /api/v1/sync-status` tells the signed-in user about their account's sync. */
 export type AccountSync = (
@@ -1263,7 +1261,7 @@ export type AccountSync = (
 };
 
 /** One write a push reply left out: the node (its current name, null once deleted) and the part of it the write changed. */
-export interface UnconfirmedWrite
+interface UnconfirmedWrite
 {
 	nodeId: string;
 	name: string | null;
@@ -1271,7 +1269,7 @@ export interface UnconfirmedWrite
 }
 
 /** A mirror whose writes stopped reaching workflowy.com until the user signs in again under Settings > Workflowy. */
-export interface MirrorPaused
+interface MirrorPaused
 {
 	/** The connection's status: `expired` once workflowy.com refused the stored session. */
 	connection: "expired";
@@ -1282,7 +1280,7 @@ export interface MirrorPaused
 }
 
 /** The user an object was provisioned for. */
-export interface Profile
+interface Profile
 {
 	userId: string;
 	email: string;
@@ -1338,7 +1336,7 @@ const CREDENTIALS_KEY_NOT_CONFIGURED =
 } as const;
 
 /** A login form step that wants more: the attempt to answer and the fields its form asks for, with its errors. */
-export interface WorkflowyLoginAttemptView
+interface WorkflowyLoginAttemptView
 {
 	attemptId: string;
 	fields: LoginFormField[];
@@ -1350,7 +1348,7 @@ export interface WorkflowyLoginAttemptView
 	detail: string;
 }
 
-export type WorkflowyLoginResult =
+type WorkflowyLoginResult =
 	|
 	  {
 			ok: true;
@@ -1410,7 +1408,7 @@ export type WorkflowyLoginResult =
 			detail: string;
 	  };
 
-export type StartWorkflowyImportResult =
+type StartWorkflowyImportResult =
 	|
 	  {
 			ok: true;
@@ -1429,7 +1427,7 @@ export type StartWorkflowyImportResult =
 			error: "workflowy-not-connected" | "workflowy-session-expired";
 	  };
 
-export type SetWorkflowyMirrorResult =
+type SetWorkflowyMirrorResult =
 	|
 	  {
 			ok: true;

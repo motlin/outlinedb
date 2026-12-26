@@ -261,7 +261,7 @@ export interface SchemaRow
 	sql: string;
 }
 
-export interface ProbeResult
+interface ProbeResult
 {
 	names: string[];
 	schema: SchemaRow[];

@@ -56,7 +56,7 @@ function linkEmail(to: string, subject: string, intro: string, url: string)
 }
 
 /** What an account's life does outside D1: see `provisionUser` and `deprovisionUser`. */
-export interface AccountHooks
+interface AccountHooks
 {
 	/** Gives a newly verified user their Durable Object. */
 	provision: (user: {id: string; email: string}) => Promise<void>;

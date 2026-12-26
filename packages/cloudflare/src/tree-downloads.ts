@@ -25,7 +25,7 @@ CREATE INDEX IF NOT EXISTS tree_downloads_closed_at_idx ON tree_downloads (syste
 `;
 
 /** Why the tree was downloaded: the per-account import is the one whole-tree read the Worker makes. */
-export type TreeDownloadCause = "import";
+type TreeDownloadCause = "import";
 
 /** One finished download: `error` when it failed part way, with the bytes it read before failing. */
 export interface TreeDownload

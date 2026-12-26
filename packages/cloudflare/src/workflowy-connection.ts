@@ -29,7 +29,7 @@ CREATE INDEX IF NOT EXISTS workflowy_connection_closed_at_idx ON workflowy_conne
 type ConnectionStatus = "connected" | "expired";
 
 /** What the account sees of its connection; never the cookie. */
-export type WorkflowyConnectionView =
+type WorkflowyConnectionView =
 	|
 	  {
 			connected: false;

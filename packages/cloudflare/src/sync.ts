@@ -61,7 +61,7 @@ export interface SyncEnv
 	SYNC_INTERVAL_MINUTES?: string;
 }
 
-export interface SyncDeps
+interface SyncDeps
 {
 	storage: DurableObjectStorage;
 	db: AppDatabase;
@@ -76,7 +76,7 @@ export interface SyncDeps
 	now?: () => number;
 }
 
-export type SyncResult =
+type SyncResult =
 	|
 	  {
 			/** The transaction-log catch-up ran. */

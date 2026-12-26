@@ -27,7 +27,7 @@ CREATE INDEX IF NOT EXISTS workflowy_login_attempt_closed_at_idx ON workflowy_lo
 /** How long an attempt waits for its next step. */
 const LOGIN_ATTEMPT_TTL_MS = 10 * 60 * 1000;
 
-export interface LiveLoginAttempt
+interface LiveLoginAttempt
 {
 	attemptId: string;
 	email: string;
