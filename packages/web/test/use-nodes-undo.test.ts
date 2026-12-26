@@ -443,6 +443,84 @@ describe("mutation hooks record undo ops", () =>
 		]);
 	});
 
+	it("sends text typed just before a move in the move's request, and still undoes them one at a time", async () =>
+	{
+		const queryClient = seeded();
+		const row = node(
+			{
+				id: "a",
+				name: "typed",
+			},
+		);
+		responses.push(
+			Response.json(
+				{
+					nodes: [row],
+					saved:
+					{
+						node: row,
+						effects:
+						{
+							backlinkTargets: [],
+							dates: false,
+						},
+					},
+				},
+			),
+		);
+		const requests: [url: string, body: unknown][] = [];
+		const answer = globalThis.fetch;
+		vi.stubGlobal("fetch", async (url: string, init?: RequestInit) =>
+		{
+			if (init?.method === "POST")
+			{
+				requests.push([url, JSON.parse(typeof init.body === "string" ? init.body : "null")]);
+			}
+			return answer(url, init);
+		});
+		const {update, move} = captureHooks(queryClient);
+
+		update.mutate(
+			{
+				nodeId: "a",
+				name: "typed",
+			},
+		);
+		move.mutate(
+			{
+				nodeId: "a",
+				parent_id: "p",
+				index: 3,
+			},
+		);
+		await queryClientIdle(queryClient);
+
+		expect(
+			{
+				requests: requests.filter(([url]) => url.startsWith("/api/v1/nodes/a")),
+				undone: [undoHistory.popUndo(), undoHistory.popUndo()].map((batch) => batch?.ops.map(({kind}) => kind)),
+			},
+		).toStrictEqual(
+			{
+				requests: [
+					[
+						"/api/v1/nodes/a/move",
+						{
+							parent_id: "p",
+							index: 3,
+							save:
+							{
+								id: "a",
+								name: "typed",
+							},
+						},
+					],
+				],
+				undone: [["move"], ["edit"]],
+			},
+		);
+	});
+
 	it("records a move with its from-slot", async () =>
 	{
 		const queryClient = seeded();

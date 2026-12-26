@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
+import {queryClientIdle} from "./helpers/query-client-idle.js";
 import type {Root} from "react-dom/client";
 import type {NodeResponse} from "../src/node-types.js";
 import {act, createElement} from "react";
@@ -224,6 +225,19 @@ describe("undo caret after command", () =>
 		const ONLY = "00000000-0000-4000-8000-00000000000b";
 		const OTHER = "00000000-0000-4000-8000-00000000000c";
 
+		let zoomedClient: QueryClient | undefined;
+
+		// Writes go one at a time, so one still in line here would be sent during the next test.
+		afterEach(async () =>
+		{
+			const client = zoomedClient;
+			zoomedClient = undefined;
+			if (client !== undefined)
+			{
+				await act(async () => queryClientIdle(client));
+			}
+		});
+
 		/** Zooms into ZOOM, whose children are `childIds`, with completed rows hidden and `editing` open at offset 2. */
 		async function mountZoomed(childIds: readonly string[], editing: string): Promise<void>
 		{
@@ -249,6 +263,7 @@ describe("undo caret after command", () =>
 					},
 				},
 			);
+			zoomedClient = queryClient;
 			queryClient.setQueryData(nodeKeys.children(null), [zoom]);
 			queryClient.setQueryData(nodeKeys.children(ZOOM), children);
 			queryClient.setQueryData(nodeKeys.ancestors(ZOOM), [zoom]);

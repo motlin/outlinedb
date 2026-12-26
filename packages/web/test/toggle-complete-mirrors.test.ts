@@ -187,11 +187,36 @@ afterEach(() =>
 	vi.unstubAllGlobals();
 });
 
+/** Holds every request until the returned function answers them, so a test sees the cache before any reply. */
+function holdFetch(): () => void
+{
+	let release = (): void =>
+	{
+	};
+	const released = new Promise<void>((resolve) =>
+	{
+		release = resolve;
+	});
+	vi.stubGlobal("fetch", async () =>
+	{
+		await released;
+		return Response.json(
+			{
+				error: "held",
+			},
+			{
+				status: 500,
+			},
+		);
+	});
+	return release;
+}
+
 describe("toggling completion on a mirror", () =>
 {
 	it("completes the original and every rendered mirror at once, with their parents' flags", async () =>
 	{
-		vi.stubGlobal("fetch", async () => new Promise<Response>(() => {}));
+		const answer = holdFetch();
 		const queryClient = seeded();
 
 		captureToggle(queryClient).mutate(
@@ -220,11 +245,13 @@ describe("toggling completion on a mirror", () =>
 				},
 			);
 		});
+		answer();
+		await queryClientIdle(queryClient);
 	});
 
 	it("completes every copy when the original itself is toggled", async () =>
 	{
-		vi.stubGlobal("fetch", async () => new Promise<Response>(() => {}));
+		const answer = holdFetch();
 		const queryClient = seeded();
 
 		captureToggle(queryClient).mutate(
@@ -244,6 +271,8 @@ describe("toggling completion on a mirror", () =>
 				},
 			);
 		});
+		answer();
+		await queryClientIdle(queryClient);
 	});
 
 	it("restores the original, the mirrors and their parents when the write fails", async () =>
