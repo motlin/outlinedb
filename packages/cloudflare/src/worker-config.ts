@@ -1,6 +1,6 @@
 import type {ServerConfig} from "@outlinedb/web/server-app";
 
-/** Optional secret bindings and vars; set as Wrangler secrets (locally in `.dev.vars`). */
+/** Optional secret bindings and vars; set as Worker secrets (locally in `.dev.vars`). */
 export interface WorkerSecrets
 {
 	/** Var; tests point it at a fake upstream. */

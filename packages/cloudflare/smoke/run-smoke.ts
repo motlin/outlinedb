@@ -13,7 +13,6 @@ const webDir = new URL("../../web", import.meta.url).pathname;
 const port = process.env.SMOKE_PORT ?? "8798";
 const base = `http://localhost:${port}`;
 const editedName = "Smoke home edited";
-const cloudflareDir = new URL("..", import.meta.url).pathname;
 
 const preferences =
 {
@@ -60,9 +59,21 @@ const seedNodes = [
 const persist = mkdtempSync(join(tmpdir(), "wf-cf-smoke-"));
 const migrate = spawnSync(
 	"vp",
-	["exec", "wrangler", "d1", "migrations", "apply", "AUTH_DB", "--local", "--persist-to", persist],
+	[
+		"exec",
+		"cf",
+		"d1",
+		"migrations",
+		"apply",
+		"754f5300-f773-489b-8ca1-89dd8d6077f3",
+		"--local",
+		"--dir",
+		"../cloudflare/migrations",
+		"--persist-to",
+		persist,
+	],
 	{
-		cwd: cloudflareDir,
+		cwd: webDir,
 		stdio: "inherit",
 	},
 );
@@ -84,7 +95,7 @@ const authVars: Record<string, string> =
 	TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
 	TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
 };
-const wrangler = spawn(
+const devServer = spawn(
 	"vp",
 	["dev", "-c", "vite.worker.config.ts", "--port", port, "--strictPort"],
 	{
@@ -103,7 +114,7 @@ const wrangler = spawn(
 );
 /** The dev server's output, echoed and kept, since the log sender prints each email (and its verify link) there. */
 let devOutput = "";
-wrangler.stdout.on("data", (chunk: Buffer) =>
+devServer.stdout.on("data", (chunk: Buffer) =>
 {
 	process.stdout.write(chunk);
 	devOutput += chunk.toString();
@@ -139,11 +150,11 @@ async function devOutputMatch(pattern: RegExp, what: string, timeoutMs = 60_000)
 		const stop = (): void =>
 		{
 			clearTimeout(timer);
-			wrangler.stdout.off("data", onData);
-			wrangler.off("exit", onExit);
+			devServer.stdout.off("data", onData);
+			devServer.off("exit", onExit);
 		};
-		wrangler.stdout.on("data", onData);
-		wrangler.on("exit", onExit);
+		devServer.stdout.on("data", onData);
+		devServer.on("exit", onExit);
 		onData();
 	});
 }
@@ -376,11 +387,11 @@ catch (error)
 finally
 {
 	await browser?.close();
-	process.kill(-(wrangler.pid ?? 0), "SIGTERM");
+	process.kill(-(devServer.pid ?? 0), "SIGTERM");
 	await new Promise<void>((resolve) =>
 	{
 		const timer = setTimeout(resolve, 5000);
-		wrangler.on("exit", () =>
+		devServer.on("exit", () =>
 		{
 			clearTimeout(timer);
 			resolve();

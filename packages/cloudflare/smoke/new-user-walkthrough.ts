@@ -1,13 +1,13 @@
 // A guided brand-new-user run against the hosted app (app.outlinedb.com unless OUTLINEDB_URL says otherwise). It
 // automates no browser: Turnstile blocks automated Chrome by design, so Craig clicks through every step himself in his
 // everyday Google Chrome, in the profile whose Gmail receives the test email. Each step prints what to do, waits for
-// Enter, then checks the production AUTH_DB read-only (SELECTs through `wrangler d1 execute --remote`): the test email
+// Enter, then checks the production AUTH_DB read-only (SELECTs through `cf d1 query`, signed in with `cf auth login`): the test email
 // has no user before signup, then exactly one created during this run, verified, provisioned, and none after Craig
 // deletes it in Settings. The script never writes to D1 and deletes nothing itself. The test email comes from
 // OUTLINEDB_TEST_EMAIL (set it in the gitignored .envrc), never a tracked file, and must be allowed to sign up
 // (SIGNUP_MODE open, or listed in SIGNUP_INVITES).
 import {execFileSync} from "node:child_process";
-import {dirname} from "node:path";
+import {join} from "node:path";
 import {stdin, stdout} from "node:process";
 import {createInterface} from "node:readline/promises";
 import {parseTestUserRows, testUserQuery, walkthroughRefusal} from "./test-account-guard.ts";
@@ -16,8 +16,10 @@ import type {TestUserRow, WalkthroughStage} from "./test-account-guard.ts";
 const base = (process.env.OUTLINEDB_URL ?? "https://app.outlinedb.com").replace(/\/+$/u, "");
 const testEmail = process.env.OUTLINEDB_TEST_EMAIL ?? "";
 const runStartedAt = new Date();
-// wrangler reads packages/cloudflare/wrangler.jsonc for the AUTH_DB binding.
-const packageDir = dirname(import.meta.dirname);
+/** AUTH_DB in packages/web/cloudflare.config.ts. */
+const AUTH_DB_ID = "754f5300-f773-489b-8ca1-89dd8d6077f3";
+// packages/web declares cf.
+const webDir = join(import.meta.dirname, "../../web");
 const prompt = createInterface(
 	{
 		input: stdin,
@@ -30,9 +32,9 @@ function testUserRows(): TestUserRow[]
 {
 	const output = execFileSync(
 		"vp",
-		["exec", "wrangler", "d1", "execute", "AUTH_DB", "--remote", "--json", "--command", testUserQuery(testEmail)],
+		["exec", "cf", "d1", "query", AUTH_DB_ID, "--sql", testUserQuery(testEmail)],
 		{
-			cwd: packageDir,
+			cwd: webDir,
 			encoding: "utf8",
 		},
 	);

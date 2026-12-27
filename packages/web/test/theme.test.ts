@@ -14,7 +14,7 @@ import {themeFromAccount} from "../src/client/hooks/use-right-bar-sync.js";
 
 describe("theme apply", () =>
 {
-	const html = readFileSync(join(import.meta.dirname, "../src/client/index.html"), "utf8");
+	const html = readFileSync(join(import.meta.dirname, "../index.html"), "utf8");
 
 	function stubColors(): void
 	{

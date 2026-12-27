@@ -3,7 +3,15 @@ import path from "node:path";
 import {describe, expect, it} from "vite-plus/test";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
-const SKIPPED_DIRS = new Set(["node_modules", "dist", "build", "coverage", ".wrangler", "__snapshots__"]);
+const SKIPPED_DIRS = new Set([
+	"node_modules",
+	"dist",
+	"build",
+	"coverage",
+	".wrangler",
+	".cloudflare",
+	"__snapshots__",
+]);
 const OLD_SCOPE = "@workflowy/";
 
 function packageJsonFiles(): string[]

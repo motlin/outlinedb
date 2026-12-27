@@ -352,6 +352,6 @@ describe("tailwind wiring", () =>
 
 	it("marks the body as desktop so desktop: variants apply", () =>
 	{
-		expect(readSource("../src/client/index.html")).toContain('<body class="is-desktop');
+		expect(readSource("../index.html")).toContain('<body class="is-desktop');
 	});
 });

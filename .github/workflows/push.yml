@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # Queue rather than cancel, so a newer push never kills a wrangler deploy mid-upload.
+  # Queue rather than cancel, so a newer push never kills a deploy mid-upload.
   cancel-in-progress: false
 
 jobs:
@@ -48,6 +48,8 @@ jobs:
   deploy:
     needs: [test]
     runs-on: ubuntu-latest
+    env:
+      CF_SEND_TELEMETRY: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -62,14 +64,14 @@ jobs:
       - run: just cf-build
       # Schema first, so the Worker never runs ahead of it. Applies only unapplied files, so a re-run is a no-op.
       - name: Apply the AUTH_DB migrations
-        working-directory: packages/cloudflare
-        run: vp exec wrangler d1 migrations apply AUTH_DB --remote
+        working-directory: packages/web
+        run: vp exec cf d1 migrations apply 754f5300-f773-489b-8ca1-89dd8d6077f3 --dir ../cloudflare/migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       - name: Deploy the Worker
         working-directory: packages/web
-        run: vp exec wrangler deploy -c dist/outlinedb/worker/wrangler.json
+        run: vp exec cf deploy --prebuilt --no-provision
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

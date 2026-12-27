@@ -160,10 +160,6 @@ describe("secret scan", () =>
 					walk(full);
 					continue;
 				}
-				if (entry === ".dev.vars.example")
-				{
-					continue;
-				}
 				const text = readFileSync(full, "utf8");
 				if (/WORKFLOWY_(API_KEY|PASSWORD|SESSION_COOKIE)=["']?[A-Za-z0-9]/u.test(text))
 				{
@@ -177,7 +173,7 @@ describe("secret scan", () =>
 
 	it("lists names without values in .dev.vars.example", () =>
 	{
-		const text = readFileSync(new URL("../.dev.vars.example", import.meta.url), "utf8");
+		const text = readFileSync(new URL("../../web/.dev.vars.example", import.meta.url), "utf8");
 		const values = text
 			.split("\n")
 			.filter((line) => line.includes("=") && !line.startsWith("#"))

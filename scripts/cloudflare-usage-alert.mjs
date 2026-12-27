@@ -75,7 +75,7 @@ const metrics = [
 	"treeDownloads",
 ];
 
-/** The Worker's Analytics Engine dataset with one data point per whole-tree download (see wrangler.jsonc). */
+/** The Worker's Analytics Engine dataset with one data point per whole-tree download (see packages/web/cloudflare.config.ts). */
 const treeDownloadsDataset = "outlinedb_tree_downloads";
 
 const query = `query($account: String!, $date: Date!, $script: String!) { viewer { accounts(filter: {accountTag: $account}) {

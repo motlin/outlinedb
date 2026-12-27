@@ -1,7 +1,6 @@
 import {describe, expect, it} from "vite-plus/test";
 import {spawnSync} from "node:child_process";
-import {existsSync, readFileSync} from "node:fs";
-import {field} from "./json-field";
+import {readFileSync} from "node:fs";
 
 const root = new URL("../../..", import.meta.url).pathname;
 
@@ -16,7 +15,7 @@ function runDeploy(confirm: string | undefined)
 	{
 		env.CONFIRM_DEPLOY = confirm;
 	}
-	// Only the refusal path is ever exercised here: every value below must stop before wrangler runs.
+	// Only the refusal path is ever exercised here: every value below must stop before cf runs.
 	return spawnSync(
 		"just",
 		["--no-deps", "cf-deploy"],
@@ -90,43 +89,11 @@ describe("Worker dev through the Cloudflare Vite plugin", () =>
 		expect(recipe("dev-node")).toContain("vp run --filter @outlinedb/web dev");
 	});
 
-	it("builds with cf-build and deploys the generated wrangler.json", () =>
+	it("builds with cf-build and deploys that build", () =>
 	{
 		expect(recipe("cf-build")).toContain("vp build -c vite.worker.config.ts");
-		expect(recipe("cf-deploy")).toContain("wrangler deploy -c");
-		expect(recipe("cf-deploy")).toContain("dist/outlinedb/worker/wrangler.json");
+		expect(recipe("cf-deploy")).toContain("cd packages/web && vp exec cf deploy --prebuilt --no-provision");
 	});
-
-	it("has a worker Vite config that uses the plugin against the Cloudflare wrangler.jsonc", () =>
-	{
-		const path = `${root}packages/web/vite.worker.config.ts`;
-		expect(existsSync(path)).toBe(true);
-		const config = readFileSync(path, "utf8");
-		expect(config).toContain("@cloudflare/vite-plugin");
-		expect(config).toContain("wrangler.jsonc");
-	});
-});
-
-describe("built wrangler.json", () =>
-{
-	it("declares no secret in vars, so deploy never resets one", () =>
-	{
-		const build = spawnSync(
-			"just",
-			["--no-deps", "cf-build"],
-			{
-				cwd: root,
-				encoding: "utf8",
-			},
-		);
-		expect(build.status, build.stderr).toBe(0);
-		const vars = field(
-			JSON.parse(readFileSync(`${root}packages/web/dist/outlinedb/worker/wrangler.json`, "utf8")),
-			"vars",
-		);
-		const names = typeof vars === "object" && vars !== null ? Object.keys(vars) : [];
-		expect(names.filter((name) => ["OUTLINEDB_CREDENTIALS_KEY"].includes(name))).toStrictEqual([]);
-	}, 240_000);
 });
 
 describe("deploy on push to main", () =>
@@ -152,11 +119,16 @@ describe("deploy on push to main", () =>
 		expect(job("deploy")).toContain("needs: [test]");
 	});
 
-	it("deploys the generated wrangler.json the way cf-deploy does, with the Cloudflare secrets", () =>
+	it("applies the remote AUTH_DB migrations, then deploys the build the way cf-deploy does, with the Cloudflare secrets", () =>
 	{
 		const deploy = job("deploy");
-		expect(deploy).toContain("- run: just cf-build");
-		expect(deploy).toContain("vp exec wrangler deploy -c dist/outlinedb/worker/wrangler.json");
+		const steps = [
+			"- run: just cf-build",
+			"vp exec cf d1 migrations apply 754f5300-f773-489b-8ca1-89dd8d6077f3 --dir ../cloudflare/migrations",
+			"vp exec cf deploy --prebuilt --no-provision",
+		].map((step) => deploy.indexOf(step));
+		expect(steps).not.toContain(-1);
+		expect(steps).toStrictEqual([...steps].toSorted((left, right) => left - right));
 		expect(deploy).toContain("CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}");
 		expect(deploy).toContain("CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}");
 		expect(deploy).not.toContain("CONFIRM_DEPLOY");

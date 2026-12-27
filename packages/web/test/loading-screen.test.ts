@@ -5,7 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from "vite-plus/test";
 
 const {hideLoadingScreen, showLoadingScreen} = await import("../src/client/loading-screen.js");
 
-const html = readFileSync(join(import.meta.dirname, "../src/client/index.html"), "utf8");
+const html = readFileSync(join(import.meta.dirname, "../index.html"), "utf8");
 
 function parsed(): Document
 {

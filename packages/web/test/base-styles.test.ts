@@ -10,7 +10,7 @@ function readSource(relative: string): string
 }
 
 const styles = readSource("../src/client/styles.css");
-const indexHtml = readSource("../src/client/index.html");
+const indexHtml = readSource("../index.html");
 const fonts = readSource("../src/client/fonts.css");
 
 const SYSTEM_FONT_STACK =

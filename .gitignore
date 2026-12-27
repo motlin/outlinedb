@@ -77,8 +77,8 @@ artifacts/
 
 # Cloudflare
 .wrangler/
+.cloudflare/
 .dev.vars
-wrangler.local.jsonc
 
 # Attachment bytes downloaded by `files mirror`
 files-mirror/

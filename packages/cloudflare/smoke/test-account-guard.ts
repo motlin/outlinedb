@@ -11,7 +11,7 @@ export interface TestUserRow
 export type WalkthroughStage = "before signup" | "signed up" | "verified" | "provisioned" | "deleted";
 
 /**
- * The read-only SELECT for the test email's user row. `wrangler d1 execute --command` takes no bind parameters, so the
+ * The read-only SELECT for the test email's user row. The email is part of the `--sql` text, so the
  * email is inlined as an SQL string literal with its quotes doubled.
  */
 export function testUserQuery(email: string): string
@@ -45,7 +45,7 @@ function rowFrom(value: unknown): TestUserRow
 	};
 }
 
-/** The rows of `wrangler d1 execute --json` output for one statement; throws on anything else. */
+/** The rows of `cf d1 query` output for one statement; throws on anything else. */
 export function parseTestUserRows(output: string): TestUserRow[]
 {
 	const parsed: unknown = JSON.parse(output);
@@ -56,7 +56,7 @@ export function parseTestUserRows(output: string): TestUserRow[]
 			: undefined;
 	if (!Array.isArray(results))
 	{
-		throw new TypeError(`wrangler d1 execute did not succeed: ${output.trim()}`);
+		throw new TypeError(`cf d1 query did not succeed: ${output.trim()}`);
 	}
 	return results.map((value: unknown) => rowFrom(value));
 }

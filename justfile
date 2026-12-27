@@ -76,9 +76,9 @@ dev *args: build-shared cf-d1-migrate-local
 # Apply the AUTH_DB D1 migrations to the local state `just dev` uses (WORKER_PERSIST_DIR overrides it, as in vite.worker.config.ts)
 [group('web')]
 cf-d1-migrate-local:
-    cd packages/cloudflare && vp exec wrangler d1 migrations apply AUTH_DB --local --persist-to "${WORKER_PERSIST_DIR:-.wrangler/state}"
+    cd packages/web && vp exec cf d1 migrations apply 754f5300-f773-489b-8ca1-89dd8d6077f3 --local --dir ../cloudflare/migrations --persist-to "${WORKER_PERSIST_DIR:-../cloudflare/.wrangler/state}"
 
-# Build the client and the Worker with the Cloudflare Vite plugin; writes packages/web/dist/outlinedb/worker/wrangler.json for cf-deploy
+# Build the client and the Worker with the Cloudflare Vite plugin; writes packages/web/.cloudflare/output for cf-deploy
 [group('web')]
 cf-build: build-shared
     cd packages/web && vp build -c vite.worker.config.ts
@@ -103,7 +103,7 @@ cf-deploy:
         exit 1
     fi
     just cf-build
-    cd packages/web && vp exec wrangler deploy -c dist/outlinedb/worker/wrangler.json
+    cd packages/web && vp exec cf deploy --prebuilt --no-provision
 
 # No --cache on tsc: vp's cache tracking cannot see the native tsc 7 binary's reads or writes, so every run was a hit that never rebuilt
 # Type-check every project once: the root `tsc -b` builds the solution (every package and test project but cloudflare) incrementally, so `build` after it finds nothing to redo; cloudflare is noEmit and outside the solution

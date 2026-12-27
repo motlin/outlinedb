@@ -182,9 +182,9 @@ describe("GET /api/v1/inbox/share", () =>
 
 describe("web manifest", () =>
 {
-	const html = readFileSync(new URL("../src/client/index.html", import.meta.url), "utf8");
+	const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 	const manifest: unknown = JSON.parse(
-		readFileSync(new URL("../src/client/public/manifest.webmanifest", import.meta.url), "utf8"),
+		readFileSync(new URL("../public/manifest.webmanifest", import.meta.url), "utf8"),
 	);
 
 	it("is linked from index.html and registers 'Share to OutlineDB' as a GET share target into the Inbox", () =>

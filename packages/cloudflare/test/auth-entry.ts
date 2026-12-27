@@ -32,7 +32,8 @@ export default
 			request,
 			{
 				...env,
-				EMAIL: recordingBinding,
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the Worker only calls the EmailBinding half
+				EMAIL: recordingBinding as EmailBinding & SendEmail,
 			},
 			ctx,
 		);

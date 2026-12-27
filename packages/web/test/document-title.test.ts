@@ -60,7 +60,7 @@ describe("static fallback title", () =>
 {
 	it("index.html carries the noname title", () =>
 	{
-		const html = readFileSync(new URL("../src/client/index.html", import.meta.url), "utf8");
+		const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 		expect(/<title>(.*?)<\/title>/u.exec(html)?.[1]).toStrictEqual(NONAME_TITLE);
 	});
 });

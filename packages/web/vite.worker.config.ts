@@ -1,11 +1,11 @@
 import {cloudflare} from "@cloudflare/vite-plugin";
-import {fileURLToPath} from "node:url";
+import {bindings} from "cf/config";
 import {defineConfig, mergeConfig} from "vite-plus";
 import baseConfig from "./vite.config.js";
 
 // Worker dev and build: the SPA, the Worker, the Durable Object and R2 run in local workerd on one port.
 // Local-only vars come from the environment (DEV_IDENTITY, WORKFLOWY_API_URL, and the auth names cf-smoke sets),
-// or from packages/cloudflare/.dev.vars, which the plugin also reads. Nothing here deploys.
+// or from packages/web/.dev.vars, which the plugin also reads. Nothing here deploys.
 const devVars = Object.fromEntries(
 	[
 		"DEV_IDENTITY",
@@ -20,12 +20,9 @@ const devVars = Object.fromEntries(
 	].flatMap((name) =>
 	{
 		const value = process.env[name];
-		return value ? [[name, value]] : [];
+		return value ? [[name, bindings.text(value)]] : [];
 	}),
 );
-
-// The base config sets root to src/client, so the plugin would resolve relative paths there.
-const cloudflareDir = fileURLToPath(new URL("../cloudflare/", import.meta.url));
 
 export default defineConfig(({command}) =>
 	mergeConfig(
@@ -35,11 +32,6 @@ export default defineConfig(({command}) =>
 			server:
 			{
 				proxy: {},
-			},
-			// Kept apart from dist/client, which the Node host and the plain build own: the plugin nests worker/ and client/ under this.
-			build:
-			{
-				outDir: "../../dist/outlinedb",
 			},
 			// Workspace packages (@outlinedb/mcp, web, shared) resolve from source, so the Worker never builds against a missing or stale dist.
 			environments:
@@ -55,23 +47,35 @@ export default defineConfig(({command}) =>
 			plugins: [
 				cloudflare(
 					{
-						configPath: `${cloudflareDir}wrangler.jsonc`,
 						viteEnvironment:
 						{
 							name: "worker",
 						},
+						// Workers AI only runs remotely, which would need a Cloudflare login; its one use, related notes, needs Vectorize, which has no local simulator either.
+						remoteBindings: false,
 						persistState:
 						{
-							path: process.env.WORKER_PERSIST_DIR ?? `${cloudflareDir}.wrangler/state`,
+							path: process.env.WORKER_PERSIST_DIR ?? "../cloudflare/.wrangler/state",
 						},
-						// Dev only: vars set here are written into the built wrangler.json, so a build must never carry the local secrets.
-						config:
-							command === "serve"
-								?
-									{
-										vars: devVars,
-									}
-								: {},
+						// packages/cloudflare/worker-configuration.d.ts holds the types (`vp run types:worker`).
+						types:
+						{
+							generate: false,
+						},
+						// Dev only: values set here are written into the build output, so a build must never carry the local secrets.
+						config: ({worker, ...config}) => (
+						{
+							...config,
+							worker:
+							{
+								...worker,
+								env:
+								{
+									...worker.env,
+									...(command === "serve" ? devVars : {}),
+								},
+							},
+						}),
 					},
 				),
 			],

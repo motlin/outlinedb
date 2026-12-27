@@ -14,7 +14,7 @@ describe("testUserQuery", () =>
 
 describe("parseTestUserRows", () =>
 {
-	it("reads the rows of `wrangler d1 execute --json` output", () =>
+	it("reads the rows of `cf d1 query` output", () =>
 	{
 		const output = JSON.stringify([
 			{
@@ -80,7 +80,7 @@ describe("parseTestUserRows", () =>
 					},
 				]),
 			),
-		).toThrow('wrangler d1 execute did not succeed: [{"results":[],"success":false}]');
+		).toThrow('cf d1 query did not succeed: [{"results":[],"success":false}]');
 		expect(() =>
 			parseTestUserRows(
 				JSON.stringify([

@@ -33,6 +33,7 @@
 		"dev:client": "vp dev",
 		"build": "tsc && vp build",
 		"typecheck": "tsc --noEmit",
+		"types:worker": "cf workers types --output ../cloudflare/worker-configuration.d.ts",
 		"storybook": "storybook dev --port 6006",
 		"build-storybook": "storybook build"
 	},
@@ -58,7 +59,7 @@
 	},
 	"devDependencies":
 	{
-		"@cloudflare/vite-plugin": "1.72.1",
+		"@cloudflare/vite-plugin": "2.2.0",
 		"@storybook/addon-a11y": "^11.0.7",
 		"@storybook/addon-docs": "^11.0.7",
 		"@storybook/react-vite": "^11.0.7",
@@ -67,6 +68,7 @@
 		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"@vitejs/plugin-react": "^6.3.1",
+		"cf": "1.2.0",
 		"concurrently": "^10.1.0",
 		"happy-dom": "^21.0.4",
 		"storybook": "^11.0.0",

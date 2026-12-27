@@ -16,7 +16,7 @@ const {version} = PackageSchema.parse(JSON.parse(readFileSync(new URL("package.j
 
 export default defineConfig(
 	{
-		root: "src/client",
+		root: import.meta.dirname,
 		define:
 		{
 			"import.meta.env.VITE_APP_VERSION": JSON.stringify(version),
@@ -43,9 +43,7 @@ export default defineConfig(
 		},
 		build:
 		{
-			outDir: "../../dist/client",
-			// outDir sits outside root (src/client), so Vite will not clear it unless told to.
-			emptyOutDir: true,
+			outDir: "dist/client",
 			rolldownOptions:
 			{
 				output:
@@ -90,7 +88,7 @@ export default defineConfig(
 						attrs:
 						{
 							type: "module",
-							src: "/dev-reload.ts",
+							src: "/src/client/dev-reload.ts",
 						},
 						injectTo: "head-prepend",
 					},
