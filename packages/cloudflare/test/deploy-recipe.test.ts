@@ -1,6 +1,7 @@
 import {describe, expect, it} from "vite-plus/test";
 import {spawnSync} from "node:child_process";
 import {readFileSync} from "node:fs";
+import {workerDevVars} from "../../web/worker-dev-vars.js";
 
 const root = new URL("../../..", import.meta.url).pathname;
 
@@ -87,6 +88,24 @@ describe("Worker dev through the Cloudflare Vite plugin", () =>
 		expect(recipe("dev *args")).toContain("vp dev -c vite.worker.config.ts");
 		expect(recipe("dev *args")).not.toContain("wrangler dev");
 		expect(recipe("dev-node")).toContain("vp run --filter @outlinedb/web dev");
+	});
+
+	it("passes the Worker .dev.vars values, with the environment winning and unknown or empty names left out", () =>
+	{
+		expect(
+			workerDevVars(
+				"# comment\nSIGNUP_MODE=invite\nSIGNUP_INVITES=alice@example.com\nBETTER_AUTH_SECRET=\nDEV_IDENTITY=file\nUNKNOWN=x\n",
+				{
+					DEV_IDENTITY: "environment",
+				},
+			),
+		).toStrictEqual(
+			{
+				DEV_IDENTITY: "environment",
+				SIGNUP_INVITES: "alice@example.com",
+				SIGNUP_MODE: "invite",
+			},
+		);
 	});
 
 	it("builds with cf-build and deploys that build", () =>

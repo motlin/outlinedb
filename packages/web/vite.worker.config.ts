@@ -1,27 +1,17 @@
 import {cloudflare} from "@cloudflare/vite-plugin";
 import {bindings} from "cf/config";
+import {existsSync, readFileSync} from "node:fs";
 import {defineConfig, mergeConfig} from "vite-plus";
 import baseConfig from "./vite.config.js";
+import {workerDevVars} from "./worker-dev-vars.js";
 
 // Worker dev and build: the SPA, the Worker, the Durable Object and R2 run in local workerd on one port.
-// Local-only vars come from the environment (DEV_IDENTITY, WORKFLOWY_API_URL, and the auth names cf-smoke sets),
-// or from packages/web/.dev.vars, which the plugin also reads. Nothing here deploys.
+// Local-only vars come from the environment (cf-smoke sets the auth names) or packages/web/.dev.vars. Nothing here deploys.
+const devVarsFile = new URL(".dev.vars", import.meta.url);
 const devVars = Object.fromEntries(
-	[
-		"DEV_IDENTITY",
-		"WORKFLOWY_API_URL",
-		"APP_ORIGIN",
-		"BETTER_AUTH_SECRET",
-		"OUTLINEDB_CREDENTIALS_KEY",
-		"EMAIL_PROVIDER",
-		"SIGNUP_MODE",
-		"TURNSTILE_SECRET_KEY",
-		"TURNSTILE_SITE_KEY",
-	].flatMap((name) =>
-	{
-		const value = process.env[name];
-		return value ? [[name, bindings.text(value)]] : [];
-	}),
+	Object.entries(workerDevVars(existsSync(devVarsFile) ? readFileSync(devVarsFile, "utf8") : "", process.env)).map(
+		([name, value]) => [name, bindings.text(value)],
+	),
 );
 
 export default defineConfig(({command}) =>
