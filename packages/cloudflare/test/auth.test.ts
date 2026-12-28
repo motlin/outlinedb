@@ -1,5 +1,5 @@
 import {afterAll, beforeAll, describe, expect, it} from "vite-plus/test";
-import {drainEmails, origin, post, startAuthHarness, turnstile, cookiesFrom, linkIn} from "./auth-harness";
+import {drainEmails, origin, post, postForJson, startAuthHarness, turnstile, cookiesFrom, linkIn} from "./auth-harness";
 import type {AuthHarness} from "./auth-harness";
 import type {Harness} from "./harness";
 import {signupAllowed} from "../src/auth/request-gate";
@@ -171,7 +171,7 @@ describe("auth captcha", () =>
 		it("rejects signup, sign-in and password reset with 403 and sends no email", async () =>
 		{
 			const responses = [
-				await post(
+				await postForJson(
 					h,
 					"/sign-up/email",
 					{
@@ -180,7 +180,7 @@ describe("auth captcha", () =>
 						name: "Fail",
 					},
 				),
-				await post(
+				await postForJson(
 					h,
 					"/sign-in/email",
 					{
@@ -188,7 +188,7 @@ describe("auth captcha", () =>
 						password,
 					},
 				),
-				await post(
+				await postForJson(
 					h,
 					"/request-password-reset",
 					{
@@ -206,15 +206,7 @@ describe("auth captcha", () =>
 					message: "Captcha verification failed",
 				},
 			};
-			await expect(
-				Promise.all(
-					responses.map(async (r) => (
-					{
-						status: r.status,
-						body: await r.json(),
-					})),
-				),
-			).resolves.toStrictEqual([failed, failed, failed]);
+			expect(responses).toStrictEqual([failed, failed, failed]);
 			expect(h.siteverify).toHaveLength(3);
 			await expect(drainEmails(h)).resolves.toStrictEqual([]);
 		});
@@ -243,7 +235,7 @@ describe("auth captcha", () =>
 		it("fails closed with 503 captcha-not-configured on every captcha endpoint, and leaves the others up", async () =>
 		{
 			const responses = [
-				await post(
+				await postForJson(
 					h,
 					"/sign-up/email",
 					{
@@ -252,7 +244,7 @@ describe("auth captcha", () =>
 						name: "Unset",
 					},
 				),
-				await post(
+				await postForJson(
 					h,
 					"/sign-in/email",
 					{
@@ -260,7 +252,7 @@ describe("auth captcha", () =>
 						password,
 					},
 				),
-				await post(
+				await postForJson(
 					h,
 					"/request-password-reset",
 					{
@@ -280,13 +272,7 @@ describe("auth captcha", () =>
 			};
 			expect(
 				{
-					captcha: await Promise.all(
-						responses.map(async (r) => (
-						{
-							status: r.status,
-							body: await r.json(),
-						})),
-					),
+					captcha: responses,
 					session:
 					{
 						status: session.status,

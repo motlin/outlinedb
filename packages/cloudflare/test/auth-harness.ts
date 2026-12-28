@@ -134,6 +134,18 @@ export async function post(h: Harness, path: string, body: unknown, headers: Rec
 	);
 }
 
+/**
+ * {@link post}, answering the status and parsed body. For a response kept while other requests run: undici cancels an unread body when garbage collection takes the response miniflare wrapped, so the body has to be read right away.
+ */
+export async function postForJson(...request: Parameters<typeof post>)
+{
+	const response = await post(...request);
+	return {
+		status: response.status,
+		body: await response.json(),
+	};
+}
+
 export async function drainEmails(h: Harness): Promise<SentEmail[]>
 {
 	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- the test entry's own /__emails, which returns SentEmail[]

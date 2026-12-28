@@ -1,5 +1,16 @@
 import {afterAll, beforeAll, describe, expect, it} from "vite-plus/test";
-import {cookiesFrom, drainEmails, linkIn, origin, post, signUp, startAuthHarness, turnstile} from "./auth-harness";
+import
+{
+	cookiesFrom,
+	drainEmails,
+	linkIn,
+	origin,
+	post,
+	postForJson,
+	signUp,
+	startAuthHarness,
+	turnstile,
+} from "./auth-harness";
 import type {AuthHarness} from "./auth-harness";
 import {authDb, countStoreCalls} from "./harness";
 import {accessToken} from "./oauth-flow";
@@ -920,7 +931,7 @@ describe("a signed-in user deletes their own account", () =>
 		await expect(grantKeys(dee.userId)).resolves.not.toStrictEqual([]);
 
 		const attempts = [
-			await post(
+			await postForJson(
 				h,
 				"/delete-user",
 				{},
@@ -928,7 +939,7 @@ describe("a signed-in user deletes their own account", () =>
 					cookie: dee.cookie,
 				},
 			),
-			await post(
+			await postForJson(
 				h,
 				"/delete-user",
 				{
@@ -941,13 +952,7 @@ describe("a signed-in user deletes their own account", () =>
 		];
 		expect(
 			{
-				attempts: await Promise.all(
-					attempts.map(async (r) => (
-					{
-						status: r.status,
-						body: await r.json(),
-					})),
-				),
+				attempts,
 				rows: await rowCounts(dee.userId),
 			},
 		).toStrictEqual(
