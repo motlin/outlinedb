@@ -5,6 +5,7 @@ import type {ChronoV1Components} from "../../dates/chrono-v1.js";
 import {DATE_FORMATS_SHORT, parseTimeAttrs} from "../../dates/date-markup.js";
 import type {TimeAttrs} from "../../dates/date-markup.js";
 import type {SearchItem, SearchOperator, TokenContext} from "../query-nodes.js";
+import {textHolding} from "../query-nodes.js";
 import {MetaNode} from "./meta.js";
 
 dayjs.extend(customParseFormat);
@@ -51,6 +52,7 @@ const hasDate = (item: SearchItem): boolean => /<time\b/iu.test(item.nameHtml) |
 function dateNode(test: ((timestamp: number) => boolean) | null): MetaNode
 {
 	return new MetaNode(
+		textHolding("<time"),
 		(item) => test !== null && rowDates(item).some((attrs) => rowTimestamps(attrs).some(test)),
 		{
 			hasSearchTypeValue: hasDate,
@@ -319,6 +321,7 @@ export const bareDate: SearchOperator =
 	{
 		const search = leadingDate(token, context)?.range ?? null;
 		return new MetaNode(
+			textHolding("<time"),
 			(item) => search !== null && rowDates(item).some((attrs) => overlaps(search, rowRange(attrs))),
 			{
 				hasSearchTypeValue: hasDate,

@@ -4,6 +4,7 @@ import {FAR_FUTURE_DATE} from "@outlinedb/shared/temporal";
 import {and, eq, inArray, isNull, like, or, sql} from "drizzle-orm";
 import {alias, QueryBuilder} from "drizzle-orm/sqlite-core";
 import type {SQL} from "drizzle-orm";
+import type {TextNeeds} from "@outlinedb/shared/search";
 import type {AppDatabase} from "@outlinedb/shared/db";
 import {compactSwitcherSkeleton, warmSwitcher} from "./switcher-search.js";
 import type {SwitcherSkeleton, SwitcherTextScan} from "./switcher-search.js";
@@ -140,7 +141,7 @@ const LIVE_IN_CHAT = qb
  * further down are still reachable through them. An `ai.inChat` row is included, flagged, but nothing below it.
  * A mirror takes its text from its live original.
  */
-function selectTreeRows(database: Database, seeds: SQL, recursive: boolean, withText = true): TreeSqlRow[]
+function selectTreeRows(database: Database, seeds: SQL, recursive: boolean): TreeSqlRow[]
 {
 	// Raw SQL: Drizzle has no recursive CTE.
 	const subtree = recursive
@@ -158,8 +159,8 @@ function selectTreeRows(database: Database, seeds: SQL, recursive: boolean, with
 			c.id AS id,
 			c.parent_id AS parentId,
 			m.order_key AS orderKey,
-			${withText ? sql`CASE WHEN o.id IS NULL THEN c.name ELSE o.name END` : sql`NULL`} AS name,
-			${withText ? sql`CASE WHEN o.id IS NULL THEN c.note ELSE o.note END` : sql`NULL`} AS note,
+			CASE WHEN o.id IS NULL THEN c.name ELSE o.name END AS name,
+			CASE WHEN o.id IS NULL THEN c.note ELSE o.note END AS note,
 			m.created_at AS createdAt,
 			m.modified_at AS modifiedAt,
 			CASE WHEN mi.mirror_id IS NULL THEN m.completed_at ELSE om.completed_at END AS completedAt,
@@ -222,7 +223,7 @@ export function loadTreeSearchRows(database: AppDatabase, rootId: string | null)
  */
 export function loadTreeSkeletonRows(database: AppDatabase): TreeSearchRow[]
 {
-	return selectTreeRows(database, TOP_LEVEL_SEEDS, true, false).filter(isSearchable).map(toSearchRow);
+	return loadFlatTree(database).map(toSkeletonRow);
 }
 
 /** The live text of `ids` (a mirror's from its original), keyed by id; ids that are not live are absent. */
@@ -261,6 +262,51 @@ export function loadTreeRowText(
 	);
 }
 
+/** Fragments a scan compares; past this many (a very long query) every row's text is read, as a Durable Object caps bound parameters. */
+const FRAGMENT_LIMIT = 40;
+
+/** The ids {@link SearchTextSource} asks for: live rows whose own text `needs` covers, plus every live mirror, whose text is its original's. */
+export function rowsHoldingText(database: Database, needs: TextNeeds): Set<string> | null
+{
+	if (needs.everything || needs.fragments.length > FRAGMENT_LIMIT)
+	{
+		return null;
+	}
+	const conditions: SQL[] = [c.name, c.note].flatMap((column) => [
+		...needs.fragments.map((fragment) => sql`instr(lower(${column}), ${fragment}) > 0`),
+		...(needs.folding
+			? [
+					sql`instr(${column}, '<') > 0`,
+					sql`instr(${column}, '&') > 0`,
+					sql`length(${column}) <> octet_length(${column})`,
+				]
+			: []),
+	]);
+	if (conditions.length === 0)
+	{
+		return new Set();
+	}
+	const holding = database
+		.select(
+			{
+				id: c.id,
+			},
+		)
+		.from(c)
+		.where(and(currentVersion(c), or(...conditions)))
+		.all();
+	const mirrorIds = database
+		.select(
+			{
+				id: mi.mirrorId,
+			},
+		)
+		.from(mi)
+		.where(currentVersion(mi))
+		.all();
+	return new Set([...holding, ...mirrorIds].map(({id}) => id));
+}
+
 interface FlatSkeletonSqlRow
 {
 	id: string;
@@ -277,14 +323,31 @@ interface FlatSkeletonSqlRow
 	simpleName: number | null;
 	taggedName: number | null;
 	folds: number;
+	fileType: string | null;
+}
+
+function toSkeletonRow(row: FlatSkeletonSqlRow): TreeSearchRow
+{
+	return {
+		id: row.id,
+		parentId: row.parentId,
+		orderKey: row.orderKey,
+		name: null,
+		note: null,
+		createdAt: toMillis(row.createdAt),
+		modifiedAt: toMillis(row.modifiedAt),
+		completedAt: toMillis(row.completedAt),
+		layoutMode: row.layoutMode,
+		isMirror: row.isMirror === 1,
+		isBacklink: false,
+		fileType: row.fileType,
+	};
 }
 
 /**
- * The jump menu's {@link SwitcherSkeleton} from one flat query over every live row, the tree walked in memory: the same
- * rows, order and placement as {@link loadTreeSkeletonRows}' recursive query, which costs several times more on a
- * Durable Object.
+ * Every searchable row of the whole tree without its text, from one flat query over every live row, the tree walked in memory: the same rows and order as {@link loadTreeSearchRows}' recursive query, which costs several times more on a Durable Object.
  */
-export function buildSwitcherSkeleton(database: Database): SwitcherSkeleton
+function loadFlatTree(database: Database): FlatSkeletonSqlRow[]
 {
 	const flat: FlatSkeletonSqlRow[] = database
 		.select(
@@ -313,6 +376,9 @@ export function buildSwitcherSkeleton(database: Database): SwitcherSkeleton
 					OR length(${c.name}) <> octet_length(${c.name}) OR length(${c.note}) <> octet_length(${c.note}),
 					0
 				)`,
+				fileType: sql<
+					string | null
+				>`(SELECT f.file_type FROM s3_files f WHERE f.node_id = ${c.id} AND f.system_to = ${FAR_FUTURE_DATE} AND coalesce(f.is_deleted, 0) = 0)`,
 			},
 		)
 		.from(c)
@@ -357,28 +423,20 @@ export function buildSwitcherSkeleton(database: Database): SwitcherSkeleton
 		}
 		level = level.flatMap((row) => (row.isInChat === 1 ? [] : (children.get(row.id) ?? [])));
 	}
-	const searchable = reached.filter(
+	return reached.filter(
 		(row) =>
 			row.isReferencesRoot === 0 &&
 			row.isInChat === 0 &&
 			(row.parentId === null || !referencesRootIds.has(row.parentId)),
 	);
+}
+
+/** The jump menu's {@link SwitcherSkeleton} of the whole tree. */
+export function buildSwitcherSkeleton(database: Database): SwitcherSkeleton
+{
+	const searchable = loadFlatTree(database);
 	return compactSwitcherSkeleton(
-		searchable.map((row) => (
-		{
-			id: row.id,
-			parentId: row.parentId,
-			orderKey: row.orderKey,
-			name: null,
-			note: null,
-			createdAt: toMillis(row.createdAt),
-			modifiedAt: toMillis(row.modifiedAt),
-			completedAt: toMillis(row.completedAt),
-			layoutMode: row.layoutMode,
-			isMirror: row.isMirror === 1,
-			isBacklink: false,
-			fileType: null,
-		})),
+		searchable.map(toSkeletonRow),
 		searchable.map((row) => (
 		{
 			nameLength: row.nameLength ?? 0,

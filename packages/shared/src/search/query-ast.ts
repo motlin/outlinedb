@@ -1,6 +1,6 @@
 import {normalizeForSearch} from "./normalize.js";
 import {SEARCH_OPERATORS} from "./operators/index.js";
-import {mergeRanges, NO_MATCH, QUOTE_PAIRS, SubstringNode, TermNode} from "./query-nodes.js";
+import {mergeRanges, mergeTextNeeds, NO_MATCH, QUOTE_PAIRS, SubstringNode, TermNode} from "./query-nodes.js";
 import type
 {
 	MatchResult,
@@ -9,6 +9,7 @@ import type
 	QueryNode,
 	Range,
 	SearchItem,
+	TextNeeds,
 	TokenContext,
 } from "./query-nodes.js";
 
@@ -22,6 +23,7 @@ export type
 	Range,
 	SearchItem,
 	SearchOperator,
+	TextNeeds,
 } from "./query-nodes.js";
 
 const CJK_ONLY = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+$/u;
@@ -30,6 +32,11 @@ class NotNode implements QueryNode
 {
 	constructor(private readonly child: QueryNode)
 	{
+	}
+
+	textNeeds(): TextNeeds
+	{
+		return this.child.textNeeds();
 	}
 
 	matches(item: SearchItem): MatchResult
@@ -73,6 +80,11 @@ abstract class CompositeNode implements QueryNode
 {
 	constructor(protected readonly children: QueryNode[])
 	{
+	}
+
+	textNeeds(): TextNeeds
+	{
+		return mergeTextNeeds(this.children.map((child) => child.textNeeds()));
 	}
 
 	abstract matches(item: SearchItem): MatchResult;
@@ -318,6 +330,12 @@ export function parseNestedQuery(q: string, opts: ParseQueryOptions = {}): Neste
 		groups,
 		highlight: new OrNode(groups.flatMap((group) => group.slice(-1))),
 	};
+}
+
+/** The text needs of every segment, ancestors included. */
+export function nestedTextNeeds(nested: NestedQuery): TextNeeds
+{
+	return mergeTextNeeds(nested.groups.flat().map((segment) => segment.textNeeds()));
 }
 
 function splitTokens(tokens: Token[], isSeparator: (token: Token) => boolean): Token[][]

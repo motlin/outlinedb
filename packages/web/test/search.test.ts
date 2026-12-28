@@ -67,7 +67,8 @@ import {buildServerContext} from "../src/server/context.js";
 import {defineOp, ok} from "../src/server/ops/define.js";
 import {inProcessStore} from "../src/server/store.js";
 import {and, eq} from "drizzle-orm";
-import {computeTreeSearch, computeTreeSearchPaged} from "../src/server/tree-search.js";
+import {computeTreeSearch} from "../src/server/tree-search.js";
+import {computeTreeSearchPaged} from "../src/server/tree-search-paged.js";
 import {compactSwitcherSkeleton, peekSwitcherText} from "../src/server/switcher-search.js";
 import {integerOrderKey} from "./helpers/integer-order-key.js";
 import {migratedMemoryDatabase} from "../../shared/test/helpers/migrated-memory-database.js";
@@ -2711,13 +2712,20 @@ describe("search tree route", () =>
 						rootId: null,
 					},
 				],
+				[
+					"tree",
+					{
+						query: "note",
+						rootId: null,
+					},
+				],
 			];
 			const answers = async (treeSnapshot: boolean) =>
 				Promise.all(requests.map(async ([path, body]) => post(treeSnapshot, path, body)));
 			const paged = await answers(false);
 			expect(paged).toStrictEqual(await answers(true));
 			const sizes = paged.map((answer) => ("matchIds" in answer ? answer.matchIds : answer.results).length);
-			expect(sizes).toStrictEqual([1, 1, 2, 1, 2, 1, 1]);
+			expect(sizes).toStrictEqual([1, 1, 2, 1, 2, 1, 1, 2]);
 		});
 
 		it("answers accented, tagged and paged switcher queries exactly as the snapshot does", async () =>
@@ -4336,12 +4344,14 @@ describe("search tree", () =>
 					}
 				: full,
 		);
-		const skeleton = WHOLE.map((full) => (
-		{
-			...full,
-			name: null,
-			note: null,
-		}));
+		const skeleton = compactSwitcherSkeleton(
+			WHOLE.map((full) => (
+			{
+				...full,
+				name: null,
+				note: null,
+			})),
+		);
 		const textById = new Map(
 			WHOLE.map(({id, name, note}) => [
 				id,
@@ -4369,6 +4379,18 @@ describe("search tree", () =>
 				opts,
 				{
 					pageSize: PAGE_SIZE,
+					holding: ({everything, folding, fragments}) =>
+						everything
+							? null
+							: new Set(
+									WHOLE.filter(({name, note}) =>
+										[name ?? "", note ?? ""].some(
+											(text) =>
+												(folding && /[<&]|\P{ASCII}/u.test(text)) ||
+												fragments.some((fragment) => text.toLowerCase().includes(fragment)),
+										),
+									).map(({id}) => id),
+								),
 					read: (ids) =>
 					{
 						requested.push([...ids]);
@@ -4395,6 +4417,12 @@ describe("search tree", () =>
 				"root > apple",
 				"fruit > cherry > leaf",
 				"#fruitTag",
+				"-apple",
+				'-"apple" has:note',
+				"apple OR has:children",
+				"date-after:2020-01-01",
+				"-date:past",
+				"-text:bold root",
 				"   ",
 			];
 			expect(queries.map((query) => paged(query).result)).toStrictEqual(
@@ -4402,9 +4430,11 @@ describe("search tree", () =>
 			);
 		});
 
-		it("reads the text one page at a time in tree preorder, each row once", () =>
+		it("reads only the text that can matter, one page at a time in tree preorder, each row once", () =>
 		{
-			const {requested} = paged("root > apple");
+			expect(paged("is:complete has:children").requested).toStrictEqual([]);
+			expect(paged("carrot").requested.flat()).toStrictEqual(["carrot"]);
+			const {requested} = paged("has:note");
 			expect(
 				{
 					largestPage: Math.max(...requested.map((ids) => ids.length)),

@@ -31,8 +31,54 @@ export interface MatchResult
 
 export type Range = [number, number];
 
+/**
+ * Which rows' raw text (name or note HTML) can change a query's answer. For any other row the query answers the same as for a row with no text, so a paged search never reads it.
+ */
+export interface TextNeeds
+{
+	/** Any text at all matters. */
+	everything: boolean;
+	/** Text that stripping or folding rewrites matters: any holding `<`, `&` or a non-ASCII character. */
+	folding: boolean;
+	/** Text holding any of these matters, ignoring ASCII case. They are lowercase ASCII. */
+	fragments: readonly string[];
+}
+
+export const NO_TEXT: TextNeeds =
+{
+	everything: false,
+	folding: false,
+	fragments: [],
+};
+
+export const ALL_TEXT: TextNeeds =
+{
+	everything: true,
+	folding: false,
+	fragments: [],
+};
+
+export function textHolding(...fragments: string[]): TextNeeds
+{
+	return {
+		everything: false,
+		folding: false,
+		fragments,
+	};
+}
+
+export function mergeTextNeeds(needs: readonly TextNeeds[]): TextNeeds
+{
+	return {
+		everything: needs.some((need) => need.everything),
+		folding: needs.some((need) => need.folding),
+		fragments: [...new Set(needs.flatMap((need) => need.fragments))],
+	};
+}
+
 export interface QueryNode
 {
+	textNeeds(): TextNeeds;
 	matches(item: SearchItem): MatchResult;
 	/** Highlight ranges on plain text: merged, sorted, in original-string offsets. */
 	ranges(text: string): Range[];
@@ -100,10 +146,22 @@ interface PreparedText
 	note: string;
 }
 
+const NO_PREPARED_TEXT: PreparedText =
+{
+	name: "",
+	note: "",
+};
+const ASCII = /^\p{ASCII}*$/u;
+
 const preparedCache = new WeakMap<SearchItem, PreparedText>();
 
 export function prepare(item: SearchItem): PreparedText
 {
+	if (item.nameHtml === "" && item.noteHtml === "")
+	{
+		// A paged search leaves most rows' text out, and caching an entry for each costs more than matching them.
+		return NO_PREPARED_TEXT;
+	}
 	let prepared = preparedCache.get(item);
 	if (!prepared)
 	{
@@ -145,6 +203,21 @@ export function mergeRanges(ranges: Range[]): Range[]
 abstract class TextNode implements QueryNode
 {
 	protected abstract readonly regexp: RegExp;
+
+	/** `text` is the folded text the regexp looks for. */
+	constructor(private readonly text: string)
+	{
+	}
+
+	textNeeds(): TextNeeds
+	{
+		return {
+			everything: false,
+			folding: true,
+			// Non-ASCII text can only be in a row that `folding` already covers.
+			fragments: ASCII.test(this.text) ? [this.text] : [],
+		};
+	}
 
 	matches(item: SearchItem): MatchResult
 	{
@@ -211,7 +284,7 @@ export class TermNode extends TextNode
 
 	constructor(term: string, prefix: boolean)
 	{
-		super();
+		super(term);
 		const leading = WORD_CHAR.test(term.at(0) ?? "") ? String.raw`(^|[^\p{L}\p{Nd}])` : "()";
 		const trailing = !prefix && WORD_CHAR.test(term.at(-1) ?? "") ? String.raw`(?=$|[^\p{L}\p{Nd}])` : "";
 		this.regexp = new RegExp(`${leading}(${escapeRegExp(term)})${trailing}`, "gu");
@@ -225,7 +298,7 @@ export class SubstringNode extends TextNode
 
 	constructor(text: string)
 	{
-		super();
+		super(text);
 		this.regexp = new RegExp(`()(${escapeRegExp(text)})`, "gu");
 	}
 }

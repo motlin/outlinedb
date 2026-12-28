@@ -1,6 +1,6 @@
 import {normalizeForSearch} from "../normalize.js";
-import {escapeRegExp, prepare, TermNode} from "../query-nodes.js";
-import type {MatchResult, QueryNode, Range, SearchItem, SearchOperator} from "../query-nodes.js";
+import {ALL_TEXT, escapeRegExp, NO_TEXT, prepare, TermNode, textHolding} from "../query-nodes.js";
+import type {MatchResult, QueryNode, Range, SearchItem, SearchOperator, TextNeeds} from "../query-nodes.js";
 
 type Predicate = (item: SearchItem) => boolean;
 
@@ -14,10 +14,16 @@ interface MetaOptions
 export class MetaNode implements QueryNode
 {
 	constructor(
+		private readonly needs: TextNeeds,
 		private readonly predicate: Predicate,
 		private readonly options: MetaOptions = {},
 	)
 	{
+	}
+
+	textNeeds(): TextNeeds
+	{
+		return this.needs;
 	}
 
 	matches(item: SearchItem): MatchResult
@@ -89,12 +95,17 @@ class BacklinkTermNode extends TermNode
 	}
 }
 
-const MATCH_NOTHING = new MetaNode(() => false);
+const MATCH_NOTHING = new MetaNode(NO_TEXT, () => false);
 
 /** An operator recognised by exact (lowercased) tokens. */
-function exact(tokens: [string, ...string[]], predicate: Predicate, options?: MetaOptions): SearchOperator
+function exact(
+	tokens: [string, ...string[]],
+	needs: TextNeeds,
+	predicate: Predicate,
+	options?: MetaOptions,
+): SearchOperator
 {
-	const node = new MetaNode(predicate, options);
+	const node = new MetaNode(needs, predicate, options);
 	return {
 		name: tokens[0],
 		matchesToken: (token) => tokens.includes(token),
@@ -151,6 +162,7 @@ const notUnderCompleted: Predicate = (item) => !item.ancestorCompleted;
 
 export const isComplete = exact(
 	["is:complete"],
+	NO_TEXT,
 	completed,
 	{
 		revealsCompleted: true,
@@ -158,37 +170,38 @@ export const isComplete = exact(
 	},
 );
 /** Local alias for upstream's `-is:complete`. */
-export const isIncomplete = exact(["is:incomplete"], (item) => !completed(item) && notUnderCompleted(item));
-export const isMirror = exact(["is:mirror"], (item) => item.isMirror);
-export const isBacklink = exact(["is:backlink"], (item) => item.isBacklink);
-export const isTodo = exact(["is:todo", "is:task"], layout("todo", "check"));
-export const isDivider = exact(["is:divider"], layout("divider"));
-export const hasNote = exact(["has:note"], (item) => item.noteHtml.trim().length > 0);
-export const hasChildren = exact(["has:children"], (item) => item.childCount > 0);
+export const isIncomplete = exact(["is:incomplete"], NO_TEXT, (item) => !completed(item) && notUnderCompleted(item));
+export const isMirror = exact(["is:mirror"], NO_TEXT, (item) => item.isMirror);
+export const isBacklink = exact(["is:backlink"], NO_TEXT, (item) => item.isBacklink);
+export const isTodo = exact(["is:todo", "is:task"], NO_TEXT, layout("todo", "check"));
+export const isDivider = exact(["is:divider"], NO_TEXT, layout("divider"));
+export const hasNote = exact(["has:note"], ALL_TEXT, (item) => item.noteHtml.trim().length > 0);
+export const hasChildren = exact(["has:children"], NO_TEXT, (item) => item.childCount > 0);
 // Upstream's regexes, verbatim: has:video and has:tweet test the name html, as the embeds do.
 const YOUTUBE_LINK =
 	/(?:https?:\/\/)?(?:youtu\.be\/|(?:www\.|m\.)?youtube\.com\/(?:watch|v|embed|shorts)(?:\.php)?(?:\?.*v=|\/))([a-zA-Z0-9_-]+)/u;
 const TWEET_LINK = /https?:\/\/(twitter|x)\.com\/(?:#!\/)?(\w+)\/status(es)?\/(\d+)/u;
 export const hasFile = exact(
 	["has:file"],
+	NO_TEXT,
 	(item) => item.fileType !== undefined && item.fileType !== null && !item.fileType.startsWith("image/"),
 );
-export const hasImage = exact(["has:image"], (item) => item.fileType?.startsWith("image/") === true);
-export const hasVideo = exact(["has:video"], (item) => YOUTUBE_LINK.test(item.nameHtml));
-export const hasTweet = exact(["has:tweet"], (item) => TWEET_LINK.test(item.nameHtml));
-export const textBold = exact(["text:bold"], inHtml(/<b[\s>]/iu));
-export const textItalic = exact(["text:italic"], inHtml(/<i[\s>]/iu));
-export const textUnderline = exact(["text:underline"], inHtml(/<u[\s>]/iu));
-export const textStrikethrough = exact(["text:strikethrough"], inHtml(/<s[\s>]/iu));
+export const hasImage = exact(["has:image"], NO_TEXT, (item) => item.fileType?.startsWith("image/") === true);
+export const hasVideo = exact(["has:video"], textHolding("youtu"), (item) => YOUTUBE_LINK.test(item.nameHtml));
+export const hasTweet = exact(["has:tweet"], textHolding("/status"), (item) => TWEET_LINK.test(item.nameHtml));
+export const textBold = exact(["text:bold"], textHolding("<b"), inHtml(/<b[\s>]/iu));
+export const textItalic = exact(["text:italic"], textHolding("<i"), inHtml(/<i[\s>]/iu));
+export const textUnderline = exact(["text:underline"], textHolding("<u"), inHtml(/<u[\s>]/iu));
+export const textStrikethrough = exact(["text:strikethrough"], textHolding("<s"), inHtml(/<s[\s>]/iu));
 export const link = prefixed("link:", (value) =>
 {
 	const pattern = new RegExp(escapeRegExp(value), "iu");
-	return new MetaNode((item) => hrefs(item).some((href) => pattern.test(href)));
+	return new MetaNode(textHolding("<a"), (item) => hrefs(item).some((href) => pattern.test(href)));
 });
-export const isH1 = exact(["is:h1"], layout("h1"));
-export const textH2 = exact(["text:h2"], layout("h2"));
-export const textH3 = exact(["text:h3"], layout("h3"));
-export const isParagraph = exact(["is:paragraph"], layout("p"));
+export const isH1 = exact(["is:h1"], NO_TEXT, layout("h1"));
+export const textH2 = exact(["text:h2"], NO_TEXT, layout("h2"));
+export const textH3 = exact(["text:h3"], NO_TEXT, layout("h3"));
+export const isParagraph = exact(["is:paragraph"], NO_TEXT, layout("p"));
 export const id = prefixed("id:", (value) =>
 {
 	if (value.length === 0)
@@ -196,20 +209,22 @@ export const id = prefixed("id:", (value) =>
 		return MATCH_NOTHING;
 	}
 	const shortId = /^[0-9a-f]{12}$/u.test(value);
-	return new MetaNode((item) =>
+	return new MetaNode(NO_TEXT, (item) =>
 	{
 		const itemId = item.id.toLowerCase();
 		return itemId.startsWith(value) || (shortId && itemId.replaceAll("-", "").endsWith(value));
 	});
 });
-export const hasDate = exact(["has:date"], inHtml(/<time\b/iu));
-export const textCode = exact(["text:code"], inHtml(/<code[\s>]/iu));
+export const hasDate = exact(["has:date"], textHolding("<time"), inHtml(/<time\b/iu));
+export const textCode = exact(["text:code"], textHolding("<code"), inHtml(/<code[\s>]/iu));
 export const textColored = exact(
 	["text:colored"],
+	textHolding("<span"),
 	coloredSpan((cls) => cls.startsWith("c-")),
 );
 export const textHighlighted = exact(
 	["text:highlighted"],
+	textHolding("<span"),
 	coloredSpan((cls) => cls.startsWith("bc-")),
 );
 export const textColor: SearchOperator =
@@ -219,14 +234,22 @@ export const textColor: SearchOperator =
 	create: (token) =>
 	{
 		const cls = `c-${token.slice("text:".length)}`;
-		return new MetaNode(coloredSpan((c) => c === cls));
+		return new MetaNode(
+			textHolding("<span"),
+			coloredSpan((c) => c === cls),
+		);
 	},
 };
 export const highlightColor = prefixed("highlight:", (value) =>
-	COLORS.has(value) ? new MetaNode(coloredSpan((c) => c === `bc-${value}`)) : MATCH_NOTHING,
+	COLORS.has(value)
+		? new MetaNode(
+				textHolding("<span"),
+				coloredSpan((c) => c === `bc-${value}`),
+			)
+		: MATCH_NOTHING,
 );
-export const isCodeBlock = exact(["is:code-block"], layout("code-block"));
-export const isQuote = exact(["is:quote"], layout("quote-block"));
+export const isCodeBlock = exact(["is:code-block"], NO_TEXT, layout("code-block"));
+export const isQuote = exact(["is:quote"], NO_TEXT, layout("quote-block"));
 
 const IN_NOTE = "in:note:";
 const IN_NOTE_TOKEN = /in:note:"([\w\d\s]+)"/iuy;

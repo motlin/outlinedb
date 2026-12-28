@@ -46,10 +46,12 @@ export interface TreeSearchResult
 	revealsCompleted: boolean;
 }
 
-interface Visit
+export interface Visit
 {
 	id: string;
-	childIds: string[];
+	/** The parent's index among the visits, or -1 under the search root. */
+	parent: number;
+	childCount: number;
 	matches: boolean;
 	nameMatches: boolean;
 	noteMatches: boolean;
@@ -57,7 +59,7 @@ interface Visit
 	completed: boolean;
 }
 
-function emptyResult(revealsCompleted: boolean): TreeSearchResult
+export function emptyResult(revealsCompleted: boolean): TreeSearchResult
 {
 	return {
 		matchIds: [],
@@ -139,17 +141,17 @@ export function searchItem(row: TreeSearchRow, childCount: number, ancestorCompl
 	return item;
 }
 
+export interface RowText
+{
+	name: string | null;
+	note: string | null;
+}
+
 /** Where a paged search reads row text: `read` answers one page of at most `pageSize` ids. */
 export interface RowTextSource
 {
 	pageSize: number;
-	read(ids: readonly string[]): ReadonlyMap<
-		string,
-		{
-			name: string | null;
-			note: string | null;
-		}
-	>;
+	read(ids: readonly string[]): ReadonlyMap<string, RowText>;
 }
 
 /**
@@ -199,13 +201,13 @@ export function* withRowText<
 	}
 }
 
-interface ParseOpts
+export interface ParseOpts
 {
 	dateFormat?: string;
 	weekStartDay?: 0 | 1;
 }
 
-function parseTreeQuery(query: string, now: number, opts: ParseOpts)
+export function parseTreeQuery(query: string, now: number, opts: ParseOpts)
 {
 	const parseOpts =
 	{
@@ -230,32 +232,35 @@ function parseTreeQuery(query: string, now: number, opts: ParseOpts)
 	};
 }
 
-/** The result from `visits` (in document order) and the ids of the search root's children. */
-function summarize(
+/** The result from `visits` (in document order) and the number of the search root's children. */
+export function summarize(
 	visits: readonly Visit[],
-	rootChildIds: readonly string[],
+	rootChildCount: number,
 	revealsCompleted: boolean,
 ): TreeSearchResult
 {
 	// Children follow their parent in `visits`, so a reverse pass sees every child before its parent.
-	const hasDescendantMatch = new Set<string>();
-	const visible = new Set<string>();
-	for (const visit of visits.toReversed())
+	const visibleChildren = new Uint32Array(visits.length);
+	let visibleRootChildren = 0;
+	for (let i = visits.length - 1; i >= 0; i--)
 	{
-		if (visit.childIds.some((id) => visible.has(id)))
+		const visit = visits[i];
+		if (visit === undefined || (!visit.matches && visibleChildren[i] === 0))
 		{
-			hasDescendantMatch.add(visit.id);
+			continue;
 		}
-		if (visit.matches || hasDescendantMatch.has(visit.id))
+		if (visit.parent < 0)
 		{
-			visible.add(visit.id);
+			visibleRootChildren += 1;
+		}
+		else
+		{
+			visibleChildren[visit.parent] = (visibleChildren[visit.parent] ?? 0) + 1;
 		}
 	}
-	const isHalfExpanded = (childIds: readonly string[]): boolean =>
-		childIds.some((id) => visible.has(id)) && childIds.some((id) => !visible.has(id));
 
 	const result = emptyResult(revealsCompleted);
-	for (const visit of visits)
+	for (const [i, visit] of visits.entries())
 	{
 		if (visit.matches)
 		{
@@ -278,16 +283,17 @@ function summarize(
 				result.metaMatchIds.push(visit.id);
 			}
 		}
-		if (hasDescendantMatch.has(visit.id))
+		const visibleCount = visibleChildren[i] ?? 0;
+		if (visibleCount > 0)
 		{
 			result.ancestorIds.push(visit.id);
-			if (isHalfExpanded(visit.childIds))
+			if (visibleCount < visit.childCount)
 			{
 				result.halfExpandedIds.push(visit.id);
 			}
 		}
 	}
-	result.rootHalfExpanded = isHalfExpanded(rootChildIds);
+	result.rootHalfExpanded = visibleRootChildren > 0 && visibleRootChildren < rootChildCount;
 	return result;
 }
 
@@ -342,134 +348,25 @@ export function computeTreeSearch(
 		);
 	};
 
-	const walk = (parentId: string | null, ancestorCompleted: boolean): void =>
+	const walk = (parentId: string | null, parent: number, ancestorCompleted: boolean): void =>
 	{
 		for (const row of children.get(parentId) ?? [])
 		{
 			const match = matchRow(row, ancestorCompleted);
 			const completed = ancestorCompleted || row.completedAt !== null;
+			const index = visits.length;
 			visits.push(
 				{
 					id: row.id,
-					childIds: (children.get(row.id) ?? []).map((child) => child.id),
+					parent,
+					childCount: children.get(row.id)?.length ?? 0,
 					...match,
 					completed,
 				},
 			);
-			walk(row.id, completed);
+			walk(row.id, index, completed);
 		}
 	};
-	walk(rootId, rootCompleted);
-	return summarize(
-		visits,
-		(children.get(rootId) ?? []).map((child) => child.id),
-		parsed.revealsCompleted(),
-	);
-}
-
-interface Placed
-{
-	row: TreeSearchRow;
-	depth: number;
-	ancestorCompleted: boolean;
-}
-
-/** Every row reachable from the top level in document order, with its depth and whether an ancestor is completed. */
-function* preorder(children: ReadonlyMap<string | null, TreeSearchRow[]>): Generator<Placed>
-{
-	const stack: Placed[] = (children.get(null) ?? []).toReversed().map((row) => (
-	{
-		row,
-		depth: 0,
-		ancestorCompleted: false,
-	}));
-	for (let placed = stack.pop(); placed !== undefined; placed = stack.pop())
-	{
-		yield placed;
-		const {row, depth, ancestorCompleted} = placed;
-		const below = ancestorCompleted || row.completedAt !== null;
-		for (const child of (children.get(row.id) ?? []).toReversed())
-		{
-			stack.push(
-				{
-					row: child,
-					depth: depth + 1,
-					ancestorCompleted: below,
-				},
-			);
-		}
-	}
-}
-
-/**
- * {@link computeTreeSearch} over the whole tree held without its text (`skeleton` rows have null `name` and
- * `note`), for a host that cannot hold every row's text (a 128 MB Durable Object). The text is read a page at a
- * time in document order and dropped once each row is matched; a nested query keeps only the current row's
- * ancestor chain.
- */
-export function computeTreeSearchPaged(
-	skeleton: TreeSearchRow[],
-	query: string,
-	now: number,
-	opts: ParseOpts,
-	source: RowTextSource,
-): TreeSearchResult
-{
-	const {nested, parsed} = parseTreeQuery(query, now, opts);
-	if (parsed.isEmpty())
-	{
-		return emptyResult(false);
-	}
-	const children = childrenByParent(skeleton);
-	const childIds = (id: string): string[] => (children.get(id) ?? []).map((child) => child.id);
-	const visits: Visit[] = [];
-	// The current row's ancestors with their text, root first (only for a nested query).
-	const path:
-	{
-		depth: number;
-		item: SearchItem;
-	}[] = [];
-	for (const {row, depth, ancestorCompleted} of withRowText(preorder(children), source))
-	{
-		const count = children.get(row.id)?.length ?? 0;
-		const item = searchItem(row, count, ancestorCompleted);
-		let match: MatchResult;
-		if (nested)
-		{
-			while ((path.at(-1)?.depth ?? -1) >= depth)
-			{
-				path.pop();
-			}
-			match = matchNested(
-				nested,
-				{
-					...item,
-					ancestors: path.map((entry) => entry.item).toReversed(),
-				},
-			);
-			path.push(
-				{
-					depth,
-					item: searchItem(row, count, false),
-				},
-			);
-		}
-		else
-		{
-			match = parsed.matches(item);
-		}
-		visits.push(
-			{
-				id: row.id,
-				childIds: childIds(row.id),
-				...match,
-				completed: ancestorCompleted || row.completedAt !== null,
-			},
-		);
-	}
-	return summarize(
-		visits,
-		(children.get(null) ?? []).map((child) => child.id),
-		parsed.revealsCompleted(),
-	);
+	walk(rootId, -1, rootCompleted);
+	return summarize(visits, children.get(rootId)?.length ?? 0, parsed.revealsCompleted());
 }

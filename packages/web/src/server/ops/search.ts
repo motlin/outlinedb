@@ -1,8 +1,15 @@
 import {z} from "zod";
-import {inIds, PathBuilder} from "@outlinedb/shared/cache";
+import {compareBinary, inIds, PathBuilder} from "@outlinedb/shared/cache";
 import {nodeContent, nodeMetadata} from "@outlinedb/shared/db";
 import type {AppDatabase} from "@outlinedb/shared/db";
-import {buildSearchConditions, getScoringTerms, parseSearchQuery, resolveJoinedSec} from "@outlinedb/shared/search";
+import
+{
+	buildSearchConditions,
+	getScoringTerms,
+	parseSearchQuery,
+	resolveJoinedSec,
+	textHolding,
+} from "@outlinedb/shared/search";
 import {FAR_FUTURE_DATE} from "@outlinedb/shared/temporal";
 import {stripHtmlTags} from "@outlinedb/shared/html";
 import {and, eq, sql} from "drizzle-orm";
@@ -12,10 +19,19 @@ import {collectHelperTags} from "../helper-tags.js";
 import type {HelperTags} from "../helper-tags.js";
 import type {ServerContext} from "../context.js";
 import {filterLocations} from "../location-search.js";
-import {isCompactSwitcherQuery, rankSwitcher, rankSwitcherCompact, rankSwitcherPaged} from "../switcher-search.js";
-import type {RankSwitcherOptions, SwitcherResponse} from "../switcher-search.js";
-import {computeTreeSearch, computeTreeSearchPaged, withRowText} from "../tree-search.js";
-import type {RowTextSource, TreeSearchRow} from "../tree-search.js";
+import
+{
+	compactSwitcherSkeleton,
+	isCompactSwitcherQuery,
+	rankSwitcher,
+	rankSwitcherCompact,
+	rankSwitcherPaged,
+} from "../switcher-search.js";
+import type {RankSwitcherOptions, SwitcherResponse, SwitcherSkeleton} from "../switcher-search.js";
+import {computeTreeSearch} from "../tree-search.js";
+import type {RowText, RowTextSource, TreeSearchRow} from "../tree-search.js";
+import {computeTreeSearchPaged} from "../tree-search-paged.js";
+import type {SearchTextSource} from "../tree-search-paged.js";
 import {defineOp, ok, toJson} from "./define.js";
 import
 {
@@ -26,6 +42,7 @@ import
 	loadSwitcherSkeleton,
 	loadTreeSkeletonRows,
 	queryNeedsBacklinks,
+	rowsHoldingText,
 	switcherTextScan,
 } from "../tree-snapshot.js";
 
@@ -42,25 +59,45 @@ const TEXT_PAGE_SIZE = 2000;
 /** Rows the jump menu reads per text page from the highest score bound down; small, since it usually stops early. */
 const SWITCHER_PAGE_SIZE = 500;
 
-function textSource(ctx: ServerContext): RowTextSource
+function textSource(ctx: ServerContext): SearchTextSource
 {
 	return {
 		pageSize: TEXT_PAGE_SIZE,
+		holding: (needs) => rowsHoldingText(ctx.db, needs),
 		read: (ids) => loadTreeRowText(ctx.db, ids),
 	};
 }
 
-/** `rows` in order, each with its text read from `source` a page at a time. */
-function* pagedRows(rows: readonly TreeSearchRow[], source: RowTextSource): Generator<TreeSearchRow>
+/** The text of `ids` in order, read from `source` a page at a time. */
+function* pagedText(ids: readonly string[], source: RowTextSource): Generator<RowText>
 {
-	const entries = rows.map((skeletonRow) => (
+	for (let start = 0; start < ids.length; start += source.pageSize)
 	{
-		row: skeletonRow,
-	}));
-	for (const {row} of withRowText(entries, source))
-	{
-		yield row;
+		const page = ids.slice(start, start + source.pageSize);
+		const text = source.read(page);
+		for (const id of page)
+		{
+			const found = text.get(id);
+			if (found !== undefined)
+			{
+				yield found;
+			}
+		}
 	}
+}
+
+/** The skeleton's ids that pass `include`, in {@link loadTreeSearchRows} order. */
+function byDepthThenId({ids, depth}: SwitcherSkeleton, include: (id: string) => boolean): string[]
+{
+	return ids
+		.map((id, i) => (
+		{
+			id,
+			depth: depth[i] ?? 0,
+		}))
+		.filter(({id}) => include(id))
+		.toSorted((a, b) => a.depth - b.depth || compareBinary(a.id, b.id))
+		.map(({id}) => id);
 }
 
 type SwitcherRanker = (
@@ -261,7 +298,10 @@ export const searchHelpers = defineOp(
 			if (rootId === "" && !ctx.config.features.treeSnapshot)
 			{
 				// The whole tree's text in pages, in loadTreeSearchRows order (first-seen tag casing depends on it).
-				return ok(toJson(collectHelperTags(pagedRows(loadTreeSkeletonRows(ctx.db), textSource(ctx)))));
+				// Every tag starts with a literal # or @, which neither markup nor entities can hide.
+				const tagged = rowsHoldingText(ctx.db, textHolding("#", "@"));
+				const ids = byDepthThenId(loadSwitcherSkeleton(ctx.db), (id) => tagged === null || tagged.has(id));
+				return ok(toJson(collectHelperTags(pagedText(ids, textSource(ctx)))));
 			}
 			return ok(toJson(loadHelperTags(ctx.db, rootId, treeLoader(ctx))));
 		},
@@ -340,8 +380,10 @@ export const searchTree = defineOp(
 			{
 				// A Durable Object cannot hold every row's text: match over the text-free skeleton, reading text in pages.
 				const skeleton = queryNeedsBacklinks(query)
-					? loadTreeRowsWithBacklinks(ctx.db, null, (database) => loadTreeSkeletonRows(database))
-					: loadTreeSkeletonRows(ctx.db);
+					? compactSwitcherSkeleton(
+							loadTreeRowsWithBacklinks(ctx.db, null, (database) => loadTreeSkeletonRows(database)),
+						)
+					: loadSwitcherSkeleton(ctx.db);
 				return ok(toJson(computeTreeSearchPaged(skeleton, query, Date.now(), opts, textSource(ctx))));
 			}
 			const load = treeLoader(ctx);

@@ -5,6 +5,7 @@ export
 	matchNested,
 	type MatchResult,
 	type NestedQuery,
+	nestedTextNeeds,
 	parseNestedQuery,
 	type OperatorContext,
 	parseQuery,
@@ -13,6 +14,7 @@ export
 	SEARCH_OPERATORS,
 	type SearchItem,
 	type SearchOperator,
+	type TextNeeds,
 } from "./query-ast.js";
 export {normalizeDateFormat} from "./operators/dates.js";
 export {type ParsedQuery, parseSearchQuery} from "./query-parser.js";
@@ -39,3 +41,4 @@ export
 	textFactor,
 	withMonthNames,
 } from "./switcher-rank.js";
+export {textHolding} from "./query-nodes.js";

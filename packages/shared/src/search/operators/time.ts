@@ -1,4 +1,5 @@
 import type {SearchItem, SearchOperator} from "../query-nodes.js";
+import {NO_TEXT} from "../query-nodes.js";
 import {MetaNode} from "./meta.js";
 
 /**
@@ -23,7 +24,7 @@ function timeRange(prefixes: [string, ...string[]], timestamp: Timestamp, before
 		create(token, _rawToken, context)
 		{
 			const since = sinceTimestamp(token.slice(prefixOf(token).length), context.now);
-			return new MetaNode((item) =>
+			return new MetaNode(NO_TEXT, (item) =>
 			{
 				const at = timestamp(item);
 				return at !== null && (before ? at < since : at >= since);
@@ -48,6 +49,6 @@ export const changedBy: SearchOperator =
 	create(token)
 	{
 		const isMe = token.slice(token.indexOf(":") + 1) === "me";
-		return new MetaNode(() => isMe);
+		return new MetaNode(NO_TEXT, () => isMe);
 	},
 };

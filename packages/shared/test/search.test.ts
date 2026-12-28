@@ -9,6 +9,7 @@ import
 	parseNestedQuery,
 	matchField,
 	matchSwitcherRow,
+	SEARCH_OPERATORS,
 	splitIntoWords,
 	indexText,
 	resolveJoinedSec,
@@ -1059,6 +1060,67 @@ describe("search query ast", () =>
 		{
 			expect(parseQuery("cafe").ranges("Le Café noir")).toStrictEqual([[3, 7]]);
 			expect(parseQuery("noir").ranges("Le Café noir")).toStrictEqual([[9, 13]]);
+		});
+	});
+
+	describe("QueryNode.textNeeds", () =>
+	{
+		it("covers every row whose text changes an operator's or a term's answer", () =>
+		{
+			const rows = [
+				...SO_ROWS,
+				searchItem("Watch https://youtu.be/abc and https://x.com/a/status/1"),
+				searchItem("ap<b>p</b>le \u00C9t\u00E9 &quot;q&quot;", "<i>i</i><u>u</u><s>s</s><code>c</code>"),
+				searchItem(
+					"Ref apple",
+					"",
+					{
+						isBacklink: true,
+					},
+				),
+			];
+			const queries = [
+				...SEARCH_OPERATORS.map(({name}) => name),
+				"text:red",
+				"highlight:yellow",
+				"link:example",
+				'in:note:"zebra"',
+				'in:backlink:"apple"',
+				"date:past",
+				"date-after:2026-01-01",
+				"day-of-week:thursday",
+				"october",
+				"apple",
+				"ete",
+				"\u00E9t\u00E9",
+				'"q"',
+				"apple has:note OR #sotag",
+			].flatMap((query) => [query, `-${query}`]);
+			const wrong = queries.flatMap((query) =>
+			{
+				const node = parseQuery(query);
+				const {everything, folding, fragments} = node.textNeeds();
+				return rows
+					.filter((row) =>
+					{
+						const covered = [row.nameHtml, row.noteHtml].some(
+							(text) =>
+								(everything && text !== "") ||
+								(folding && /[<&]|\P{ASCII}/u.test(text)) ||
+								fragments.some((fragment) => text.toLowerCase().includes(fragment)),
+						);
+						const withoutText = node.matches(
+							{
+								...row,
+								nameHtml: "",
+								noteHtml: "",
+							},
+						);
+						return !covered && node.matches(row).matches !== withoutText.matches;
+					})
+					.map((row) => [query, row.nameHtml]);
+			});
+			expect(wrong).toStrictEqual([]);
 		});
 	});
 

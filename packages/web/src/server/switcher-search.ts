@@ -955,15 +955,19 @@ export function rankSwitcherPaged(
 }
 
 /** Skeleton flag bits. */
-const COMPLETED = 1;
-const UNDER_COMPLETED = 2;
-const MIRROR = 4;
+export const COMPLETED = 1;
+export const UNDER_COMPLETED = 2;
+export const MIRROR = 4;
 /** The raw name is ASCII without `<` or `&`, so its index text is just its lowercase copy. */
 const SIMPLE_NAME = 8;
 /** The raw name holds `#` or `@`, which the tag boost needs. */
 const TAGGED_NAME = 16;
 /** The raw name or note holds a tag or non-ASCII text, so its folded text can hold a word its raw text lacks. */
 const FOLDS = 32;
+/** A backlink item, present only when a backlink search builds the skeleton. */
+export const BACKLINK = 64;
+/** Hangs at the top only because an ancestor is not a row; outline search cannot reach it from Home. */
+export const DETACHED = 128;
 
 /** What a row's jump-menu score bound and prefilter need from its own text, without holding the text. */
 export interface SwitcherTextSize
@@ -1026,9 +1030,13 @@ export interface SwitcherSkeleton
 	nameLength: Uint32Array;
 	/** Milliseconds, NaN when unknown. */
 	modifiedMs: Float64Array;
+	createdMs: Float64Array;
+	completedMs: Float64Array;
 	flags: Uint8Array;
 	/** The few rows with a layout mode, by index. */
 	layoutModes: Map<number, string>;
+	/** The MIME types of the few rows with a live attachment, by index. */
+	fileTypes: Map<number, string>;
 	/** The earliest creation time of any row (Infinity when none), for the joined-at fallback. */
 	earliestCreatedMs: number;
 }
@@ -1110,8 +1118,11 @@ export function compactSwitcherSkeleton(
 		childCount: new Uint32Array(size),
 		nameLength: new Uint32Array(size),
 		modifiedMs: new Float64Array(size),
+		createdMs: new Float64Array(size),
+		completedMs: new Float64Array(size),
 		flags: new Uint8Array(size),
 		layoutModes: new Map(),
+		fileTypes: new Map(),
 		earliestCreatedMs: Infinity,
 	};
 	const preorderOf = new Int32Array(count).fill(-1);
@@ -1135,6 +1146,8 @@ export function compactSwitcherSkeleton(
 		skeleton.depth[at] = parent < 0 ? 2 : (skeleton.depth[parent] ?? 0) + 1;
 		skeleton.childCount[at] = childCount[i] ?? 0;
 		skeleton.modifiedMs[at] = row.modifiedAt ?? Number.NaN;
+		skeleton.createdMs[at] = row.createdAt ?? Number.NaN;
+		skeleton.completedMs[at] = row.completedAt ?? Number.NaN;
 		const text = row.isMirror ? UNSIZED : (sizes?.[i] ?? textSize(row.name, row.note));
 		skeleton.nameLength[at] = text.nameLength;
 		skeleton.flags[at] =
@@ -1143,7 +1156,13 @@ export function compactSwitcherSkeleton(
 			(row.isMirror ? MIRROR : 0) |
 			(text.simpleName ? SIMPLE_NAME : 0) |
 			(text.taggedName ? TAGGED_NAME : 0) |
-			(text.folds ? FOLDS : 0);
+			(text.folds ? FOLDS : 0) |
+			(row.isBacklink ? BACKLINK : 0) |
+			((parent < 0 ? row.parentId !== null : (parentFlags & DETACHED) !== 0) ? DETACHED : 0);
+		if (row.fileType !== null)
+		{
+			skeleton.fileTypes.set(at, row.fileType);
+		}
 		if (row.layoutMode !== null)
 		{
 			skeleton.layoutModes.set(at, row.layoutMode);
