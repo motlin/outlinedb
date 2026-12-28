@@ -99,7 +99,7 @@ function notifyLoadFailed(detail: string): void
 	useOutlineStore
 		.getState()
 		.addErrorNotification(
-			`Could not load expanded levels (${detail}); the API may be restarting. Reload to try again.`,
+			`Could not load expanded levels (${detail}); the server may be busy or restarting. Reload to try again.`,
 		);
 }
 
@@ -182,7 +182,7 @@ async function fetchExpansionBody(url: string): Promise<Response>
 	const controller = new AbortController();
 	const timer = setTimeout(() =>
 	{
-		controller.abort();
+		controller.abort(new Error(`no answer within ${EXPANSION_FETCH_TIMEOUT_MS / 1000} seconds`));
 	}, EXPANSION_FETCH_TIMEOUT_MS);
 	try
 	{

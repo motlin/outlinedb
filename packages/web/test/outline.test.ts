@@ -515,7 +515,7 @@ describe("outline store expansion", () =>
 
 		it("makes one attempt on a restarting API's 502, empty body or dropped connection and asks to reload", async () =>
 		{
-			async function loadAgainst(answer: () => Promise<Response>)
+			async function loadAgainst(answer: typeof fetch)
 			{
 				const {store, loadExpansion} = await loadModules();
 				const errors = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -554,6 +554,18 @@ describe("outline store expansion", () =>
 				),
 				emptyBody: await loadAgainst(async () => Promise.resolve(new Response(""))),
 				refused: await loadAgainst(async () => Promise.reject(new TypeError("Failed to fetch"))),
+				silent: await loadAgainst(
+					async (_url, init) =>
+						new Promise((_resolve, reject) =>
+						{
+							init?.signal?.addEventListener("abort", () =>
+							{
+								// fetch rejects with the signal's reason.
+								// oxlint-disable-next-line typescript/prefer-promise-reject-errors -- the reason is an Error
+								reject(init.signal?.reason);
+							});
+						}),
+				),
 			};
 
 			const once = (detail: string) => (
@@ -568,7 +580,7 @@ describe("outline store expansion", () =>
 				],
 				notifications: [
 					{
-						message: `Could not load expanded levels (${detail}); the API may be restarting. Reload to try again.`,
+						message: `Could not load expanded levels (${detail}); the server may be busy or restarting. Reload to try again.`,
 						type: "error",
 					},
 				],
@@ -579,6 +591,7 @@ describe("outline store expansion", () =>
 					badGateway: once("HTTP 502"),
 					emptyBody: once("HTTP 200 with a body that is not JSON"),
 					refused: once("Failed to fetch"),
+					silent: once("no answer within 30 seconds"),
 				},
 			);
 		});
