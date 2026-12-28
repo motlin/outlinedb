@@ -242,6 +242,37 @@ describe("search autocomplete values", () =>
 				["10-23@11:01", "date:10-23@11:01"],
 				["2026-10-23", "date:2026-10-23"],
 			]);
+			expect(
+				{
+					before: pairs("date-before:"),
+					after: pairs("date-after:"),
+					typedYear: pairs("date-after:2026"),
+					wordyFormat: operatorAutocomplete(
+						"date-after:",
+						{
+							...OPTIONS,
+							dateFormat: "ddd, MMM D, YYYY",
+						},
+					).map(({value}) => value),
+					otherDate: pairs("date-after:2026-01-01"),
+				},
+			).toStrictEqual(
+				{
+					before: [
+						["10-23", "date-before:10-23"],
+						["10-23@11:01", "date-before:10-23@11:01"],
+						["2026-10-23", "date-before:2026-10-23"],
+					],
+					after: [
+						["10-23", "date-after:10-23"],
+						["10-23@11:01", "date-after:10-23@11:01"],
+						["2026-10-23", "date-after:2026-10-23"],
+					],
+					wordyFormat: ["date-after:10/23", "date-after:10/23@11:01", "date-after:10/23/2026"],
+					typedYear: [["2026-10-23", "date-after:2026-10-23"]],
+					otherDate: [],
+				},
+			);
 		});
 
 		it("makes in:note insert a quoted value with the caret between the quotes", () =>

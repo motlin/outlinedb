@@ -14,6 +14,7 @@ export
 	type SearchItem,
 	type SearchOperator,
 } from "./query-ast.js";
+export {normalizeDateFormat} from "./operators/dates.js";
 export {type ParsedQuery, parseSearchQuery} from "./query-parser.js";
 export
 {

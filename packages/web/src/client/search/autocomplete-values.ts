@@ -2,6 +2,7 @@
 // (`zw.autocomplete`) and the `#`/`@` tag rows. Local-only operators are left out, as in search-operators.
 
 import {formatDatePattern} from "@outlinedb/shared";
+import {normalizeDateFormat} from "@outlinedb/shared/search";
 import type {FaIconKey} from "../components/fa-icon-defs.js";
 
 export type AutocompleteIcon =
@@ -69,14 +70,15 @@ function capitalize(text: string): string
 	return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Upstream `strictAutocompleteValues`: today without the year, with the time, and in full. */
+/** Upstream `strictAutocompleteValues`: today without the year, with the time, and in full, in the numeric format strict `date:` values parse. */
 function dateAutocompleteValues(now: Date, dateFormat: string, timeFormat: string): string[]
 {
-	const short = dateFormat.replace(YEAR_PART, "");
+	const full = normalizeDateFormat(dateFormat);
+	const short = full.replace(YEAR_PART, "");
 	return [
 		formatDatePattern(now, short),
 		`${formatDatePattern(now, short)}@${formatDatePattern(now, timeFormat)}`,
-		formatDatePattern(now, dateFormat),
+		formatDatePattern(now, full),
 	];
 }
 
@@ -97,6 +99,14 @@ function optionTable({now, dateFormat, timeFormat}: AutocompleteOptions): Record
 				},
 			),
 		);
+	const today = dateAutocompleteValues(now, dateFormat, timeFormat).map((value) =>
+		option(
+			value,
+			{
+				icon: calendar,
+			},
+		),
+	);
 	return {
 		"is:": [
 			option(
@@ -296,15 +306,10 @@ function optionTable({now, dateFormat, timeFormat}: AutocompleteOptions): Record
 					icon: calendar,
 				},
 			),
-			...dateAutocompleteValues(now, dateFormat, timeFormat).map((value) =>
-				option(
-					value,
-					{
-						icon: calendar,
-					},
-				),
-			),
+			...today,
 		],
+		"date-before:": today,
+		"date-after:": today,
 		"day-of-week:": DAYS.map((day) =>
 			option(
 				day,

@@ -61,7 +61,7 @@ function dateNode(test: ((timestamp: number) => boolean) | null): MetaNode
 const predefined = (candidate: string): boolean => (DATE_FORMATS_SHORT as readonly string[]).includes(candidate);
 
 /** Upstream's `normalizeFormat`: a predefined format without spaces, else a numeric fallback in D/M order. */
-function normalizeFormat(format: string): string
+export function normalizeDateFormat(format: string): string
 {
 	if (predefined(format) && !format.includes(" "))
 	{
@@ -98,7 +98,7 @@ const SEGMENT_OPTIONS: Record<string, (string | null)[]> =
  */
 function parseStrictDate(value: string, dateFormat: string): number | null
 {
-	const format = normalizeFormat(dateFormat);
+	const format = normalizeDateFormat(dateFormat);
 	const separator = [".", "/", "-"].find((sep) => format.includes(sep));
 	if (separator === undefined)
 	{
