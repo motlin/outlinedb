@@ -27,6 +27,8 @@ export interface HelperLayout
 	hasChips: (tab: number) => boolean;
 	/** The selected tab's chip count. */
 	chipCount: number;
+	/** Arrow keys made the current selection, with no mouse move or typing since. */
+	keyboardMode: boolean;
 	/** The chip above or below `chip` by geometry, or null when there is none. */
 	neighbor: (chip: number, dir: "up" | "down") => number | null;
 	/** The autocomplete flyout hides the helper flyout: tab steps stay at -1. */
@@ -75,7 +77,11 @@ function stepTab(sel: HelperSelection, delta: number, layout: HelperLayout): Hel
 	};
 }
 
-/** Upstream `jN4`: the chip row's keys, attached while a tab with chips is selected; it ignores Ctrl. */
+/**
+ * Upstream `jN4`: the chip row's keys, attached while a tab with chips is selected; it ignores Ctrl. Unlike upstream,
+ * Enter, Space and Tab select only a chip chosen with the arrow keys, and Space otherwise types: a mouse resting on the
+ * flyout must not replace the word being typed.
+ */
 function chipKey(sel: HelperSelection, event: HelperKeyEvent, layout: HelperLayout): Pending
 {
 	const last = layout.chipCount - 1;
@@ -148,13 +154,16 @@ function chipKey(sel: HelperSelection, event: HelperKeyEvent, layout: HelperLayo
 		case "Enter":
 		case "Space":
 		case "Tab":
+		{
+			const select = layout.keyboardMode && sel.chip >= 0 ? sel.chip : null;
 			return next(
 				{
-					preventDefault: true,
+					preventDefault: event.code !== "Space" || select !== null,
 					stopPropagation: event.code === "Tab",
-					select: sel.chip >= 0 ? sel.chip : null,
+					select,
 				},
 			);
+		}
 		default:
 			return next({});
 	}

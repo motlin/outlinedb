@@ -395,6 +395,7 @@ export const SearchBox = memo(function SearchBox()
 				tabCount: sections.length,
 				hasChips: (tab) => (sections[tab]?.values.length ?? 0) > 0,
 				chipCount: values.length,
+				keyboardMode,
 				neighbor: (chip, dir) =>
 					chipNeighbor(geometry.geometry, geometry.containerBottom, chip, dir, geometry.hit),
 				hidden: !helperVisible,
@@ -404,7 +405,8 @@ export const SearchBox = memo(function SearchBox()
 		{
 			event.preventDefault();
 		}
-		if (result.sel !== helper)
+		const {tab, chip: activeChip, rowMode} = result.sel;
+		if (tab !== helper.tab || activeChip !== helper.chip || rowMode !== helper.rowMode)
 		{
 			setHelper(result.sel);
 			setKeyboardMode(true);
@@ -517,6 +519,7 @@ export const SearchBox = memo(function SearchBox()
 					}}
 					onChange={(event) =>
 					{
+						setKeyboardMode(false);
 						setSearchInput(event.target.value);
 						controller.change(event.target.value);
 						scheduleCaretWord();

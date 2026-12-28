@@ -1115,6 +1115,7 @@ describe("search helper keys", () =>
 		tabCount: 7,
 		hasChips: (tab) => tab > 0,
 		chipCount: 13,
+		keyboardMode: true,
 		neighbor: (chip, dir) =>
 		{
 			const label = WRAPPERS[chip]?.[0] ?? "";
@@ -1287,7 +1288,7 @@ describe("search helper keys", () =>
 			);
 		});
 
-		it("swallows Space and Tab on a chip tab, and selects the highlighted chip", () =>
+		it("types Space and swallows Tab on a chip tab, and selects the highlighted chip", () =>
 		{
 			expect(
 				{
@@ -1326,7 +1327,7 @@ describe("search helper keys", () =>
 							chip: -1,
 							rowMode: false,
 						},
-						preventDefault: true,
+						preventDefault: false,
 						stopPropagation: false,
 						select: null,
 					},

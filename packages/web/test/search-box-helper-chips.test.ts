@@ -343,7 +343,7 @@ describe("search helper keys", () =>
 		);
 	});
 
-	it("swallows Space and Tab on a hovered chip tab without typing or leaving the search", async () =>
+	it("types Space and swallows Tab on a hovered chip tab without leaving the search", async () =>
 	{
 		const input = mount();
 		act(() =>
@@ -379,11 +379,90 @@ describe("search helper keys", () =>
 		).toStrictEqual(
 			{
 				value: "ab",
-				space: true,
+				space: false,
 				tab: true,
 				focused: true,
 				commits: [],
 				chips: 13,
+			},
+		);
+	});
+
+	it("keeps the typed word on Space and commits it on Enter while the mouse rests on a chip", async () =>
+	{
+		const input = mount();
+		type(input, "date-after:2026-01-01");
+		await hoverTab(2);
+		act(() =>
+		{
+			chips()[1]?.dispatchEvent(
+				new MouseEvent(
+					"mouseover",
+					{
+						bubbles: true,
+					},
+				),
+			);
+		});
+		const space = press(
+			input,
+			" ",
+			{
+				code: "Space",
+			},
+		);
+		press(input, "Enter");
+
+		expect(
+			{
+				space: space.defaultPrevented,
+				value: input.value,
+				commits,
+			},
+		).toStrictEqual(
+			{
+				space: false,
+				value: "date-after:2026-01-01",
+				commits: ["date-after:2026-01-01"],
+			},
+		);
+	});
+
+	it("selects a chip reached by arrow keys on Space, but not once typing resumes", () =>
+	{
+		const input = mount();
+		selectDatesTab(input);
+		press(input, "ArrowDown");
+		press(input, "ArrowRight");
+		type(input, "ab");
+		const resumed = press(
+			input,
+			" ",
+			{
+				code: "Space",
+			},
+		);
+		const afterTyping = input.value;
+		press(input, "ArrowRight");
+		press(
+			input,
+			" ",
+			{
+				code: "Space",
+			},
+		);
+
+		expect(
+			{
+				resumed: resumed.defaultPrevented,
+				afterTyping,
+				commits: commits.length,
+			},
+		).toStrictEqual(
+			{
+				resumed: false,
+				afterTyping: "ab",
+				commits: 1,
 			},
 		);
 	});
