@@ -223,7 +223,7 @@ importers:
         version: 5.1.18
       '@oclif/plugin-help':
         specifier: ^7
-        version: 7.0.13
+        version: 7.0.15
       '@outlinedb/shared':
         specifier: workspace:*
         version: link:packages/shared
@@ -287,7 +287,7 @@ importers:
         version: 5.1.18
       '@oclif/plugin-help':
         specifier: ^7
-        version: 7.0.13
+        version: 7.0.15
       '@outlinedb/shared':
         specifier: workspace:*
         version: link:../shared
@@ -1929,8 +1929,8 @@ packages:
     resolution: {integrity: sha512-+xOC24L+EkmOD6dag7+8YVwg3gBZMLwGfy5AvUB8u3tCyAy1y4oeg0xRczAHbNHeLdGLhmQNnDX5oBP6a7UHKg==}
     engines: {node: '>=22.0.0'}
 
-  '@oclif/plugin-help@7.0.13':
-    resolution: {integrity: sha512-JhT03ovbzGfQ+E/v75MDToDQHJxr6aFXxy8z9BGxaaBGg8v/YCT3peg+XQkvuf3InMaugGqq5vxxXx8V6zE0BA==}
+  '@oclif/plugin-help@7.0.15':
+    resolution: {integrity: sha512-uxWOCImQbVcvpitkbh05ZRbhwkZHNlo0dzYlSFoUSlnjxGXGF0453LC0vMtujJQicZg0r5tEu5N6jrQhPOI+mw==}
     engines: {node: '>=22.0.0'}
 
   '@oclif/plugin-not-found@4.0.7':
@@ -7105,7 +7105,7 @@ snapshots:
       wrap-ansi: 7.0.0
       wsl-utils: 0.4.0
 
-  '@oclif/plugin-help@7.0.13':
+  '@oclif/plugin-help@7.0.15':
     dependencies:
       '@oclif/core': 5.1.18
 
@@ -9762,7 +9762,7 @@ snapshots:
       '@inquirer/input': 2.3.0
       '@inquirer/select': 2.5.0
       '@oclif/core': 5.1.18
-      '@oclif/plugin-help': 7.0.13
+      '@oclif/plugin-help': 7.0.15
       '@oclif/plugin-not-found': 4.0.7(@types/node@26.6.12)
       '@oclif/plugin-warn-if-update-available': 4.0.4(supports-color@10.2.2)
       ansis: 3.17.0
@@ -9791,7 +9791,7 @@ snapshots:
       '@inquirer/input': 2.3.0
       '@inquirer/select': 2.5.0
       '@oclif/core': 5.1.18
-      '@oclif/plugin-help': 7.0.13
+      '@oclif/plugin-help': 7.0.15
       '@oclif/plugin-not-found': 4.0.7(@types/node@26.6.12)
       '@oclif/plugin-warn-if-update-available': 4.0.4(supports-color@8.1.1)
       ansis: 3.17.0
