@@ -140,6 +140,14 @@ export function useHashLocationZoom(): void
 		}
 		if (target === null || mirrorPending)
 		{
+			if (!zoomedOnce.current)
+			{
+				useOutlineStore.setState(
+					{
+						pendingZoomId: id,
+					},
+				);
+			}
 			return;
 		}
 		const fullId = target === "home" ? null : target;

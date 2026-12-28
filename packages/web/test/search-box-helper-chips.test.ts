@@ -16,6 +16,7 @@ interface StoreState
 	searchFocused: boolean;
 	setSearchInput: (value: string) => void;
 	setSearchFocused: (focused: boolean) => void;
+	pendingZoomId: string | null;
 	commitSearch: (query: string) => void;
 	openJumpMenu: () => void;
 }
@@ -25,6 +26,7 @@ const jumpOpens: number[] = [];
 const commits: string[] = [];
 let state: StoreState =
 {
+	pendingZoomId: null,
 	searchInput: "",
 	searchFocused: true,
 	setSearchInput: (value) =>

@@ -137,11 +137,12 @@ export const SearchBox = memo(function SearchBox()
 	const wide = useBreakpoint(1000);
 	const [armed, setArmed] = useState(false);
 	const zoomedNodeId = useOutlineStore((state) => state.zoomedNodeId);
+	const zoomKnown = useOutlineStore((state) => state.pendingZoomId === null);
 	const {data: helperTags = NO_HELPER_TAGS} = useQuery(
 		{
 			queryKey: ["search-helpers", zoomedNodeId],
 			queryFn: async () => fetchHelperTags(zoomedNodeId),
-			enabled: focused,
+			enabled: focused && zoomKnown,
 		},
 	);
 	const [helper, setHelper] = useState<HelperSelection>(NO_HELPER_SELECTION);
@@ -173,7 +174,7 @@ export const SearchBox = memo(function SearchBox()
 		{
 			queryKey: ["search-autocomplete-tags", zoomedNodeId, caretWord],
 			queryFn: async () => fetchAutocompleteTags(zoomedNodeId, caretWord),
-			enabled: focused && tagWord,
+			enabled: focused && tagWord && zoomKnown,
 		},
 	);
 	const autocompleteRows = useMemo(

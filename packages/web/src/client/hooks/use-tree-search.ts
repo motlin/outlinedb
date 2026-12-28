@@ -75,6 +75,7 @@ function latestSessionResult(queryClient: QueryClient, session: number): TreeSea
 interface SearchState
 {
 	zoomedNodeId: string | null;
+	pendingZoomId: string | null;
 	searchQuery: string;
 	searchRun: number;
 	searchSession: number;
@@ -84,17 +85,18 @@ interface SearchState
  * The tree-search query: the committed search's matches under the zoomed node, re-fetched when the query is re-run.
  * While a new result loads, the session's previous result stays in place so the unfiltered outline never flashes.
  * Every row reads this query and that lookup scans the whole query cache, so it is left out once the search is
- * cleared: run per row on Back, it froze the tab for seconds.
+ * cleared: run per row on Back, it froze the tab for seconds. While the page load still looks up the URL's node, the
+ * search waits: under the null zoom it would scan the whole tree, which blocks every other request to the account.
  */
 export function treeSearchOptions(
 	queryClient: QueryClient,
-	{zoomedNodeId, searchQuery, searchRun, searchSession}: SearchState,
+	{zoomedNodeId, pendingZoomId, searchQuery, searchRun, searchSession}: SearchState,
 )
 {
 	return {
 		queryKey: treeSearchKey(searchSession, zoomedNodeId, searchQuery, searchRun),
 		queryFn: async () => fetchTreeSearch(searchQuery, zoomedNodeId),
-		enabled: searchQuery !== "",
+		enabled: searchQuery !== "" && pendingZoomId === null,
 		placeholderData: searchQuery === "" ? undefined : () => latestSessionResult(queryClient, searchSession),
 	};
 }
@@ -133,6 +135,7 @@ export function paneSearchState(state: PaneSearchSource, paneId: string): PaneSe
 	{
 		return {
 			zoomedNodeId: pane.zoomedId,
+			pendingZoomId: null,
 			searchQuery: pane.query,
 			searchRun: 0,
 			searchSession: PANE_SEARCH_SESSION,
@@ -142,6 +145,7 @@ export function paneSearchState(state: PaneSearchSource, paneId: string): PaneSe
 	}
 	return {
 		zoomedNodeId: state.zoomedNodeId,
+		pendingZoomId: state.pendingZoomId,
 		searchQuery: state.searchQuery,
 		searchRun: state.searchRun,
 		searchSession: state.searchSession,
@@ -168,12 +172,13 @@ export function usePaneSearchQuery(): string
 function useTreeSearch()
 {
 	const queryClient = useQueryClient();
-	const {zoomedNodeId, searchQuery, searchRun, searchSession} = usePaneSearch();
+	const {zoomedNodeId, pendingZoomId, searchQuery, searchRun, searchSession} = usePaneSearch();
 	return useQuery(
 		treeSearchOptions(
 			queryClient,
 			{
 				zoomedNodeId,
+				pendingZoomId,
 				searchQuery,
 				searchRun,
 				searchSession,

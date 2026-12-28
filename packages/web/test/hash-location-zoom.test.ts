@@ -120,6 +120,59 @@ describe("useHashLocationZoom", () =>
 		);
 	});
 
+	it("holds the URL's id as pending, and keeps it in a search's URL, until the lookup answers", async () =>
+	{
+		let answer: (response: Response) => void = () =>
+		{
+		};
+		vi.stubGlobal(
+			"fetch",
+			vi.fn(
+				async () =>
+					new Promise<Response>((resolve) =>
+					{
+						answer = resolve;
+					}),
+			),
+		);
+		mountAt("/#/cccccccccccc");
+		const pushed: string[] = [];
+		const pendingZoomId = useOutlineStore.getState().pendingZoomId;
+		useOutlineStore.getState().commitSearch("#exercise", (url) =>
+		{
+			pushed.push(url);
+		});
+		const id = "4823cefa-5fc0-478c-88ac-cccccccccccc";
+		await act(async () =>
+		{
+			answer(
+				Response.json(
+					{
+						node: treeRow(id),
+					},
+				),
+			);
+			await vi.waitFor(() =>
+			{
+				expect(useOutlineStore.getState().zoomedNodeId).toBe(id);
+			});
+		});
+
+		expect(
+			{
+				pendingZoomId,
+				pushed,
+				resolved: useOutlineStore.getState().pendingZoomId,
+			},
+		).toStrictEqual(
+			{
+				pendingZoomId: "cccccccccccc",
+				pushed: ["/#/cccccccccccc?q=%23exercise"],
+				resolved: null,
+			},
+		);
+	});
+
 	it("zooms from the popstate event itself when the cache resolves the new hash and holds its view", () =>
 	{
 		const queryClient = mountAt("/#/aaaaaaaaaaaa");

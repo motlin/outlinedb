@@ -18,6 +18,7 @@ interface StoreState
 	zoomedNodeId: string | null;
 	setSearchInput: (value: string) => void;
 	setSearchFocused: (focused: boolean) => void;
+	pendingZoomId: string | null;
 	commitSearch: (query: string) => void;
 	openJumpMenu: () => void;
 	blurSearch: () => void;
@@ -40,6 +41,7 @@ const initialState: StoreState =
 	searchQuery: "",
 	searchFocused: true,
 	zoomedNodeId: null,
+	pendingZoomId: null,
 	setSearchInput: (value) =>
 	{
 		setState(

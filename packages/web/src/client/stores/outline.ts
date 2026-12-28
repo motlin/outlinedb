@@ -450,6 +450,8 @@ export interface LocationPickerState extends LocationPickerOptions
 interface OutlineState
 {
 	zoomedNodeId: string | null;
+	/** The id the page load's URL names while its node is still being looked up, so `zoomedNodeId` does not mean Home yet; else null. */
+	pendingZoomId: string | null;
 	/** The mirror instance the main outline's zoomed row was met in; null for a plain zoom. */
 	zoomedInstance: MirrorInstance | null;
 	expandedIds: Set<string>;
@@ -1379,6 +1381,7 @@ function setWorkspace(
 export const useOutlineStore = create<OutlineStore>((set, get) => (
 {
 	zoomedNodeId: null,
+	pendingZoomId: null,
 	zoomedInstance: null,
 	expandedIds: new Set<string>(),
 	editingId: null,
@@ -1551,11 +1554,20 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 		const sameInstance = current?.rootId === instance?.rootId && current?.path === instance?.path;
 		if (id === get().zoomedNodeId && sameInstance)
 		{
+			if (get().pendingZoomId !== null)
+			{
+				set(
+					{
+						pendingZoomId: null,
+					},
+				);
+			}
 			return;
 		}
 		set(
 			{
 				zoomedNodeId: id,
+				pendingZoomId: null,
 				zoomedInstance: instance,
 				searchCreatedIds: new Set(),
 				searchExpansion: new Map(),
@@ -2191,7 +2203,8 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 
 	pushSearchLocation: (query, navigate) =>
 	{
-		const {zoomedNodeId, dispatchNav, panes, mainPaneUrlId} = get();
+		const {zoomedNodeId, pendingZoomId, dispatchNav, panes, mainPaneUrlId} = get();
+		const id = pendingZoomId ?? zoomedNodeId;
 		const q = query === "" ? null : query;
 		// Upstream replaces the entry while panes are open and leaves the app stacks alone.
 		const replace = panes.length > 0;
@@ -2200,7 +2213,7 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 				type: replace ? "replace" : "navigate",
 				loc:
 				{
-					id: zoomedNodeId === null ? null : shortId(zoomedNodeId),
+					id: id === null ? null : shortId(id),
 					query: q,
 				},
 			},
@@ -2208,7 +2221,7 @@ export const useOutlineStore = create<OutlineStore>((set, get) => (
 		void navigate(
 			locationUrl(
 				{
-					id: zoomedNodeId,
+					id,
 					query: q,
 					fragments: workspaceFragments(panes, mainPaneUrlId),
 				},

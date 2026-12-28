@@ -42,6 +42,7 @@ const {treeSearchOptions} = await import("../src/client/hooks/use-tree-search.js
 const search =
 {
 	zoomedNodeId: null,
+	pendingZoomId: null,
 	searchRun: 0,
 	searchSession: 3,
 };
@@ -66,9 +67,18 @@ describe("treeSearchOptions", () =>
 				searchQuery: "e",
 			},
 		);
+		const zoomUnknown = treeSearchOptions(
+			queryClient,
+			{
+				...search,
+				pendingZoomId: "aaaaaaaaaaaa",
+				searchQuery: "e",
+			},
+		);
 
 		expect(
 			{
+				zoomUnknown: zoomUnknown.enabled,
 				cleared:
 				{
 					enabled: cleared.enabled,
@@ -82,6 +92,7 @@ describe("treeSearchOptions", () =>
 			},
 		).toStrictEqual(
 			{
+				zoomUnknown: false,
 				cleared:
 				{
 					enabled: false,
@@ -106,6 +117,7 @@ describe("paneSearchState", () =>
 	const state =
 	{
 		zoomedNodeId: "main-zoom",
+		pendingZoomId: "aaaaaaaaaaaa",
 		searchQuery: "main",
 		searchRun: 4,
 		searchSession: 2,
@@ -125,6 +137,7 @@ describe("paneSearchState", () =>
 		expect(paneSearchState(state, "main")).toStrictEqual(
 			{
 				zoomedNodeId: "main-zoom",
+				pendingZoomId: "aaaaaaaaaaaa",
 				searchQuery: "main",
 				searchRun: 4,
 				searchSession: 2,
@@ -139,6 +152,7 @@ describe("paneSearchState", () =>
 		expect(paneSearchState(state, "BBBBBBBBBBB")).toStrictEqual(
 			{
 				zoomedNodeId: "pane-zoom",
+				pendingZoomId: null,
 				searchQuery: "#todo",
 				searchRun: 0,
 				searchSession: PANE_SEARCH_SESSION,
