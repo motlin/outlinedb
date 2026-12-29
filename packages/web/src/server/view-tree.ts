@@ -44,6 +44,8 @@ export interface ViewTreeQuery
 	/** The visible-row budget. */
 	limit: number;
 	showCompleted: boolean;
+	/** Also open one collapsed row on each way down, so the lists cover every view one zoom away. */
+	ahead: boolean;
 }
 
 /** Whose stored expansion an outline view walks; see {@link ViewTreeQuery.expansion}. */
@@ -98,39 +100,42 @@ function isExpandedSql(expansion: ViewExpansionSource, root: SQL, path: SQL): SQ
 
 /**
  * The parents whose lists the view sends: the root's list parent (its original when a mirror; null for Home, whose
- * children the caller matches by `parent_id IS NULL`) and every expanded row the walk reaches within the budget.
+ * children the caller matches by `parent_id IS NULL`) and every row the walk opens within the budget: the expanded
+ * ones, and with `ahead` the first collapsed one on each way down.
  *
- * The walk starts from one constant row standing for the root, always expanded, so the stored expansion is
+ * The walk starts from one constant row standing for the root, always open, so the stored expansion is
  * referenced (and indexed) once; that row takes one place in the `LIMIT`.
  */
-function listParents({rootId, expansion, limit, showCompleted}: ViewTreeQuery): SQL
+function listParents({rootId, expansion, limit, showCompleted, ahead}: ViewTreeQuery): SQL
 {
 	const rootParent =
 		rootId === null
 			? sql`NULL`
 			: sql`coalesce((SELECT mi.original_id FROM mirrors mi JOIN node_content rc ON rc.id = mi.mirror_id AND rc.system_to = ${LIVE} WHERE mi.mirror_id = ${rootId} AND mi.system_to = ${LIVE} LIMIT 1), ${rootId})`;
+	// `collapsed` counts the collapsed rows from the root down to a row, itself included; a row opens up to this many.
+	const opens = sql.raw(ahead ? "1" : "0");
 	// Raw SQL: Drizzle has no recursive CTE.
 	return sql`WITH RECURSIVE
-		walk(kids_parent, kids_root, kids_path, sortkey, expanded) AS (
-			SELECT ${rootParent}, NULL, NULL, '', 1
+		walk(kids_parent, kids_root, kids_path, sortkey, collapsed) AS (
+			SELECT ${rootParent}, NULL, NULL, '', 0
 			UNION ALL
 			SELECT coalesce(o.original_id, c.id),
 				coalesce(w.kids_root, CASE WHEN o.original_id IS NOT NULL THEN c.id END),
 				CASE WHEN w.kids_root IS NOT NULL THEN w.kids_path || substr(c.id, 1, 4)
 					WHEN o.original_id IS NOT NULL THEN substr(c.id, 1, 4) END,
 				w.sortkey || ${SORT_SLICE},
-				${isExpandedSql(expansion, sql`w.kids_root`, sql`w.kids_path`)}
+				w.collapsed + NOT (${isExpandedSql(expansion, sql`w.kids_root`, sql`w.kids_path`)})
 			FROM walk w
 			JOIN node_content c ON c.parent_id IS w.kids_parent AND c.system_to = ${LIVE}
 			LEFT JOIN node_metadata m ON m.node_id = c.id AND m.system_to = ${LIVE}
 			LEFT JOIN mirrors o ON o.mirror_id = c.id AND o.system_to = ${LIVE}
-			WHERE w.expanded AND c.id NOT IN ${REFERENCES_ROOTS} AND c.id NOT IN ${IN_CHAT}${
+			WHERE w.collapsed <= ${opens} AND c.id NOT IN ${REFERENCES_ROOTS} AND c.id NOT IN ${IN_CHAT}${
 				showCompleted ? sql`` : sql` AND (${WALK_COMPLETED}) IS NULL`
 			}
 			ORDER BY 4
 			LIMIT ${limit + 1}
 		)
-		SELECT kids_parent FROM walk WHERE expanded`;
+		SELECT kids_parent FROM walk WHERE collapsed <= ${opens}`;
 }
 
 /** SQL for the effective completion of the node whose id is `id` (see `effectiveCompletedAt`). */

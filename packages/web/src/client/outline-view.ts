@@ -27,6 +27,8 @@ export interface OutlineViewRequest
 	limit: number;
 	showCompleted: boolean;
 	paneId?: string;
+	/** Ask for the views one zoom away instead: the lists under each collapsed row the view shows. */
+	ahead?: true;
 }
 
 /**
@@ -124,6 +126,59 @@ export async function loadOutlineView(
 				foundDates,
 			},
 		);
+	});
+}
+
+/** How many times the view's own row budget a look-ahead load may read, since it also walks the rows under collapsed ones. */
+const AHEAD_BUDGET_FACTOR = 4;
+
+/**
+ * Load the views one zoom away from the shown view under `rootId` in one request: the lists under each of its collapsed
+ * rows, so zooming into or expanding one renders at once instead of after a round trip. Sends nothing when the cache
+ * holds the list of every row in the view. A calendar day still loads on its zoom, for its Found Dates.
+ */
+export async function loadNextViews(
+	queryClient: QueryClient,
+	rootId: string | null,
+	shape: OutlineViewShape,
+	fetchView: (request: OutlineViewRequest) => Promise<OutlineViewResponse>,
+): Promise<void>
+{
+	const listOf = (parentId: string | null) => queryClient.getQueryData<NodeResponse[]>(nodeKeys.children(parentId));
+	const parentIds = viewParentIds(
+		listOf,
+		rootId,
+		shape.budget,
+		{
+			expandedIds: shape.expandedIds,
+			showCompleted: shape.showCompleted,
+			animatingCompletionIds: new Set(),
+			search: null,
+		},
+	);
+	const rows = (parentIds ?? []).flatMap((parentId) => listOf(parentId) ?? []);
+	if (rows.every((node) => listOf(node.id) !== undefined))
+	{
+		return;
+	}
+	await Promise.all([pendingMoves.settled(rootId), expansionSaved(rootId)]);
+	const view = await fetchView(
+		{
+			rootId,
+			limit: shape.budget * AHEAD_BUDGET_FACTOR,
+			showCompleted: shape.showCompleted,
+			ahead: true,
+			...(shape.paneId === undefined
+				? {}
+				:
+					{
+						paneId: shape.paneId,
+					}),
+		},
+	);
+	notifyManager.batch(() =>
+	{
+		seedOutlineView(queryClient, rootId, view);
 	});
 }
 

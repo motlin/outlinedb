@@ -298,6 +298,11 @@ const ViewSchema = z.strictObject(
 		showCompleted: z.boolean(),
 		/** An open secondary pane's id: the walk expands that pane's own stored expansion instead of the account's. */
 		paneId: z.string().min(1).optional(),
+		/**
+		 * Answer with the views one zoom away instead: the lists under each collapsed row the view shows, down that row's
+		 * own expanded rows, so a client holding them zooms without a request. The view's own lists are left out.
+		 */
+		ahead: z.boolean().optional(),
 	},
 );
 
@@ -307,7 +312,7 @@ export const nodesView = defineOp(
 		output: OutlineViewResponseSchema,
 		run(ctx, body)
 		{
-			const {rootId, limit, showCompleted, paneId} = body;
+			const {rootId, limit, showCompleted, paneId, ahead = false} = body;
 			const resolvedRoot = rootId === null ? null : resolveNodeId(ctx, rootId);
 			if (rootId !== null && resolvedRoot === null)
 			{
@@ -327,6 +332,7 @@ export const nodesView = defineOp(
 				expansion,
 				limit,
 				showCompleted,
+				ahead,
 			};
 			const tree = readViewTree(ctx, query);
 			// Each list sent, with the node whose children it holds (a mirror's original; null for Home).
@@ -338,10 +344,16 @@ export const nodesView = defineOp(
 			let used = 0;
 			// A parent's list is sent once however often it repeats.
 			const listed = new Set<string | null>();
-			const visit = (parentId: string | null, original: string | null, instance: MirrorInstance | null): void =>
+			// `collapsed` counts the collapsed rows opened on the way down, as the statement's walk does.
+			const visit = (
+				parentId: string | null,
+				original: string | null,
+				instance: MirrorInstance | null,
+				collapsed: number,
+			): void =>
 			{
 				const nodes = tree.childrenOf(original);
-				if (!listed.has(parentId))
+				if (!listed.has(parentId) && (!ahead || collapsed > 0))
 				{
 					listed.add(parentId);
 					lists.push(
@@ -367,13 +379,14 @@ export const nodesView = defineOp(
 						continue;
 					}
 					used += 1;
-					if (isExpanded(expansionId(node.id, instance)))
+					const below = collapsed + (isExpanded(expansionId(node.id, instance)) ? 0 : 1);
+					if (below <= (ahead ? 1 : 0))
 					{
-						visit(node.id, node.originalNodeId ?? node.id, childInstance(node, instance));
+						visit(node.id, node.originalNodeId ?? node.id, childInstance(node, instance), below);
 					}
 				}
 			};
-			visit(rootId, tree.rootListParent, null);
+			visit(rootId, tree.rootListParent, null, 0);
 			// Each listed node's Backlinks section (Home has none; a node with no references root has an empty one), all
 			// read by one statement nesting the tree's list parents, and only when some listed node has a references root.
 			const itemsByRoot =
@@ -399,7 +412,7 @@ export const nodesView = defineOp(
 								};
 			}
 			const foundDates =
-				tree.root === undefined ? null : readFoundDates(ctx, tree.root, tree.rootCalendar ?? null);
+				tree.root === undefined || ahead ? null : readFoundDates(ctx, tree.root, tree.rootCalendar ?? null);
 			const response: OutlineViewResponse =
 			{
 				lists: lists.map(({list}) => list),

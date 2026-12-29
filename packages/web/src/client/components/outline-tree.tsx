@@ -34,7 +34,7 @@ import {childInstance, instanceKey} from "../../mirror-path.js";
 import {MirrorInstanceContext} from "../mirror-instance-context.js";
 import {usePaneSearchQuery, usePrefetchSearchAncestors, useSearchFilter} from "../hooks/use-tree-search.js";
 import {RowLimitsContext, useRowLimits} from "../hooks/use-row-limits.js";
-import {useOutlineViewPending} from "../hooks/use-outline-view.js";
+import {useOutlineViewPending, usePreloadNextViews} from "../hooks/use-outline-view.js";
 import {usePaneFocusRequest} from "../hooks/use-pane-focus-request.js";
 import {restorePoppedScroll} from "../scroll-restoration.js";
 import {restoreShownView} from "../view-restore.js";
@@ -1085,6 +1085,7 @@ export function OutlineTree({parentId: requestedId, shell = "pane"}: OutlineTree
 	const queryClient = useQueryClient();
 	const search = useSearchFilter();
 	usePrefetchSearchAncestors(search);
+	usePreloadNextViews(parentId, !shownLoading && search === null);
 	const {rowLimits} = useRowLimits(parentId, search);
 	// The main outline scrolls the document while no pane is open: Back/Forward restore its scroll in the swap's frame.
 	const paneId = usePaneId();

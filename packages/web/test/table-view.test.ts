@@ -162,6 +162,9 @@ vi.mock("../src/client/hooks/use-tree-search.js", async (importOriginal) => (
 vi.mock("../src/client/hooks/use-outline-view.js", () => (
 {
 	useOutlineViewPending: () => false,
+	usePreloadNextViews()
+	{
+	},
 }));
 vi.mock("../src/client/hooks/use-bullet-drag.js", () => (
 {

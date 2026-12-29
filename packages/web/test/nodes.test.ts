@@ -4047,6 +4047,45 @@ describe("nodes view route", () =>
 			);
 		});
 
+		it("answers with ahead the views one zoom away: each collapsed row's own lists, down its expanded rows", async () =>
+		{
+			const {post} = setup(["Alpha", "Beta"]);
+			const ahead = async (rootId: string | null, limit: number) =>
+			{
+				const {body} = await post(
+					{
+						rootId,
+						limit,
+						showCompleted: true,
+						ahead: true,
+					},
+				);
+				return lists(body);
+			};
+
+			expect(
+				{
+					home: await ahead(null, 100),
+					budgeted: await ahead(null, 2),
+					alpha: await ahead("Alpha", 100),
+				},
+			).toStrictEqual(
+				{
+					// Alpha and Beta are expanded, so Home's own view already lists them.
+					home: [
+						["A1", ["A1a"], NO_BACKLINKS],
+						["A2", ["A2a"], NO_BACKLINKS],
+						["B1", [], NO_BACKLINKS],
+					],
+					budgeted: [["A1", ["A1a"], NO_BACKLINKS]],
+					alpha: [
+						["A1", ["A1a"], NO_BACKLINKS],
+						["A2", ["A2a"], NO_BACKLINKS],
+					],
+				},
+			);
+		});
+
 		it("descends into a completed expanded row when completed rows show", async () =>
 		{
 			const {post} = setup(["A2"]);

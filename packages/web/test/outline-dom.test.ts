@@ -454,6 +454,8 @@ describe("outline expand subtree", () =>
 				{
 					openArrivals: [
 						`saved {"paneId":"${paneId}","changes":{"bob":true,"carol":true,"erin":true,"yan":true},"replace":true}`,
+						// The new pane's look-ahead for its collapsed rows.
+						"view null",
 					],
 					commits: [["alice", "bob", "carol", "dan", "erin", "fay", "zed"]],
 					treeRequests: [],
@@ -1493,13 +1495,26 @@ describe("outline view load renders", () =>
 				{
 					firstWithRows: commits.find((ids) => ids.length > 0),
 					treeRequests: requests.filter((url) => url.includes("/children") || url.endsWith("/backlinks")),
-					viewRequests: requests.filter((url) => url.endsWith("/api/v1/nodes/view")).length,
+					viewBodies,
 				},
 			).toStrictEqual(
 				{
 					firstWithRows: ["alice", "bob", "carol"],
 					treeRequests: [],
-					viewRequests: 1,
+					// The second loads what the view's collapsed rows hold, once it has painted.
+					viewBodies: [
+						{
+							limit: 56,
+							rootId: null,
+							showCompleted: true,
+						},
+						{
+							ahead: true,
+							limit: 224,
+							rootId: null,
+							showCompleted: true,
+						},
+					],
 				},
 			);
 		});
@@ -1551,6 +1566,12 @@ describe("outline view load renders", () =>
 							rootId: null,
 							limit: Math.round(scrollRowBudget(window.innerHeight, 1)),
 							showCompleted: useOutlineStore.getState().showCompleted,
+						},
+						{
+							rootId: null,
+							limit: Math.round(scrollRowBudget(window.innerHeight, 1)) * 4,
+							showCompleted: useOutlineStore.getState().showCompleted,
+							ahead: true,
 						},
 					],
 					expandedIds: new Set(["alice", "bob", "elsewhere"]),

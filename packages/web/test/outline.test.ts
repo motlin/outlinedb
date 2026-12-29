@@ -4,7 +4,7 @@ import type {DropRows} from "../src/client/outline-drop-target.js";
 import {QueryClient} from "@tanstack/react-query";
 import type {NodeResponse, OutlineViewResponse} from "../src/node-types.js";
 import {nodeKeys} from "../src/client/node-cache.js";
-import {loadOutlineView} from "../src/client/outline-view.js";
+import {loadNextViews, loadOutlineView} from "../src/client/outline-view.js";
 import type {OutlineViewRequest} from "../src/client/outline-view.js";
 
 describe("outline drop target", () =>
@@ -995,6 +995,50 @@ describe("outline view load", () =>
 			await loadOutlineView(queryClient, null, view, fetchView);
 
 			expect(fetchView.mock.calls).toStrictEqual([]);
+		});
+
+		it("loads the views under collapsed rows once, so zooming into one then sends nothing", async () =>
+		{
+			const queryClient = new QueryClient();
+			const collapsed =
+			{
+				...view,
+				expandedIds: new Set<string>(),
+			};
+			queryClient.setQueryData(nodeKeys.children(null), [node("alice", null)]);
+			const fetchView = vi.fn<FetchView>(async () =>
+				Promise.resolve(
+					{
+						expandedIds: [],
+						lists: response.lists.filter(({parentId}) => parentId === "alice"),
+					},
+				),
+			);
+
+			await loadNextViews(queryClient, null, collapsed, fetchView);
+			await loadNextViews(queryClient, null, collapsed, fetchView);
+			await loadOutlineView(queryClient, "alice", collapsed, fetchView);
+
+			expect(
+				{
+					calls: fetchView.mock.calls,
+					alice: queryClient.getQueryData(nodeKeys.children("alice")),
+				},
+			).toStrictEqual(
+				{
+					calls: [
+						[
+							{
+								rootId: null,
+								limit: 200,
+								showCompleted: false,
+								ahead: true,
+							},
+						],
+					],
+					alice: [node("bob", "alice")],
+				},
+			);
 		});
 
 		it("seeds a day page's Found Dates from the view, so they render in its swap", async () =>

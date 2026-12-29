@@ -1,6 +1,8 @@
 import {useQuery, useQueryClient} from "@tanstack/react-query";
 import type {QueryClient} from "@tanstack/react-query";
-import {loadOutlineView, outlineViewCached, outlineViewKey} from "../outline-view.js";
+import {useEffect} from "react";
+import {afterNextPaint} from "../after-paint.js";
+import {loadNextViews, loadOutlineView, outlineViewCached, outlineViewKey} from "../outline-view.js";
 import type {OutlineViewShape} from "../outline-view.js";
 import {scrollRowBudget} from "../render-window.js";
 import {poppedScrollY} from "../scroll-restoration.js";
@@ -102,6 +104,42 @@ export function useOutlineViewPending(rootId: string | null): boolean
 			initialData: () => (outlineViewCached(queryClient, rootId, shape) ? true : undefined),
 		},
 	).isPending;
+}
+
+/** Once the view under `rootId` is `shown` and painted, load the views one zoom away from it (see `loadNextViews`). */
+export function usePreloadNextViews(rootId: string | null, shown: boolean): void
+{
+	const queryClient = useQueryClient();
+	const paneId = usePaneId();
+	useEffect(() =>
+	{
+		if (!shown)
+		{
+			// oxlint-disable-next-line unicorn/no-useless-undefined -- consistent-return needs a value beside the cleanup return
+			return undefined;
+		}
+		let left = false;
+		const preload = async () =>
+		{
+			await afterNextPaint();
+			if (!left)
+			{
+				const state = useOutlineStore.getState();
+				await loadNextViews(
+					queryClient,
+					rootId,
+					outlineViewShape(paneExpandedIds(state, paneId), state.showCompleted, 0, paneId),
+					fetchOutlineView,
+				);
+			}
+		};
+		// A failed preload leaves each zoom to its own load, which reports its own failure.
+		preload().catch(ignoreFailure);
+		return () =>
+		{
+			left = true;
+		};
+	}, [paneId, queryClient, rootId, shown]);
 }
 
 /** The main outline's view zoomed into `target`, rows down to the scroll Back/Forward will restore there. */
