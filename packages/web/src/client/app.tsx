@@ -33,6 +33,7 @@ import {SearchCountIndicator} from "./components/search-count-indicator.js";
 import {MainPane, PaneWorkspace, SidePanes} from "./components/side-pane.js";
 import {PANE_SCROLLER_CLASS, PANE_SCROLLER_STYLE} from "./components/side-pane-style.js";
 import {MobileSheetHost} from "./components/mobile-sheet-host.js";
+import {MobileControls} from "./components/mobile-controls.js";
 import {MobileTabBar} from "./components/mobile-tab-bar.js";
 import {MobileTopBar} from "./components/mobile-top-bar.js";
 import {TopBar} from "./components/top-bar.js";
@@ -354,6 +355,7 @@ export const OutlineView = memo(function OutlineView()
 			{IS_MOBILE && (
 				<>
 					<MobileTabBar />
+					<MobileControls />
 					<MobileSheetHost />
 				</>
 			)}

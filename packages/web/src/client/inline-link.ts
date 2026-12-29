@@ -100,6 +100,12 @@ export function planLinkInsert(
 	};
 }
 
+/** `text` as a command inserts it at the caret: after a space unless the caret follows one or starts the text. */
+export function spacedInsertion(textBeforeCaret: string, text: string): string
+{
+	return textBeforeCaret === "" || /\s$/u.test(textBeforeCaret) ? text : ` ${text}`;
+}
+
 /**
  * The `insert_inline_link` command: `[[`, or ` [[` after a non-space character, inserted at the caret.
  */

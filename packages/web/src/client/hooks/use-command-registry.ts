@@ -73,7 +73,7 @@ import {useMoveTo} from "./use-move-to.js";
 import {useMoveToDate} from "./use-move-to-date.js";
 import {MOVE_TO_DATE_COMMANDS} from "../move-to-date.js";
 import {inlineMirrorInsertion} from "../inline-mirror.js";
-import {planInsertInlineLink} from "../inline-link.js";
+import {planInsertInlineLink, spacedInsertion} from "../inline-link.js";
 import
 {
 	isMirrorRootId,
@@ -1346,6 +1346,37 @@ export function useCommandRegistry(): CommandRegistry
 		},
 	});
 
+	/** Inserts what `insertion` answers for the text before the caret; the input event, carrying `data`, opens the popup its characters open when typed. */
+	const insertAtCaretCommand = (insertion: (before: string) => string, data: string): Command => (
+	{
+		available: () => editingId !== null,
+		execute()
+		{
+			const editor = editingId === null ? null : editorElement(editingId);
+			const selection = globalThis.getSelection();
+			if (editor === null || selection === null || selection.rangeCount === 0)
+			{
+				return;
+			}
+			const text = insertion(editor.textContent.slice(0, caretTextOffset(editor)));
+			const range = selection.getRangeAt(0);
+			range.deleteContents();
+			const inserted = document.createTextNode(text);
+			range.insertNode(inserted);
+			selection.collapse(inserted, text.length);
+			editor.dispatchEvent(
+				new InputEvent(
+					"input",
+					{
+						bubbles: true,
+						inputType: "insertText",
+						data,
+					},
+				),
+			);
+		},
+	});
+
 	const selectionFormatCommand = (attr: InlineAttr): Command => (
 	{
 		available: (ctx) => hasItemSelection() && ctx.items.length > 0,
@@ -1728,76 +1759,13 @@ export function useCommandRegistry(): CommandRegistry
 				}
 			},
 		},
-		insert_inline_mirror:
-		{
-			available: () => editingId !== null,
-			execute()
-			{
-				const editor = editingId === null ? null : editorElement(editingId);
-				if (editor === null)
-				{
-					return;
-				}
-				const text = inlineMirrorInsertion(editor.textContent.slice(0, caretTextOffset(editor)));
-				const selection = globalThis.getSelection();
-				if (selection === null || selection.rangeCount === 0)
-				{
-					return;
-				}
-				const range = selection.getRangeAt(0);
-				range.deleteContents();
-				const inserted = document.createTextNode(text);
-				range.insertNode(inserted);
-				selection.collapse(inserted, text.length);
-				// The input event arms the `((` popup like typed characters.
-				editor.dispatchEvent(
-					new InputEvent(
-						"input",
-						{
-							bubbles: true,
-							inputType: "insertText",
-							data: text,
-						},
-					),
-				);
-			},
-		},
-		insert_inline_link:
-		{
-			available: () => editingId !== null,
-			execute()
-			{
-				const editor = editingId === null ? null : editorElement(editingId);
-				if (editor === null)
-				{
-					return;
-				}
-				const caret = caretTextOffset(editor);
-				const before = editor.textContent.slice(0, caret);
-				const text = planInsertInlineLink(before, before.length).text.slice(before.length);
-				const selection = globalThis.getSelection();
-				if (selection === null || selection.rangeCount === 0)
-				{
-					return;
-				}
-				const range = selection.getRangeAt(0);
-				range.deleteContents();
-				const inserted = document.createTextNode(text);
-				range.insertNode(inserted);
-				selection.collapse(inserted, text.length);
-				// The input event closes the pair with "]]" and opens the popup, like typed characters.
-				editor.dispatchEvent(
-					new InputEvent(
-						"input",
-						{
-							bubbles: true,
-							inputType: "insertText",
-							data: "[",
-						},
-					),
-				);
-			},
-		},
+		insert_inline_mirror: insertAtCaretCommand(inlineMirrorInsertion, "(("),
+		insert_inline_link: insertAtCaretCommand(
+			(before) => planInsertInlineLink(before, before.length).text.slice(before.length),
+			"[",
+		),
+		insert_at_tag: insertAtCaretCommand((before) => spacedInsertion(before, "@"), "@"),
+		insert_hash_tag: insertAtCaretCommand((before) => spacedInsertion(before, "#"), "#"),
 		complete:
 		{
 			available: (ctx) => !ctx.items.some((id) => isCompleteBlocked(id)),

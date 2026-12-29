@@ -1,7 +1,7 @@
 import {useEffect, useRef} from "react";
 import {createPortal} from "react-dom";
 import {COLOR_ORDER} from "../../color-palette.js";
-import {MAX_WIDTH, popupCentered} from "./color-popup-model.js";
+import {MAX_WIDTH, centeredLeft, popupCentered} from "./color-popup-model.js";
 import type {ColorName} from "../../color-palette.js";
 import {useCloseOnLocationChange} from "../hooks/use-close-on-location-change.js";
 import type {ColorKind} from "../rich-text.js";
@@ -125,10 +125,10 @@ export function ColorPopup({left, top, selected, onSelect, onClose, onEscape}: C
 			{
 				pointerEvents: "auto",
 				zIndex: POPUP_Z,
-				maxWidth: MAX_WIDTH,
+				maxWidth: centered ? `min(${MAX_WIDTH}px, 100vw)` : MAX_WIDTH,
 				marginTop: 4,
 				position: "fixed",
-				left,
+				left: centered ? centeredLeft(left, window.innerWidth) : left,
 				top,
 				transform: `scale(1, 1) translateX(${centered ? "-50%" : "0px"})`,
 				transformOrigin: "10% 0px",

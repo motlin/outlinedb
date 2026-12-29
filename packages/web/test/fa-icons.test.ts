@@ -31,6 +31,11 @@ describe("FA_ICONS", () =>
 	{
 		expect(Object.keys(FA_ICONS)).toStrictEqual([
 			"fal:bars",
+			"fal:arrow-left-to-line",
+			"fal:arrow-right-to-line",
+			"fal:keyboard",
+			"fal:brackets-square",
+			"fal:brackets-round",
 			"fal:chevron-left",
 			"fal:chevron-right",
 			"fal:house",

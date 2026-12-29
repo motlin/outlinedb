@@ -28,7 +28,7 @@ declare global
 const {act} = await import("react");
 const {createRoot} = await import("react-dom/client");
 const {ColorPopup} = await import("../src/client/components/color-popup.js");
-const {popupCentered} = await import("../src/client/components/color-popup-model.js");
+const {centeredLeft, popupCentered} = await import("../src/client/components/color-popup-model.js");
 
 const DUMP = resolve(import.meta.dirname, "fixtures/upstream-color-popup-dom.html");
 
@@ -178,6 +178,16 @@ describe("popupCentered", () =>
 			true,
 			false,
 		]);
+	});
+
+	it("keeps a centered flyout inside the viewport, however narrow", () =>
+	{
+		expect([
+			centeredLeft(900, 1272),
+			centeredLeft(1200, 1272),
+			centeredLeft(140, 390),
+			centeredLeft(300, 360),
+		]).toStrictEqual([900, 1080, 192, 180]);
 	});
 });
 

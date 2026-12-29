@@ -26,6 +26,10 @@ import {MoreMenuRows} from "../src/client/components/mobile-more-menu.js";
 import {moreMenuLabels, moreMenuRows} from "../src/client/mobile-more-menu-model.js";
 import {Sheet} from "../src/client/stores/sheet.js";
 import {MobileTabBarView} from "../src/client/components/mobile-tab-bar.js";
+import {MobileControls, MobileControlsView} from "../src/client/components/mobile-controls.js";
+import {MOBILE_CONTROLS, keyboardInsetOf} from "../src/client/components/mobile-controls-model.js";
+import {useOutlineStore} from "../src/client/stores/outline.js";
+import {QueryClient, QueryClientProvider} from "@tanstack/react-query";
 import {tabBarClassName} from "../src/client/mobile-tab-bar-model.js";
 import type {TabBarButton} from "../src/client/components/mobile-tab-bar.js";
 import {homeButtonOpacity, truncateCrumb} from "../src/client/mobile-crumbs.js";
@@ -833,6 +837,187 @@ describe("mobile tab bar", () =>
 				},
 			);
 		});
+	});
+});
+
+describe("mobile editing controls", () =>
+{
+	let host: HTMLElement;
+	let root: Root;
+
+	beforeEach(() =>
+	{
+		globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+		useOutlineStore.setState(useOutlineStore.getInitialState(), true);
+		host = document.createElement("div");
+		document.body.append(host);
+		root = createRoot(host);
+	});
+
+	afterEach(() =>
+	{
+		act(() =>
+		{
+			root.unmount();
+		});
+		host.remove();
+	});
+
+	const commands = () =>
+		[...host.querySelectorAll("[data-command]")].map((button) => button.getAttribute("data-command"));
+
+	it("shows upstream's buttons in order while a name or note has the caret, and nothing otherwise", () =>
+	{
+		act(() =>
+		{
+			root.render(
+				createElement(
+					QueryClientProvider,
+					{
+						client: new QueryClient(),
+					},
+					createElement(MobileControls),
+				),
+			);
+		});
+		const shown = (state: {editingId: string | null; editingNoteId: string | null}) =>
+		{
+			act(() =>
+			{
+				useOutlineStore.setState(state);
+			});
+			return commands();
+		};
+		const all = [
+			"outdent",
+			"indent",
+			"undo",
+			"redo",
+			"complete",
+			"add_note",
+			"insert_at_tag",
+			"insert_hash_tag",
+			"toggle_bold",
+			"toggle_italic",
+			"toggle_underline",
+			"toggle_strikethrough",
+			"toggle_code",
+			"show_color_popup",
+			"add_date",
+			"insert_inline_link",
+			"insert_inline_mirror",
+			"dismiss",
+		];
+
+		expect(
+			{
+				resting: commands(),
+				name: shown(
+					{
+						editingId: "alice",
+						editingNoteId: null,
+					},
+				),
+				note: shown(
+					{
+						editingId: null,
+						editingNoteId: "alice",
+					},
+				),
+				left: shown(
+					{
+						editingId: null,
+						editingNoteId: null,
+					},
+				),
+			},
+		).toStrictEqual(
+			{
+				resting: [],
+				name: all,
+				note: all,
+				left: [],
+			},
+		);
+	});
+
+	it("runs an available button, ignores a dimmed one, and never takes the editor's focus", () =>
+	{
+		const pressed: string[] = [];
+		const press = (id: string) => () =>
+		{
+			pressed.push(id);
+		};
+		act(() =>
+		{
+			root.render(
+				createElement(
+					MobileControlsView,
+					{
+						buttons: MOBILE_CONTROLS.slice(0, 2).map(({id, icon, label}) => (
+						{
+							id,
+							icon,
+							label,
+							enabled: id === "indent",
+							onPress: press(id),
+						})),
+						keyboardInset: 300,
+						onDismiss: press("dismiss"),
+					},
+				),
+			);
+		});
+		const buttons = [...host.querySelectorAll<HTMLElement>("[data-command]")];
+		const keepsFocus = buttons.map(
+			(button) =>
+				!button.dispatchEvent(
+					new MouseEvent(
+						"mousedown",
+						{
+							bubbles: true,
+							cancelable: true,
+						},
+					),
+				),
+		);
+		act(() =>
+		{
+			for (const button of buttons)
+			{
+				button.click();
+			}
+		});
+
+		expect(
+			{
+				pressed,
+				keepsFocus,
+				bottom: host.querySelector<HTMLElement>(".fixed")?.style.bottom,
+			},
+		).toStrictEqual(
+			{
+				pressed: ["indent", "dismiss"],
+				keepsFocus: [true, true, true],
+				bottom: "300px",
+			},
+		);
+	});
+
+	it("measures the part of the layout viewport the keyboard covers", () =>
+	{
+		const viewport = (height: number, offsetTop: number) => (
+		{
+			height,
+			offsetTop,
+		});
+		expect([
+			keyboardInsetOf(844, null),
+			keyboardInsetOf(844, viewport(844, 0)),
+			keyboardInsetOf(844, viewport(508, 0)),
+			keyboardInsetOf(844, viewport(508, 100)),
+			keyboardInsetOf(508, viewport(508, 60)),
+		]).toStrictEqual([0, 0, 336, 236, 0]);
 	});
 });
 

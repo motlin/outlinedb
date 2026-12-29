@@ -29,6 +29,7 @@ import {useColorPopup} from "../hooks/use-color-popup.js";
 import {useInlineFormat} from "../hooks/use-inline-format.js";
 import {useLatestColorClass} from "../latest-color.js";
 import {toolbarFormatAttr, useSelectionToolbar} from "../hooks/use-selection-toolbar.js";
+import {useActiveEditor} from "../active-editor.js";
 import {SelectionToolbar} from "./selection-toolbar.js";
 import type {SelectionToolbarAction} from "./selection-toolbar-model.js";
 import {useTagPointer} from "../hooks/use-tag-pointer.js";
@@ -688,6 +689,7 @@ export function EditableNote({
 		},
 		[applyInlineToggle, applyLatestOrOpen, nodeId, openLinkPopup, openPalette],
 	);
+	useActiveEditor(isFocused, handleToolbarAction);
 
 	const handleFocus = useCallback(() =>
 	{

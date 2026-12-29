@@ -195,9 +195,15 @@ export function useInlineFormat({hostRef, editorRef, active, read, render, onCha
 				return;
 			}
 			latestColor.change(kind, color);
+			const sel = selectionTextOffsets(element);
+			if (sel.start === sel.end && color !== null)
+			{
+				applyLatestColor();
+				return;
+			}
 			applyLatestToSelection(element);
 		},
-		[applyLatestToSelection, editorRef],
+		[applyLatestColor, applyLatestToSelection, editorRef],
 	);
 
 	useEffect(() =>

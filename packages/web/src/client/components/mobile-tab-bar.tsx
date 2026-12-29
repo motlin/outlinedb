@@ -90,10 +90,10 @@ export function MobileTabBar()
 	const canGoBack = useOutlineStore(
 		(state) => (state.panes.length > 0 ? state.mainPaneHistory.back : state.nav.back).length > 0,
 	);
-	const editing = useOutlineStore((state) => state.editingId !== null);
+	const editing = useOutlineStore((state) => state.editingId !== null || state.editingNoteId !== null);
 	const searchOpen = useOutlineStore((state) => state.searchFocused);
 	const sheetOpen = useSheetStore((state) => state.sheet !== null);
-	// While editing, the keyboard accessory owns the bottom; while the search form is focused, its helpers do.
+	// While editing, `MobileControls` owns the bottom; while the search form is focused, its helpers do.
 	if (editing || searchOpen)
 	{
 		return null;

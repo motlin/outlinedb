@@ -107,6 +107,7 @@ import
 } from "../hooks/use-selection-toolbar.js";
 import {planLayoutHotkey} from "../layout-hotkeys.js";
 import type {LayoutHotkeyCommand} from "../layout-hotkeys.js";
+import {useActiveEditor} from "../active-editor.js";
 import {SelectionToolbar} from "./selection-toolbar.js";
 import type {SelectionToolbarAction} from "./selection-toolbar-model.js";
 import {useTagPointer} from "../hooks/use-tag-pointer.js";
@@ -766,6 +767,7 @@ function EditingText({
 		},
 		[applyInlineToggle, applyLatestOrOpen, nodeId, openLinkPopup, openPalette, toggleLayoutFromToolbar],
 	);
+	useActiveEditor(isEditing, handleToolbarAction);
 
 	// Typing a first or standalone "/" opens the slash command menu under a chip; it never schedules a save while open.
 	const changeName = useCallback(() =>
