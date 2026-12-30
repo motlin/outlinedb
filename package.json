@@ -50,7 +50,7 @@
 		"@types/node": "^26.6.12",
 		"@vitest/coverage-v8": "catalog:",
 		"drizzle-kit": "^0.31.11",
-		"eslint-plugin-storybook": "^11.0.8",
+		"eslint-plugin-storybook": "^11.1.0",
 		"fallow": "^3.59.1",
 		"markdownlint-cli2": "^0.25.0",
 		"oclif": "^6",
