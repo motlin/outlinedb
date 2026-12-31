@@ -44,7 +44,7 @@
 		"@outlinedb/shared": "workspace:*",
 		"@rehookify/datepicker": "^6.6.8",
 		"@tanstack/react-query": "^5.108.9",
-		"better-auth": "1.7.31",
+		"better-auth": "1.7.32",
 		"better-sqlite3": "^13.2.0",
 		"diff": "^9.0.0",
 		"drizzle-orm": "^0.45.3",
