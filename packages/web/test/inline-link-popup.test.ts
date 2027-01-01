@@ -144,6 +144,7 @@ afterEach(() =>
 		},
 	);
 	vi.unstubAllGlobals();
+	vi.useRealTimers();
 });
 
 function mountEditor(initialValue: string): HTMLElement
@@ -379,6 +380,7 @@ describe("the [[ inline link popup", () =>
 
 	it("links the target's rendered plain text, with a date pill in the account format (the default omits the current year)", async () =>
 	{
+		vi.setSystemTime(new Date(2026, 5, 15));
 		fetched.name = '<b>Bold</b> <time startYear="2026" startMonth="10" startDay="1">x</time>';
 		const editor = mountEditor("x");
 		typeAt(editor, "x [[", 4, "[");

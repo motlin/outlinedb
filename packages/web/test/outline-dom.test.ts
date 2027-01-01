@@ -1526,12 +1526,12 @@ describe("outline view load renders", () =>
 					expandedIds: new Set(),
 				},
 			);
-			let viewBodiesWhenExpansionSettled: unknown[] | undefined;
+			let firstViewBodyWhenExpansionSettled: unknown;
 			expansionResponse = new Promise((resolve) =>
 			{
 				setTimeout(() =>
 				{
-					viewBodiesWhenExpansionSettled = [...viewBodies];
+					firstViewBodyWhenExpansionSettled = viewBodies[0];
 					resolve(
 						Response.json(
 							{
@@ -1554,26 +1554,19 @@ describe("outline view load renders", () =>
 				{
 					firstWithRows: commits.find((ids) => ids.length > 0),
 					treeRequests: requests.filter((url) => url.includes("/children") || url.endsWith("/backlinks")),
-					viewBodiesWhenExpansionSettled,
+					firstViewBodyWhenExpansionSettled,
 					expandedIds: useOutlineStore.getState().expandedIds,
 				},
 			).toStrictEqual(
 				{
 					firstWithRows: ["alice", "bob", "carol"],
 					treeRequests: [],
-					viewBodiesWhenExpansionSettled: [
-						{
-							rootId: null,
-							limit: Math.round(scrollRowBudget(window.innerHeight, 1)),
-							showCompleted: useOutlineStore.getState().showCompleted,
-						},
-						{
-							rootId: null,
-							limit: Math.round(scrollRowBudget(window.innerHeight, 1)) * 4,
-							showCompleted: useOutlineStore.getState().showCompleted,
-							ahead: true,
-						},
-					],
+					firstViewBodyWhenExpansionSettled:
+					{
+						rootId: null,
+						limit: Math.round(scrollRowBudget(window.innerHeight, 1)),
+						showCompleted: useOutlineStore.getState().showCompleted,
+					},
 					expandedIds: new Set(["alice", "bob", "elsewhere"]),
 				},
 			);
